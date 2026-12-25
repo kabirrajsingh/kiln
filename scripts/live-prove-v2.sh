@@ -261,6 +261,12 @@ PG_DIGEST="$("$CRANE" digest --insecure "$PG_IMG_TAG")"
 PG_IMG_REF="${PG_IMG_TAG}@${PG_DIGEST}"
 echo "Published PG16+Valkey image: ${PG_IMG_REF}"
 
+# Register the local crane registry so Virtax v0.1.20 worker/images/reach.go permits
+# pulling from the private host IP (known registry skips public-IP restriction).
+if ! vx registry-credential list --registry "${REGISTRY}" --json 2>/dev/null | jq -e '.credentials | length > 0' >/dev/null 2>&1; then
+  printf '%s' "kiln-local" | vx registry-credential create "${REGISTRY}" --username kiln --password-stdin --name kiln-local-reg
+fi
+
 PG_EX_DIR="$REPO_ROOT/examples/pg-valkey-ci"
 PG_CFG_TMP="/tmp/kiln-pg-valkey.toml"
 sed "s|base_image = \"kiln/pg-valkey-base:dev\"|base_image = \"${PG_IMG_REF}\"|" "$PG_EX_DIR/kiln.toml" > "$PG_CFG_TMP"
