@@ -411,6 +411,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 			m, err := o.Virtax.CreateMachine(ctx, virtaxclient.CreateMachineOpts{
 				FromPoint:  currentPointID,
 				BootDiskID: bootDiskID,
+				Devices:    []*machinepb.Device{buildDevice(net.GetId(), st.NetworkPolicy, hostAddr)},
 				Name:       fmt.Sprintf("kiln-%s-%s", runID, st.Name),
 				Labels:     map[string]string{"kiln.run": runID, "kiln.stage": st.Name},
 			})
@@ -660,6 +661,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 				m, err := o.Virtax.CreateMachine(ctx, virtaxclient.CreateMachineOpts{
 					FromPoint:  currentPointID,
 					BootDiskID: copied.GetId(),
+					Devices:    []*machinepb.Device{buildDevice(net.GetId(), spec.NetworkPolicy, hostAddr)},
 					Name:       fmt.Sprintf("kiln-%s-s%d", runID, spec.Index),
 					Labels: map[string]string{
 						"kiln.run":   runID,

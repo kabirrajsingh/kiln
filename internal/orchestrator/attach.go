@@ -78,6 +78,7 @@ func (o *Orchestrator) Attach(ctx context.Context, runID string, shardIdx int, e
 	m, err := o.Virtax.CreateMachine(ctx, virtaxclient.CreateMachineOpts{
 		FromPoint:  pointID,
 		BootDiskID: copied.GetId(),
+		Devices:    []*machinepb.Device{buildDevice(net.GetId(), "none", "")},
 		Name:       fmt.Sprintf("kiln-attach-%s-s%d", runID, shardIdx),
 		Labels:     map[string]string{"kiln.attach": runID},
 	})

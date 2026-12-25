@@ -352,8 +352,8 @@ try:
     p2_fork_disk = vx_json("disk", "copy", src_boot, "--name", "kiln-p2-fork-boot")["id"]
     run(["vx", "disk", "wait", p2_fork_disk])
 
-    # Fork test shard from p2_pt
-    p2_fork = vx_json("machine", "create", p2_fork_disk, "--point", p2_pt, "--name", "kiln-p2-fork")["id"]
+    # Fork test shard from p2_pt (matching eth0 device name from captured point)
+    p2_fork = vx_json("machine", "create", p2_fork_disk, "--point", p2_pt, "--net", f"eth0={p2_net}", "--name", "kiln-p2-fork")["id"]
     for _ in range(120):
         ph = vx_json("machine", "get", p2_fork)["phase"]
         if ph == "running": break
