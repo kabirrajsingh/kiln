@@ -144,15 +144,27 @@ func encodeRESPCommand(args ...string) []byte {
 	return b.Bytes()
 }
 
+const maxRESPLineBytes = 64 << 10 // 64 KiB cap prevents unbounded line growth
+
 func readRESPLine(r *bufio.Reader) (string, error) {
-	line, err := r.ReadString('\n')
-	if err != nil {
-		return "", err
+	var buf []byte
+	for {
+		frag, err := r.ReadSlice('\n')
+		buf = append(buf, frag...)
+		if len(buf) > maxRESPLineBytes {
+			return "", fmt.Errorf("RESP line exceeds %d bytes", maxRESPLineBytes)
+		}
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return "", err
+		}
 	}
-	if len(line) < 2 || line[len(line)-2] != '\r' {
+	if len(buf) < 2 || buf[len(buf)-2] != '\r' {
 		return "", fmt.Errorf("invalid RESP line terminator")
 	}
-	return line[:len(line)-2], nil
+	return string(buf[:len(buf)-2]), nil
 }
 
 func readRESPValue(r *bufio.Reader, depth int) (respValue, error) {
@@ -763,8 +775,8 @@ func (s *server) handleSeed(w http.ResponseWriter, r *http.Request) {
 	rowsParam := defaultSeedRows
 	if raw := strings.TrimSpace(q.Get("rows")); raw != "" {
 		n, err := strconv.Atoi(raw)
-		if err != nil || n <= 0 {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid rows parameter"})
+		if err != nil || n <= 0 || n > 500000 {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid rows parameter (want 1..500000)"})
 			return
 		}
 		rowsParam = n
@@ -773,8 +785,8 @@ func (s *server) handleSeed(w http.ResponseWriter, r *http.Request) {
 	warmParam := defaultWarmKeys
 	if raw := strings.TrimSpace(q.Get("warm")); raw != "" {
 		n, err := strconv.Atoi(raw)
-		if err != nil || n < 0 {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid warm parameter"})
+		if err != nil || n < 0 || n > 100000 {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid warm parameter (want 0..100000)"})
 			return
 		}
 		warmParam = n
@@ -1028,8 +1040,8 @@ func (s *server) handleOrder(w http.ResponseWriter, r *http.Request) {
 	if req.Qty == 0 {
 		req.Qty = 1
 	}
-	if req.Qty < 0 {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "qty must be positive"})
+	if req.Qty < 0 || req.Qty > 10000 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "qty must be between 1 and 10000"})
 		return
 	}
 	req.Shard = strings.TrimSpace(req.Shard)

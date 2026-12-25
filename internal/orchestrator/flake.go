@@ -64,6 +64,7 @@ type FlakeReport struct {
 	TotalRuns      int                   `json:"total_runs"`
 	PassedRuns     int                   `json:"passed_runs"`
 	FailedRuns     int                   `json:"failed_runs"`
+	ErrorRuns      int                   `json:"error_runs,omitempty"`
 	FlakeRate      float64               `json:"flake_rate"`
 	WilsonLow95    float64               `json:"wilson_low_95"`
 	WilsonHigh95   float64               `json:"wilson_high_95"`
@@ -322,14 +323,20 @@ func (o *Orchestrator) FlakeCheck(ctx context.Context, opts FlakeCheckOpts) (*Fl
 				bootErrs[idx] = fmt.Errorf("trial %d wait running: %w", idx, err)
 				return
 			}
-			// Re-enforce egress policy on every forked trial (fail closed on error).
+			// Re-enforce egress policy on every forked trial (fail closed on error or missing net device).
+			enforced := 0
 			for _, dev := range m.GetShape().GetDevices() {
 				if nd := dev.GetNet(); nd != nil {
 					if _, err := o.Virtax.SetEgress(ctx, m.GetId(), nd.GetName(), buildEgressSpec(netPolicy, hostAddr)); err != nil {
 						bootErrs[idx] = fmt.Errorf("trial %d enforce egress: %w", idx, err)
 						return
 					}
+					enforced++
 				}
+			}
+			if enforced == 0 && netPolicy != "allow-all" {
+				bootErrs[idx] = fmt.Errorf("trial %d: no network device found to enforce egress policy %q", idx, netPolicy)
+				return
 			}
 			st, err := o.waitGuestReady(ctx, m.GetId(), guestSvc, 45*time.Second)
 			if err != nil {
@@ -456,6 +463,7 @@ func (o *Orchestrator) FlakeCheck(ctx context.Context, opts FlakeCheckOpts) (*Fl
 				}
 				fp, fpErr = o.Virtax.WaitPointReady(fpCtx, fp.GetId(), defaultReadyTimeout)
 				if fpErr != nil {
+					_ = o.Virtax.RemovePoint(fpCtx, fp.GetId())
 					logf("[kiln] warn: wait failure point %s ready: %v", fp.GetId(), fpErr)
 					return
 				}
@@ -490,14 +498,20 @@ func (o *Orchestrator) FlakeCheck(ctx context.Context, opts FlakeCheckOpts) (*Fl
 	forkTimes := make([]float64, 0, len(report.Trials))
 	for _, tr := range report.Trials {
 		forkTimes = append(forkTimes, tr.ForkMS)
-		if tr.Status == "passed" {
+		switch tr.Status {
+		case "passed":
 			report.PassedRuns++
-		} else {
+		case "failed":
 			report.FailedRuns++
+		default:
+			report.ErrorRuns++
 		}
 	}
-	report.FlakeRate = float64(report.FailedRuns) / float64(report.TotalRuns)
-	report.WilsonLow95, report.WilsonHigh95 = WilsonInterval95(report.FailedRuns, report.TotalRuns)
+	validTrials := report.PassedRuns + report.FailedRuns
+	if validTrials > 0 {
+		report.FlakeRate = float64(report.FailedRuns) / float64(validTrials)
+		report.WilsonLow95, report.WilsonHigh95 = WilsonInterval95(report.FailedRuns, validTrials)
+	}
 	report.MedianForkMS = medianFloat64(forkTimes)
 	report.FailurePointID = failurePointID
 	report.CompletedAt = time.Now()

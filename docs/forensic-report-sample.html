@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none';">
+<title>kiln Forensic Diff: pnt_8673571e3483713e44a1 → pnt_865e1e154e4b6e72bffc · kiln forensic report</title>
+<style>
+  :root {
+    --bg: #0a0e14;
+    --bg-inset: #0d121b;
+    --card: #111824;
+    --card-hover: #151f2e;
+    --border: #1e2a3d;
+    --border-strong: #2c3d57;
+    --text: #e2e8f0;
+    --text-dim: #94a3b8;
+    --text-muted: #64748b;
+    --cyan: #38bdf8;
+    --cyan-soft: rgba(56, 189, 248, 0.12);
+    --emerald: #34d399;
+    --emerald-soft: rgba(52, 211, 153, 0.12);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.12);
+    --rose: #f87171;
+    --rose-soft: rgba(248, 113, 113, 0.12);
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .shell {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 28px 24px 48px;
+  }
+  .mono { font-family: var(--mono); }
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    background: var(--cyan-soft);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 3px 9px;
+    border-radius: 6px;
+  }
+  .brand-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--cyan);
+  }
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    color: #f8fafc;
+  }
+  .meta-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+  .meta-key { color: var(--text-muted); }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    color: var(--text-dim);
+    background: var(--bg-inset);
+    white-space: nowrap;
+  }
+  .badge-emerald {
+    color: var(--emerald);
+    background: var(--emerald-soft);
+    border-color: rgba(52, 211, 153, 0.38);
+  }
+  .badge-rose {
+    color: var(--rose);
+    background: var(--rose-soft);
+    border-color: rgba(248, 113, 113, 0.4);
+  }
+  .badge-amber {
+    color: var(--amber);
+    background: var(--amber-soft);
+    border-color: rgba(251, 191, 36, 0.4);
+  }
+  .badge-cyan {
+    color: var(--cyan);
+    background: var(--cyan-soft);
+    border-color: rgba(56, 189, 248, 0.38);
+  }
+  .header-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .point-pill {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--rose);
+    background: var(--rose-soft);
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    padding: 5px 11px;
+    border-radius: 8px;
+  }
+  .attach-bar {
+    margin-top: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--card);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: 10px;
+    padding: 12px 16px;
+  }
+  .attach-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--cyan);
+    margin-bottom: 2px;
+  }
+  .attach-cmd {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: #f8fafc;
+    overflow-wrap: anywhere;
+  }
+  .copy-btn {
+    appearance: none;
+    background: var(--cyan-soft);
+    color: var(--cyan);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 7px;
+    padding: 7px 13px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+  .copy-btn:hover { background: rgba(56, 189, 248, 0.22); }
+  .copy-btn.copied {
+    color: var(--emerald);
+    background: var(--emerald-soft);
+    border-color: rgba(52, 211, 153, 0.45);
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 18px;
+  }
+  @media (max-width: 860px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .header-right { align-items: flex-start; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-top: 18px;
+  }
+  .grid-2 .card { margin-top: 0; }
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .kpi-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .kpi-val {
+    margin-top: 3px;
+    font-size: 18px;
+    font-weight: 650;
+    font-family: var(--mono);
+    color: #f8fafc;
+  }
+  .val-emerald { color: var(--emerald); }
+  .val-rose { color: var(--rose); }
+  .val-amber { color: var(--amber); }
+  .val-cyan { color: var(--cyan); }
+  .val-muted { color: var(--text-muted); }
+  .chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+    align-items: center;
+  }
+  .chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-strong);
+    color: var(--cyan);
+  }
+  .err-box {
+    margin-top: 12px;
+    padding: 9px 12px;
+    border-radius: 7px;
+    background: var(--rose-soft);
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    color: var(--rose);
+    font-family: var(--mono);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .cow-bar-wrap {
+    margin-top: 14px;
+  }
+  .cow-bar {
+    height: 14px;
+    width: 100%;
+    border-radius: 7px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    display: flex;
+  }
+  .cow-seg-pss {
+    background: var(--emerald);
+    height: 100%;
+  }
+  .cow-seg-saved {
+    background: rgba(56, 189, 248, 0.35);
+    height: 100%;
+  }
+  .cow-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .health-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 720px) {
+    .health-grid { grid-template-columns: 1fr; }
+  }
+  .health-box {
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .health-box.ok { border-color: rgba(52, 211, 153, 0.35); }
+  .health-box.bad { border-color: rgba(248, 113, 113, 0.4); }
+  .health-box.warn { border-color: rgba(251, 191, 36, 0.35); }
+  .health-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    letter-spacing: 0.06em;
+    margin-bottom: 4px;
+  }
+  .health-text {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: #f8fafc;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .notes-list {
+    margin: 12px 0 0;
+    padding-left: 18px;
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+  .notes-list li { margin-bottom: 4px; }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .pill-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .filter-pill {
+    appearance: none;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-strong);
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 120ms ease;
+  }
+  .filter-pill:hover {
+    color: var(--text);
+    border-color: var(--cyan);
+  }
+  .filter-pill.active {
+    color: var(--bg);
+    background: var(--cyan);
+    border-color: var(--cyan);
+  }
+  .pill-count {
+    font-size: 10px;
+    opacity: 0.85;
+  }
+  .search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1 1 240px;
+    max-width: 380px;
+  }
+  .search-input {
+    width: 100%;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    padding: 6px 11px;
+    color: #f8fafc;
+    font-family: var(--mono);
+    font-size: 12px;
+    outline: none;
+  }
+  .search-input:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16);
+  }
+  .visible-count {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-inset);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  thead th {
+    text-align: left;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    padding: 9px 11px;
+    background: rgba(17, 24, 36, 0.9);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 7px 11px;
+    border-bottom: 1px solid rgba(30, 42, 61, 0.65);
+    vertical-align: top;
+    color: var(--text);
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--card-hover); }
+  tbody tr.row-danger { background: rgba(248, 113, 113, 0.07); }
+  tbody tr.row-danger:hover { background: rgba(248, 113, 113, 0.12); }
+  tbody tr.row-warn { background: rgba(251, 191, 36, 0.06); }
+  tbody tr.row-warn:hover { background: rgba(251, 191, 36, 0.11); }
+  .cell-target {
+    max-width: 360px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .empty-state {
+    padding: 20px;
+    text-align: center;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .footer {
+    margin-top: 28px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="header">
+    <div>
+      <div class="brand-row">
+        <span class="brand-mark"><span class="brand-dot"></span>kiln forensic report</span>
+        <span class="badge badge-rose">FROZEN · FAILURE POINT</span>
+      </div>
+      <h1>kiln Forensic Diff: pnt_8673571e3483713e44a1 → pnt_865e1e154e4b6e72bffc</h1>
+      <div class="meta-line">
+        
+        <span><span class="meta-key">diff:</span> pnt_8673571e3483713e44a1 → pnt_865e1e154e4b6e72bffc</span>
+        <span><span class="meta-key">kernel:</span> 6.18.66</span>
+        <span><span class="meta-key">generated:</span> 2026-12-25T11:46:33Z</span>
+      </div>
+    </div>
+    <div class="header-right">
+      
+      <div class="point-pill">Failure Point: pnt_865e1e154e4b6e72bffc</div>
+      
+    </div>
+  </header>
+
+  
+  <section class="attach-bar" aria-label="Time-travel attach command">
+    <div>
+      <div class="attach-label">Interactive Time-Travel Attach (Non-Mutating Clone)</div>
+      <div class="attach-cmd" id="attach-cmd-text">kiln attach &lt;run-id&gt; --shard &lt;N&gt;  # point pnt_865e1e154e4b6e72bffc</div>
+    </div>
+    <button type="button" class="copy-btn" id="copy-attach-btn" data-cmd="kiln attach &lt;run-id&gt; --shard &lt;N&gt;  # point pnt_865e1e154e4b6e72bffc">Copy command</button>
+  </section>
+  
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">eBPF Kernel Telemetry</h2>
+        
+        <span class="badge badge-emerald">ACTIVE</span>
+        
+      </div>
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="kpi-label">Total Events</div>
+          <div class="kpi-val val-cyan">38</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Dropped</div>
+          <div class="kpi-val val-emerald">0</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Blocked Connects</div>
+          <div class="kpi-val val-rose">1</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Fatal Signals</div>
+          <div class="kpi-val val-rose">2</div>
+        </div>
+      </div>
+      <div class="chip-list">
+        <span class="meta-key mono" style="font-size:11px;">BPF Prog IDs:</span>
+        
+          <span class="chip">#2</span><span class="chip">#3</span><span class="chip">#4</span>
+        
+        
+          <span class="meta-key mono" style="font-size:11px; margin-left:8px;">Kernel:</span>
+          <span class="chip">6.18.66</span>
+        
+      </div>
+      
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">Health Comparison · Point A vs Point B</h2>
+        <span class="badge">1+ / 0~ / 0- files</span>
+      </div>
+      <div class="health-grid">
+        <div class="health-box ">
+          <div class="health-label">Point A · pnt_8673571e3483713e44a1</div>
+          <div class="health-text">—</div>
+        </div>
+        <div class="health-box ">
+          <div class="health-label">Point B · pnt_865e1e154e4b6e72bffc</div>
+          <div class="health-text">—</div>
+        </div>
+      </div>
+      
+    </div>
+  </section>
+
+  
+
+  <section class="card">
+    <div class="card-head">
+      <h2 class="card-title">Point-to-Point File Diff</h2>
+      <div class="chip-list" style="margin-top:0;">
+        <span class="badge badge-emerald">ADDED 1</span>
+        <span class="badge badge-amber">MODIFIED 0</span>
+        <span class="badge badge-rose">REMOVED 0</span>
+      </div>
+    </div>
+    
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Path</th>
+            <th>Hash A</th>
+            <th>Hash B</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td><span class="badge badge-emerald">ADDED</span></td>
+            <td class="cell-target">/workspace/corrupt.dat</td>
+            <td class="val-muted" title="">—</td>
+            <td title="a42f7603516be1198a23a82cb8448bb13559703525e218155c72f09bd81a237f">a42f7603516b</td>
+          </tr>
+          
+        </tbody>
+      </table>
+    </div>
+    
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 class="card-title">Kernel eBPF Causal Event Timeline</h2>
+      <span class="visible-count" id="event-visible-count">Showing 38 of 38 events</span>
+    </div>
+    <div class="toolbar">
+      <div class="pill-group" role="tablist" aria-label="Filter events by category">
+        <button type="button" class="filter-pill active" data-filter="ALL" aria-pressed="true">ALL <span class="pill-count">38</span></button>
+        <button type="button" class="filter-pill" data-filter="EXECVE" aria-pressed="false">EXECVE <span class="pill-count">7</span></button>
+        <button type="button" class="filter-pill" data-filter="FILE_WRITE" aria-pressed="false">FILE_WRITE <span class="pill-count">11</span></button>
+        <button type="button" class="filter-pill" data-filter="CONNECT" aria-pressed="false">CONNECT <span class="pill-count">2</span></button>
+        <button type="button" class="filter-pill" data-filter="SIGNAL" aria-pressed="false">SIGNAL <span class="pill-count">18</span></button>
+      </div>
+      <div class="search-wrap">
+        <input type="search" id="event-search" class="search-input" placeholder="Filter comm, target, PID, errno, signal..." aria-label="Search eBPF events">
+      </div>
+    </div>
+    
+    <div class="table-wrap">
+      <table id="events-table">
+        <thead>
+          <tr>
+            <th>Seq</th>
+            <th>Δ Time</th>
+            <th>PID/TGID</th>
+            <th>Kind</th>
+            <th>Comm</th>
+            <th>Target</th>
+            <th>Port</th>
+            <th>Return</th>
+            <th>Signal</th>
+          </tr>
+        </thead>
+        <tbody id="events-tbody">
+          
+          <tr class="" data-category="FILE_WRITE" data-search="1 55 1 file_write file_write tokio-rt-worker /dev/kmsg — 0 —">
+            <td class="val-muted">1</td>
+            <td class="val-muted">&#43;0.000ms</td>
+            <td>55/1</td>
+            <td><span class="badge badge-amber">FILE_WRITE</span></td>
+            <td class="val-cyan">tokio-rt-worker</td>
+            <td class="cell-target">/dev/kmsg</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="FILE_WRITE" data-search="2 70 62 file_write file_write kiln-guest /run/kiln/.flight-checkpoint-930118173.tmp — 0 —">
+            <td class="val-muted">2</td>
+            <td class="val-muted">&#43;2.089s</td>
+            <td>70/62</td>
+            <td><span class="badge badge-amber">FILE_WRITE</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target">/run/kiln/.flight-checkpoint-930118173.tmp</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="EXECVE" data-search="3 73 73 execve execve tokio-rt-worker /bin/echo — 0 —">
+            <td class="val-muted">3</td>
+            <td class="val-muted">&#43;2.666s</td>
+            <td>73/73</td>
+            <td><span class="badge badge-cyan">EXECVE</span></td>
+            <td class="val-cyan">tokio-rt-worker</td>
+            <td class="cell-target">/bin/echo</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="EXECVE" data-search="4 75 75 execve execve tokio-rt-worker /bin/sh — 0 —">
+            <td class="val-muted">4</td>
+            <td class="val-muted">&#43;2.686s</td>
+            <td>75/75</td>
+            <td><span class="badge badge-cyan">EXECVE</span></td>
+            <td class="val-cyan">tokio-rt-worker</td>
+            <td class="cell-target">/bin/sh</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="EXECVE" data-search="5 75 75 execve execve sh /bin/sync — 0 —">
+            <td class="val-muted">5</td>
+            <td class="val-muted">&#43;2.691s</td>
+            <td>75/75</td>
+            <td><span class="badge badge-cyan">EXECVE</span></td>
+            <td class="val-cyan">sh</td>
+            <td class="cell-target">/bin/sync</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="EXECVE" data-search="6 77 77 execve execve tokio-rt-worker /bin/sh — 0 —">
+            <td class="val-muted">6</td>
+            <td class="val-muted">&#43;2.705s</td>
+            <td>77/77</td>
+            <td><span class="badge badge-cyan">EXECVE</span></td>
+            <td class="val-cyan">tokio-rt-worker</td>
+            <td class="cell-target">/bin/sh</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="EXECVE" data-search="7 78 78 execve execve sh /usr/bin/wget — 0 —">
+            <td class="val-muted">7</td>
+            <td class="val-muted">&#43;2.709s</td>
+            <td>78/78</td>
+            <td><span class="badge badge-cyan">EXECVE</span></td>
+            <td class="val-cyan">sh</td>
+            <td class="cell-target">/usr/bin/wget</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="CONNECT" data-search="8 78 78 connect_attempt connect wget 1.1.1.1 80 0 —">
+            <td class="val-muted">8</td>
+            <td class="val-muted">&#43;2.711s</td>
+            <td>78/78</td>
+            <td><span class="badge badge-emerald">CONNECT_ATTEMPT</span></td>
+            <td class="val-cyan">wget</td>
+            <td class="cell-target">1.1.1.1</td>
+            <td>80</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="9 0 0 signal signal swapper/0  — — sigalrm">
+            <td class="val-muted">9</td>
+            <td class="val-muted">&#43;4.710s</td>
+            <td>0/0</td>
+            <td><span class="badge badge-rose">SIGNAL</span></td>
+            <td class="val-cyan">swapper/0</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIGALRM</td>
+          </tr>
+          
+          <tr class="row-danger" data-category="CONNECT" data-search="10 78 78 connect_result connect wget 1.1.1.1 80 -512 —">
+            <td class="val-muted">10</td>
+            <td class="val-muted">&#43;4.710s</td>
+            <td>78/78</td>
+            <td><span class="badge badge-emerald">CONNECT_RESULT</span></td>
+            <td class="val-cyan">wget</td>
+            <td class="cell-target">1.1.1.1</td>
+            <td>80</td>
+            <td class="val-rose">-512</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="EXECVE" data-search="11 80 80 execve execve tokio-rt-worker /bin/sh — 0 —">
+            <td class="val-muted">11</td>
+            <td class="val-muted">&#43;4.718s</td>
+            <td>80/80</td>
+            <td><span class="badge badge-cyan">EXECVE</span></td>
+            <td class="val-cyan">tokio-rt-worker</td>
+            <td class="cell-target">/bin/sh</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="12 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">12</td>
+            <td class="val-muted">&#43;4.719s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="EXECVE" data-search="13 81 81 execve execve sh /bin/sh — 0 —">
+            <td class="val-muted">13</td>
+            <td class="val-muted">&#43;4.721s</td>
+            <td>81/81</td>
+            <td><span class="badge badge-cyan">EXECVE</span></td>
+            <td class="val-cyan">sh</td>
+            <td class="cell-target">/bin/sh</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="14 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">14</td>
+            <td class="val-muted">&#43;4.721s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="row-danger" data-category="SIGNAL" data-search="15 81 81 kill signal sh  — — sigabrt">
+            <td class="val-muted">15</td>
+            <td class="val-muted">&#43;4.722s</td>
+            <td>81/81</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">sh</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-rose">SIGABRT</td>
+          </tr>
+          
+          <tr class="row-danger" data-category="SIGNAL" data-search="16 81 81 signal signal sh  — — sigabrt">
+            <td class="val-muted">16</td>
+            <td class="val-muted">&#43;4.722s</td>
+            <td>81/81</td>
+            <td><span class="badge badge-rose">SIGNAL</span></td>
+            <td class="val-cyan">sh</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-rose">SIGABRT</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="17 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">17</td>
+            <td class="val-muted">&#43;4.724s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="18 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">18</td>
+            <td class="val-muted">&#43;4.724s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="19 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">19</td>
+            <td class="val-muted">&#43;4.725s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="20 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">20</td>
+            <td class="val-muted">&#43;4.725s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="21 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">21</td>
+            <td class="val-muted">&#43;4.725s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="22 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">22</td>
+            <td class="val-muted">&#43;4.725s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="23 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">23</td>
+            <td class="val-muted">&#43;4.725s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="FILE_WRITE" data-search="24 69 62 file_write file_write kiln-guest /run/kiln/.flight-checkpoint-643734167.tmp — 0 —">
+            <td class="val-muted">24</td>
+            <td class="val-muted">&#43;5.745s</td>
+            <td>69/62</td>
+            <td><span class="badge badge-amber">FILE_WRITE</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target">/run/kiln/.flight-checkpoint-643734167.tmp</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="FILE_WRITE" data-search="25 56 1 file_write file_write tokio-rt-worker /dev/kmsg — 0 —">
+            <td class="val-muted">25</td>
+            <td class="val-muted">&#43;5.792s</td>
+            <td>56/1</td>
+            <td><span class="badge badge-amber">FILE_WRITE</span></td>
+            <td class="val-cyan">tokio-rt-worker</td>
+            <td class="cell-target">/dev/kmsg</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="26 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">26</td>
+            <td class="val-muted">&#43;5.796s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="27 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">27</td>
+            <td class="val-muted">&#43;5.796s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="28 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">28</td>
+            <td class="val-muted">&#43;5.796s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="FILE_WRITE" data-search="29 57 1 file_write file_write tokio-rt-worker /dev/kmsg — 0 —">
+            <td class="val-muted">29</td>
+            <td class="val-muted">&#43;5.809s</td>
+            <td>57/1</td>
+            <td><span class="badge badge-amber">FILE_WRITE</span></td>
+            <td class="val-cyan">tokio-rt-worker</td>
+            <td class="cell-target">/dev/kmsg</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="FILE_WRITE" data-search="30 57 1 file_write file_write tokio-rt-worker /etc/hostname.virtax — 0 —">
+            <td class="val-muted">30</td>
+            <td class="val-muted">&#43;5.815s</td>
+            <td>57/1</td>
+            <td><span class="badge badge-amber">FILE_WRITE</span></td>
+            <td class="val-cyan">tokio-rt-worker</td>
+            <td class="cell-target">/etc/hostname.virtax</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="FILE_WRITE" data-search="31 57 1 file_write file_write tokio-rt-worker /etc/hosts.virtax — 0 —">
+            <td class="val-muted">31</td>
+            <td class="val-muted">&#43;5.822s</td>
+            <td>57/1</td>
+            <td><span class="badge badge-amber">FILE_WRITE</span></td>
+            <td class="val-cyan">tokio-rt-worker</td>
+            <td class="cell-target">/etc/hosts.virtax</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="FILE_WRITE" data-search="32 57 1 file_write file_write tokio-rt-worker /etc/.resolv.conf.virtax — 0 —">
+            <td class="val-muted">32</td>
+            <td class="val-muted">&#43;5.824s</td>
+            <td>57/1</td>
+            <td><span class="badge badge-amber">FILE_WRITE</span></td>
+            <td class="val-cyan">tokio-rt-worker</td>
+            <td class="cell-target">/etc/.resolv.conf.virtax</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="33 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">33</td>
+            <td class="val-muted">&#43;5.844s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="34 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">34</td>
+            <td class="val-muted">&#43;5.845s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="35 64 62 kill signal kiln-guest  — — sig23">
+            <td class="val-muted">35</td>
+            <td class="val-muted">&#43;5.845s</td>
+            <td>64/62</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIG23</td>
+          </tr>
+          
+          <tr class="" data-category="FILE_WRITE" data-search="36 68 62 file_write file_write kiln-guest /dev/urandom — 0 —">
+            <td class="val-muted">36</td>
+            <td class="val-muted">&#43;5.856s</td>
+            <td>68/62</td>
+            <td><span class="badge badge-amber">FILE_WRITE</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target">/dev/urandom</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="FILE_WRITE" data-search="37 68 62 file_write file_write kiln-guest /run/kiln/.tmp-963018331 — 0 —">
+            <td class="val-muted">37</td>
+            <td class="val-muted">&#43;5.857s</td>
+            <td>68/62</td>
+            <td><span class="badge badge-amber">FILE_WRITE</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target">/run/kiln/.tmp-963018331</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="FILE_WRITE" data-search="38 68 62 file_write file_write kiln-guest /run/kiln/.tmp-2576376389 — 0 —">
+            <td class="val-muted">38</td>
+            <td class="val-muted">&#43;5.858s</td>
+            <td>68/62</td>
+            <td><span class="badge badge-amber">FILE_WRITE</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target">/run/kiln/.tmp-2576376389</td>
+            <td>—</td>
+            <td class="val-emerald">0</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
+        </tbody>
+      </table>
+      <div class="empty-state" id="events-no-match" hidden>No events match the current filter.</div>
+    </div>
+    
+  </section>
+
+  <footer class="footer">
+    <span>kiln forensic console · self-contained offline HTML artifact (zero external CDN/fonts/assets)</span>
+    <span>38 kernel events recorded</span>
+  </footer>
+</div>
+<script>
+(function() {
+  "use strict";
+
+  var copyBtn = document.getElementById("copy-attach-btn");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", function() {
+      var cmd = copyBtn.getAttribute("data-cmd") || "";
+      if (!cmd) return;
+      var markCopied = function() {
+        copyBtn.classList.add("copied");
+        copyBtn.textContent = "Copied!";
+        window.setTimeout(function() {
+          copyBtn.classList.remove("copied");
+          copyBtn.textContent = "Copy command";
+        }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(cmd).then(markCopied, function() {
+          fallbackCopy(cmd, markCopied);
+        });
+      } else {
+        fallbackCopy(cmd, markCopied);
+      }
+    });
+  }
+
+  function fallbackCopy(text, done) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (_) {}
+    document.body.removeChild(ta);
+    done();
+  }
+
+  var pills = Array.prototype.slice.call(document.querySelectorAll(".filter-pill"));
+  var search = document.getElementById("event-search");
+  var tbody = document.getElementById("events-tbody");
+  var rows = tbody ? Array.prototype.slice.call(tbody.querySelectorAll("tr")) : [];
+  var countEl = document.getElementById("event-visible-count");
+  var noMatchEl = document.getElementById("events-no-match");
+  var activeFilter = "ALL";
+
+  function applyFilters() {
+    var query = search ? search.value.trim().toLowerCase() : "";
+    var visible = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var cat = row.dataset.category || "";
+      var hay = row.dataset.search || "";
+      var catOk = activeFilter === "ALL" || cat === activeFilter;
+      var queryOk = !query || hay.indexOf(query) !== -1;
+      var show = catOk && queryOk;
+      row.hidden = !show;
+      if (show) visible++;
+    }
+    if (countEl) {
+      countEl.textContent = "Showing " + visible + " of " + rows.length + " events";
+    }
+    if (noMatchEl) {
+      noMatchEl.hidden = rows.length === 0 || visible > 0;
+    }
+  }
+
+  for (var i = 0; i < pills.length; i++) {
+    (function(pill) {
+      pill.addEventListener("click", function() {
+        activeFilter = pill.dataset.filter || "ALL";
+        for (var j = 0; j < pills.length; j++) {
+          var isSel = pills[j] === pill;
+          pills[j].classList.toggle("active", isSel);
+          pills[j].setAttribute("aria-pressed", isSel ? "true" : "false");
+        }
+        applyFilters();
+      });
+    })(pills[i]);
+  }
+
+  if (search) {
+    search.addEventListener("input", applyFilters);
+  }
+})();
+</script>
+</body>
+</html>

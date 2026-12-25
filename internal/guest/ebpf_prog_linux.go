@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
@@ -146,6 +147,7 @@ func (fr *FlightRecorder) startPlatform() (*platformRecorder, []uint32, error) {
 func (fr *FlightRecorder) readLoop(reader *ringbuf.Reader, done chan struct{}) {
 	defer close(done)
 	var rec ringbuf.Record
+	consecutiveErrs := 0
 	for {
 		err := reader.ReadInto(&rec)
 		if err != nil {
@@ -153,8 +155,18 @@ func (fr *FlightRecorder) readLoop(reader *ringbuf.Reader, done chan struct{}) {
 				return
 			}
 			fr.recordDrop()
+			consecutiveErrs++
+			if errors.Is(err, syscall.EBADF) || errors.Is(err, syscall.EINVAL) || consecutiveErrs >= 16 {
+				fr.mu.Lock()
+				fr.active = false
+				fr.errMsg = fmt.Sprintf("eBPF ringbuf reader stopped: %v", err)
+				fr.mu.Unlock()
+				return
+			}
+			time.Sleep(25 * time.Millisecond)
 			continue
 		}
+		consecutiveErrs = 0
 		fr.ingestRaw(rec.RawSample)
 	}
 }

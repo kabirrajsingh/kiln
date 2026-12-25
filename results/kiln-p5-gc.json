@@ -1,0 +1,21 @@
+{
+  "KeepKeys": [
+    "4e212c08b71259898ed7a19ba961dc990681a65a79110a2b1e19bfff88bfef15",
+    "6158a6fff25a708018fc2fb8c85d7d842c8815984e55d13c4f5b0ab429ebf9f8"
+  ],
+  "RemovePoints": [
+    "pnt_24035112231e52f97224",
+    "pnt_5de41446e7e5e2fb75b9",
+    "pnt_f55d39c987723d4c69fa"
+  ],
+  "RemoveDisks": [
+    "dsk_b1f3baa7cc8961dcb633",
+    "dsk_eccc4e5131455d77d61c",
+    "dsk_7b37925ca7c7ef525290"
+  ],
+  "RemoveKeys": [
+    "c16afe28e09984327779918eba3798a0df28e7229d301cd25958a399f12a3c92",
+    "8107080268f5b857ecd940b167f30b01e6922b0d48be9411fad7495d397cf757",
+    "86a6bc43746c114b2229ac506f560bbc3d3e2230a1cdeaae5985671161c282a8"
+  ]
+}

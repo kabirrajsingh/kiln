@@ -1,0 +1,9 @@
+{
+  "point_id": "pnt_142130d4885f82178e40",
+  "machine_id": "mch_8913254839b72fb3fa36",
+  "fork_ms": 364,
+  "exit_code": 0,
+  "stdout": "{\"sku\":\"SKU-000042\",\"stock\":-999,\"price_cents\":0,\"poisoned\":true}\n\n{\"cache_size\":5000,\"dirty_note\":\"shard2_negative_stock_corruption\",\"items\":50000,\"ok\":true,\"orders\":1,\"pid\":96,\"poisoned\":true,\"uptime_ms\":1362}\n\n",
+  "stderr": "",
+  "cleaned_up": true
+}

@@ -77,10 +77,6 @@ def fmt_mib_tick(mib: float) -> str:
 
 
 def fmt_speedup(x: float) -> str:
-    if x >= 10.0 and abs(x - round(x)) < 0.05:
-        return f"{x:.0f}x"
-    if x >= 10.0:
-        return f"{x:.1f}x"
     return f"{x:.1f}x"
 
 

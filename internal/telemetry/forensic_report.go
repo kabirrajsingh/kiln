@@ -1362,26 +1362,48 @@ func categoryBadgeClass(cat string) string {
 	}
 }
 
+func hasWord(s, tok string) bool {
+	i := 0
+	for {
+		idx := strings.Index(s[i:], tok)
+		if idx < 0 {
+			return false
+		}
+		start := i + idx
+		end := start + len(tok)
+		leftOK := start == 0 || !isWordChar(s[start-1])
+		rightOK := end == len(s) || !isWordChar(s[end])
+		if leftOK && rightOK {
+			return true
+		}
+		i = start + 1
+	}
+}
+
+func isWordChar(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+}
+
 func classifyHealth(s string) string {
 	l := strings.ToLower(strings.TrimSpace(s))
 	if l == "" {
 		return ""
 	}
-	badTokens := []string{"fail", "error", "unhealthy", "down", "crash", "abort", "500", "502", "503", "refused", "timeout"}
+	badTokens := []string{"fail", "failed", "error", "unhealthy", "down", "crash", "abort", "500", "502", "503", "refused", "timeout"}
 	for _, tok := range badTokens {
-		if strings.Contains(l, tok) {
+		if hasWord(l, tok) {
 			return "bad"
 		}
 	}
 	warnTokens := []string{"degraded", "warn", "slow", "partial"}
 	for _, tok := range warnTokens {
-		if strings.Contains(l, tok) {
+		if hasWord(l, tok) {
 			return "warn"
 		}
 	}
-	okTokens := []string{"ok", "healthy", "pass", "ready", "200", "up"}
+	okTokens := []string{"ok", "healthy", "pass", "passed", "ready", "200", "up"}
 	for _, tok := range okTokens {
-		if strings.Contains(l, tok) {
+		if hasWord(l, tok) {
 			return "ok"
 		}
 	}
@@ -1435,6 +1457,8 @@ func signalName(sig int32) string {
 		return "SIGCONT"
 	case 19:
 		return "SIGSTOP"
+	case 23:
+		return "SIGURG"
 	case 24:
 		return "SIGXCPU"
 	case 25:
@@ -1452,8 +1476,14 @@ func formatReturnCode(rc int64) string {
 		return "-1 (EPERM)"
 	case -2:
 		return "-2 (ENOENT)"
+	case -4:
+		return "-4 (EINTR)"
+	case -11:
+		return "-11 (EAGAIN)"
 	case -13:
 		return "-13 (EACCES)"
+	case -22:
+		return "-22 (EINVAL)"
 	case -32:
 		return "-32 (EPIPE)"
 	case -98:
@@ -1468,6 +1498,8 @@ func formatReturnCode(rc int64) string {
 		return "-111 (ECONNREFUSED)"
 	case -113:
 		return "-113 (EHOSTUNREACH)"
+	case -512:
+		return "-512 (ERESTARTSYS)"
 	default:
 		return fmt.Sprintf("%d", rc)
 	}
@@ -1517,6 +1549,10 @@ func escapeMDInline(s string) string {
 	s = strings.ReplaceAll(s, "\\", "\\\\")
 	s = strings.ReplaceAll(s, "|", "\\|")
 	s = strings.ReplaceAll(s, "`", "\\`")
+	s = strings.ReplaceAll(s, "<", "&lt;")
+	s = strings.ReplaceAll(s, ">", "&gt;")
+	s = strings.ReplaceAll(s, "[", "\\[")
+	s = strings.ReplaceAll(s, "]", "\\]")
 	return s
 }
 

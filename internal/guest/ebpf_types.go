@@ -158,6 +158,7 @@ func (r *flightRing) snapshot() []*guestv1.FlightEvent {
 // zero-BTF eBPF raw tracepoints on Linux 6.18+ microVMs, and degrades cleanly
 // on unsupported platforms or unprivileged hosts.
 type FlightRecorder struct {
+	lifecycleMu   sync.Mutex
 	mu            sync.RWMutex
 	maxEvents     int
 	live          flightRing
@@ -168,6 +169,7 @@ type FlightRecorder struct {
 	forkGen       uint64
 	shardNonce    string
 	active        bool
+	closed        bool
 	progIDs       []uint32
 	errMsg        string
 	kernelRel     string
@@ -191,7 +193,14 @@ func NewFlightRecorder(maxEvents int) *FlightRecorder {
 // the kernel ring buffer. On failure (e.g., non-Linux or missing CAP_BPF), the
 // friendly error message is stored in Error() and returned.
 func (fr *FlightRecorder) Start() error {
+	fr.lifecycleMu.Lock()
+	defer fr.lifecycleMu.Unlock()
+
 	fr.mu.Lock()
+	if fr.closed {
+		fr.mu.Unlock()
+		return errors.New("flight recorder is closed")
+	}
 	if fr.active {
 		fr.mu.Unlock()
 		return nil
@@ -202,18 +211,24 @@ func (fr *FlightRecorder) Start() error {
 
 	plat, progIDs, err := fr.startPlatform()
 	fr.mu.Lock()
-	defer fr.mu.Unlock()
 	if err != nil {
 		fr.active = false
 		fr.progIDs = nil
 		fr.platform = nil
 		fr.errMsg = err.Error()
+		fr.mu.Unlock()
 		return err
+	}
+	if fr.closed {
+		fr.mu.Unlock()
+		_ = closePlatform(plat)
+		return errors.New("flight recorder closed during start")
 	}
 	fr.active = true
 	fr.platform = plat
 	fr.progIDs = append([]uint32(nil), progIDs...)
 	fr.errMsg = ""
+	fr.mu.Unlock()
 	return nil
 }
 
@@ -420,7 +435,11 @@ func (fr *FlightRecorder) RecordSynthetic(ev *guestv1.FlightEvent) {
 
 // Close stops the ring-buffer reader and detaches/closes all eBPF resources.
 func (fr *FlightRecorder) Close() error {
+	fr.lifecycleMu.Lock()
+	defer fr.lifecycleMu.Unlock()
+
 	fr.mu.Lock()
+	fr.closed = true
 	plat := fr.platform
 	fr.platform = nil
 	fr.active = false
@@ -431,6 +450,12 @@ func (fr *FlightRecorder) Close() error {
 		return nil
 	}
 	return closePlatform(plat)
+}
+
+func (fr *FlightRecorder) setError(msg string) {
+	fr.mu.Lock()
+	fr.errMsg = msg
+	fr.mu.Unlock()
 }
 
 func (fr *FlightRecorder) ingestRaw(raw []byte) {

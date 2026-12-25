@@ -429,15 +429,19 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 				cleanupStage()
 				return nil, fmt.Errorf("wait stage %s running: %w", st.Name, err)
 			}
-			if len(m.GetShape().GetDevices()) > 0 {
-				for _, dev := range m.GetShape().GetDevices() {
-					if nd := dev.GetNet(); nd != nil {
-						if _, err := o.Virtax.SetEgress(ctx, stageMachineID, nd.GetName(), buildEgressSpec(st.NetworkPolicy, hostAddr)); err != nil {
-							cleanupStage()
-							return nil, fmt.Errorf("enforce egress on stage %s: %w", st.Name, err)
-						}
+			enforced := 0
+			for _, dev := range m.GetShape().GetDevices() {
+				if nd := dev.GetNet(); nd != nil {
+					if _, err := o.Virtax.SetEgress(ctx, stageMachineID, nd.GetName(), buildEgressSpec(st.NetworkPolicy, hostAddr)); err != nil {
+						cleanupStage()
+						return nil, fmt.Errorf("enforce egress on stage %s: %w", st.Name, err)
 					}
+					enforced++
 				}
+			}
+			if enforced == 0 && st.NetworkPolicy != "allow-all" {
+				cleanupStage()
+				return nil, fmt.Errorf("stage %s: no network device found to enforce egress policy %q", st.Name, st.NetworkPolicy)
 			}
 		} else {
 			if baseDiskToReuse == "" {
@@ -720,7 +724,8 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 					bootErrs[idx] = fmt.Errorf("shard %d wait running: %w", spec.Index, err)
 					return
 				}
-				// Re-enforce zero-egress on every forked shard (fail closed on error)!
+				// Re-enforce zero-egress on every forked shard (fail closed on error or missing net device)!
+				enforced := 0
 				for _, dev := range m.GetShape().GetDevices() {
 					if nd := dev.GetNet(); nd != nil {
 						if _, err := o.Virtax.SetEgress(ctx, m.GetId(), nd.GetName(), buildEgressSpec(spec.NetworkPolicy, hostAddr)); err != nil {
@@ -728,7 +733,13 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 							bootErrs[idx] = fmt.Errorf("shard %d enforce egress: %w", spec.Index, err)
 							return
 						}
+						enforced++
 					}
+				}
+				if enforced == 0 && spec.NetworkPolicy != "allow-all" {
+					o.cleanupMachine(ctx, m.GetId(), copied.GetId(), net.GetId())
+					bootErrs[idx] = fmt.Errorf("shard %d: no network device found to enforce egress policy %q", spec.Index, spec.NetworkPolicy)
+					return
 				}
 				st, err := o.waitGuestReady(ctx, m.GetId(), guestSvc, 45*time.Second)
 				if err != nil {
@@ -892,8 +903,11 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 							"kiln.failure": "true",
 						}, []string{"kiln-failure"})
 						if fpErr == nil {
-							fp, fpErr = o.Virtax.WaitPointReady(fpCtx, fp.GetId(), defaultReadyTimeout)
-							if fpErr == nil {
+							rawFPID := fp.GetId()
+							fp, fpErr = o.Virtax.WaitPointReady(fpCtx, rawFPID, defaultReadyTimeout)
+							if fpErr != nil {
+								_ = o.Virtax.RemovePoint(fpCtx, rawFPID)
+							} else {
 								var fpDisk string
 								for _, pd := range fp.GetDisks() {
 									if pd.GetName() == "boot" || fpDisk == "" {

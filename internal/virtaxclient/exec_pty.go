@@ -243,6 +243,7 @@ func (c *Client) ExecInteractive(ctx context.Context, machineID string, opts Int
 					res.ExitCode = e.Code
 				case *insidepb.Exited_Signal:
 					res.Signal = e.Signal
+					res.ExitCode = 1
 				}
 			}
 		case *insidepb.Written_Taken:

@@ -172,10 +172,11 @@ try:
 
     exec_count = count_kind(events_b, {"EXECVE"})
     write_count = count_kind(events_b, {"FILE_WRITE"})
-    connect_count = count_kind(events_b, {"CONNECT", "CONNECT_RESULT"})
+    connect_count = count_kind(events_b, {"CONNECT", "CONNECT_ATTEMPT", "CONNECT_RESULT"})
     blocked_connect_count = sum(1 for e in events_b if str(e.get("kind", "")).upper() == "CONNECT_RESULT" and int(e.get("ret", 0)) < 0)
     signal_count = count_kind(events_b, {"SIGNAL", "KILL"})
     corrupt_added = any("corrupt.dat" in str(f.get("path", "")) for f in (diff.get("files_added") or []))
+    corrupt_ebpf_write = any("corrupt.dat" in str(e.get("path_or_addr", "")) for e in (causal.get("added_file_writes") or []))
     html_ok = pathlib.Path("${RESULTS_DIR}/forensic-report-sample.html").exists() and pathlib.Path("${RESULTS_DIR}/forensic-report-sample.html").stat().st_size > 500
     md_ok = pathlib.Path("${RESULTS_DIR}/forensic-pr-comment.md").exists() and pathlib.Path("${RESULTS_DIR}/forensic-pr-comment.md").stat().st_size > 100
     prog_ids = ebpf_b.get("bpf_prog_ids") or []
@@ -186,7 +187,7 @@ try:
         "passed": (
             ebpf_active and len(prog_ids) >= 3
             and exec_count >= 1 and write_count >= 1 and connect_count >= 1 and signal_count >= 1
-            and corrupt_added and html_ok and md_ok
+            and corrupt_added and corrupt_ebpf_write and html_ok and md_ok
         ),
         "point_a": p6_pt_a,
         "point_b": p6_pt_b,
@@ -206,6 +207,7 @@ try:
         "blocked_connects_diff": len(causal.get("blocked_connects") or []),
         "signals_diff": len(causal.get("signals") or []),
         "corrupt_file_detected": corrupt_added,
+        "corrupt_ebpf_write_detected": corrupt_ebpf_write,
         "forensic_html_bytes": pathlib.Path("${RESULTS_DIR}/forensic-report-sample.html").stat().st_size if html_ok else 0,
         "forensic_md_bytes": pathlib.Path("${RESULTS_DIR}/forensic-pr-comment.md").stat().st_size if md_ok else 0,
     }

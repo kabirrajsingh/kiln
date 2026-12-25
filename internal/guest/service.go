@@ -64,6 +64,7 @@ type deltaTransfer struct {
 	expectedSHA256 string
 	chunks         map[uint32][]byte
 	totalBytes     int64
+	lastUpdated    time.Time
 }
 
 // Options configures a guest Service (primarily for testing overrides).
@@ -205,15 +206,18 @@ func (s *Service) Hook(ctx context.Context, req *initpb.HookRequest) (*initpb.Ho
 
 	switch moment {
 	case initpb.Hook_HOOK_BEFORE_CAPTURE:
+		var ckptWarn string
 		if s.recorder != nil {
-			_ = s.recorder.Checkpoint(filepath.Join(s.runDir, "flight_recorder.jsonl"))
+			if cerr := s.recorder.Checkpoint(filepath.Join(s.runDir, "flight_recorder.jsonl")); cerr != nil {
+				ckptWarn = fmt.Sprintf(" ebpf_checkpoint_err=%v", cerr)
+			}
 		}
 		cmdResults, scrubbed, err := s.quiesceAndScrub(hookCtx, nil, nil)
 		if err != nil {
 			ok = false
-			detail = fmt.Sprintf("quiesce/scrub error: %v (cmds=%d scrubbed=%d)", err, len(cmdResults), len(scrubbed))
+			detail = fmt.Sprintf("quiesce/scrub error: %v (cmds=%d scrubbed=%d)%s", err, len(cmdResults), len(scrubbed), ckptWarn)
 		} else {
-			detail = fmt.Sprintf("cmds=%d scrubbed=%d", len(cmdResults), len(scrubbed))
+			detail = fmt.Sprintf("cmds=%d scrubbed=%d%s", len(cmdResults), len(scrubbed), ckptWarn)
 		}
 
 	case initpb.Hook_HOOK_AFTER_START_FROM_POINT:
@@ -674,6 +678,12 @@ func (s *Service) ApplyDelta(_ context.Context, req *guestv1.ApplyDeltaRequest) 
 	}
 
 	s.transfersMu.Lock()
+	now := time.Now()
+	for id, stale := range s.transfers {
+		if now.Sub(stale.lastUpdated) > 2*time.Minute {
+			delete(s.transfers, id)
+		}
+	}
 	tx, exists := s.transfers[transferID]
 	if !exists {
 		if len(s.transfers) >= 16 {
@@ -686,6 +696,7 @@ func (s *Service) ApplyDelta(_ context.Context, req *guestv1.ApplyDeltaRequest) 
 			resetDir:       req.GetResetDir(),
 			expectedSHA256: strings.ToLower(strings.TrimSpace(req.GetExpectedSha256())),
 			chunks:         make(map[uint32][]byte, totalChunks),
+			lastUpdated:    now,
 		}
 		s.transfers[transferID] = tx
 	} else {
@@ -693,9 +704,18 @@ func (s *Service) ApplyDelta(_ context.Context, req *guestv1.ApplyDeltaRequest) 
 			s.transfersMu.Unlock()
 			return nil, status.Error(codes.InvalidArgument, "conflicting transfer metadata")
 		}
-		if tx.expectedSHA256 == "" && req.GetExpectedSha256() != "" {
-			tx.expectedSHA256 = strings.ToLower(strings.TrimSpace(req.GetExpectedSha256()))
+		incomingSHA := strings.ToLower(strings.TrimSpace(req.GetExpectedSha256()))
+		if incomingSHA != "" && tx.expectedSHA256 != "" && incomingSHA != tx.expectedSHA256 {
+			s.transfersMu.Unlock()
+			return nil, status.Error(codes.InvalidArgument, "conflicting expected_sha256 across delta chunks")
 		}
+		if tx.expectedSHA256 == "" && incomingSHA != "" {
+			tx.expectedSHA256 = incomingSHA
+		}
+		if chunkIdx == 0 && req.GetResetDir() {
+			tx.resetDir = true
+		}
+		tx.lastUpdated = now
 	}
 
 	prevSize := int64(len(tx.chunks[chunkIdx]))

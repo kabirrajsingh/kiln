@@ -6,10 +6,10 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
-	insidepb "github.com/kabirrajsingh/kiln/gen/virtax/control/inside"
 	machinepb "github.com/kabirrajsingh/kiln/gen/virtax/machine"
 	"github.com/kabirrajsingh/kiln/internal/virtaxclient"
 	"golang.org/x/term"
@@ -97,13 +97,18 @@ func (o *Orchestrator) Attach(ctx context.Context, runID string, shardIdx int, e
 	if _, err := o.Virtax.WaitMachinePhase(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
 		return nil, fmt.Errorf("wait attach machine running: %w", err)
 	}
-	// Ensure zero-egress on debug clone too (fail closed on error).
+	// Ensure zero-egress on debug clone too (fail closed on error or missing net device).
+	enforced := 0
 	for _, dev := range m.GetShape().GetDevices() {
 		if nd := dev.GetNet(); nd != nil {
 			if _, err := o.Virtax.SetEgress(ctx, m.GetId(), nd.GetName(), buildEgressSpec("none", "")); err != nil {
 				return nil, fmt.Errorf("enforce zero-egress on attach clone %s: %w", m.GetId(), err)
 			}
+			enforced++
 		}
+	}
+	if enforced == 0 {
+		return nil, fmt.Errorf("attach clone %s: no network device found to enforce zero-egress", m.GetId())
 	}
 	forkMS := time.Since(t0).Milliseconds()
 
@@ -198,29 +203,37 @@ func (o *Orchestrator) AttachInteractive(ctx context.Context, runID string, shar
 	if _, err := o.Virtax.WaitMachinePhase(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
 		return nil, fmt.Errorf("wait attach machine running: %w", err)
 	}
+	enforced := 0
 	for _, dev := range m.GetShape().GetDevices() {
 		if nd := dev.GetNet(); nd != nil {
 			if _, err := o.Virtax.SetEgress(ctx, m.GetId(), nd.GetName(), buildEgressSpec("none", "")); err != nil {
 				return nil, fmt.Errorf("enforce zero-egress on attach clone %s: %w", m.GetId(), err)
 			}
+			enforced++
 		}
+	}
+	if enforced == 0 {
+		return nil, fmt.Errorf("attach clone %s: no network device found to enforce zero-egress", m.GetId())
 	}
 	forkMS := time.Since(t0).Milliseconds()
 
 	var cols, rows uint32 = 80, 24
-	var restoreFn func()
+	var restoreOnce sync.Once
+	restoreTerm := func() {}
 	if f, ok := stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
 		if w, h, err := term.GetSize(int(f.Fd())); err == nil && w > 0 && h > 0 {
 			cols, rows = uint32(w), uint32(h)
 		}
 		if oldState, err := term.MakeRaw(int(f.Fd())); err == nil {
-			restoreFn = func() { _ = term.Restore(int(f.Fd()), oldState) }
-			defer restoreFn()
+			fd := int(f.Fd())
+			restoreTerm = func() {
+				restoreOnce.Do(func() { _ = term.Restore(fd, oldState) })
+			}
+			defer restoreTerm()
 		}
 	}
 
 	resizeCh := make(chan virtaxclient.ResizeEvent, 8)
-	sigCh := make(chan insidepb.Signal, 4)
 	winchCh := make(chan os.Signal, 4)
 	signal.Notify(winchCh, syscall.SIGWINCH)
 	defer signal.Stop(winchCh)
@@ -259,12 +272,8 @@ func (o *Orchestrator) AttachInteractive(ctx context.Context, runID string, shar
 		Stdout:   stdout,
 		Stderr:   stderr,
 		ResizeCh: resizeCh,
-		SignalCh: sigCh,
 	})
-	if restoreFn != nil {
-		restoreFn()
-		restoreFn = nil
-	}
+	restoreTerm()
 	if err != nil {
 		return nil, fmt.Errorf("interactive PTY on %s: %w", m.GetId(), err)
 	}

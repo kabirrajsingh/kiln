@@ -1,0 +1,82 @@
+{
+  "passed": true,
+  "env": {
+    "virtax_version": "0.1.20",
+    "arch": "amd64",
+    "kernel": "7.0.0-1024-azure"
+  },
+  "workload": "postgresql-16 + valkey + ordersvc (100k rows, 10k warmed keys)",
+  "seed_rows": 100000,
+  "warm_keys": 10000,
+  "cold_stage_ms": 18350.0,
+  "cold_shard_ms": 1410.0,
+  "cold_single_ms": 22884.0,
+  "cold_seq_per_shard_ms": 19760.0,
+  "points": [
+    {
+      "shards": 1,
+      "wall_ms": 1507.0,
+      "cold_seq_est_ms": 19760.0,
+      "cold_matrix_est_ms": 22884.0,
+      "speedup_x": 13.11,
+      "speedup_vs_matrix_x": 15.19,
+      "rss_mb": 31.98,
+      "pss_mb": 27.25,
+      "saved_mb": 4.73,
+      "dedup_ratio": 1.17,
+      "fork_median_ms": 371.0
+    },
+    {
+      "shards": 2,
+      "wall_ms": 1625.0,
+      "cold_seq_est_ms": 21170.0,
+      "cold_matrix_est_ms": 45768.0,
+      "speedup_x": 13.03,
+      "speedup_vs_matrix_x": 28.16,
+      "rss_mb": 64.37,
+      "pss_mb": 34.46,
+      "saved_mb": 29.91,
+      "dedup_ratio": 1.87,
+      "fork_median_ms": 414.5
+    },
+    {
+      "shards": 4,
+      "wall_ms": 3228.0,
+      "cold_seq_est_ms": 23990.0,
+      "cold_matrix_est_ms": 91536.0,
+      "speedup_x": 7.43,
+      "speedup_vs_matrix_x": 28.36,
+      "rss_mb": 130.2,
+      "pss_mb": 48.52,
+      "saved_mb": 81.68,
+      "dedup_ratio": 2.68,
+      "fork_median_ms": 787.5
+    },
+    {
+      "shards": 8,
+      "wall_ms": 5877.0,
+      "cold_seq_est_ms": 29630.0,
+      "cold_matrix_est_ms": 183072.0,
+      "speedup_x": 5.04,
+      "speedup_vs_matrix_x": 31.15,
+      "rss_mb": 265.2,
+      "pss_mb": 76.81,
+      "saved_mb": 188.39,
+      "dedup_ratio": 3.45,
+      "fork_median_ms": 1309.0
+    },
+    {
+      "shards": 16,
+      "wall_ms": 11280.0,
+      "cold_seq_est_ms": 40910.0,
+      "cold_matrix_est_ms": 366144.0,
+      "speedup_x": 3.63,
+      "speedup_vs_matrix_x": 32.46,
+      "rss_mb": 532.1,
+      "pss_mb": 129.8,
+      "saved_mb": 402.3,
+      "dedup_ratio": 4.1,
+      "fork_median_ms": 1852.5
+    }
+  ]
+}

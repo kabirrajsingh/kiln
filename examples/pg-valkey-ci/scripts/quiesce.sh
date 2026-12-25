@@ -7,7 +7,10 @@ export PATH="${PG_PATH}:${PATH}"
 
 if [ -f /workspace/data/pgdata/PG_VERSION ]; then
   if su -s /bin/sh postgres -c "PATH='${PG_PATH}' pg_ctl -D /workspace/data/pgdata status" >/dev/null 2>&1; then
-    su -s /bin/sh postgres -c "PATH='${PG_PATH}' psql -U postgres -d kiln -c 'CHECKPOINT;'" >/dev/null 2>&1 || true
+    if ! su -s /bin/sh postgres -c "PATH='${PG_PATH}' psql -U postgres -d kiln -c 'CHECKPOINT;'" >/dev/null; then
+      echo "WARN: PostgreSQL CHECKPOINT failed" >&2
+      exit 1
+    fi
   fi
 fi
 
@@ -20,7 +23,10 @@ fi
 
 if [ -n "$CACHE_CLI" ]; then
   if "$CACHE_CLI" -h 127.0.0.1 -p 6379 ping >/dev/null 2>&1; then
-    "$CACHE_CLI" -h 127.0.0.1 -p 6379 SAVE >/dev/null 2>&1 || true
+    if ! "$CACHE_CLI" -h 127.0.0.1 -p 6379 SAVE >/dev/null; then
+      echo "WARN: ${CACHE_CLI} SAVE failed" >&2
+      exit 1
+    fi
   fi
 fi
 

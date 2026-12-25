@@ -253,13 +253,18 @@ func (o *Orchestrator) Bisect(ctx context.Context, opts BisectOpts) (*BisectRepo
 		if _, err := o.Virtax.WaitMachinePhase(pctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
 			return false, step, fmt.Errorf("wait machine running: %w", err)
 		}
-		// Enforce egress policy on every probe VM (fail closed on error).
+		// Enforce egress policy on every probe VM (fail closed on error or missing net device).
+		enforced := 0
 		for _, dev := range m.GetShape().GetDevices() {
 			if nd := dev.GetNet(); nd != nil {
 				if _, err := o.Virtax.SetEgress(pctx, m.GetId(), nd.GetName(), buildEgressSpec(netPolicy, hostAddr)); err != nil {
 					return false, step, fmt.Errorf("enforce egress: %w", err)
 				}
+				enforced++
 			}
+		}
+		if enforced == 0 && netPolicy != "allow-all" {
+			return false, step, fmt.Errorf("no network device found to enforce egress policy %q", netPolicy)
 		}
 		if _, err := o.waitGuestReady(pctx, m.GetId(), guestSvc, 45*time.Second); err != nil {
 			return false, step, err
@@ -320,7 +325,11 @@ func (o *Orchestrator) Bisect(ctx context.Context, opts BisectOpts) (*BisectRepo
 				"kiln.commit": c.CommitID,
 			}, []string{"kiln-bisect-" + kind})
 			if ptErr == nil {
-				pt, ptErr = o.Virtax.WaitPointReady(ptCtx, pt.GetId(), defaultReadyTimeout)
+				rawPtID := pt.GetId()
+				pt, ptErr = o.Virtax.WaitPointReady(ptCtx, rawPtID, defaultReadyTimeout)
+				if ptErr != nil {
+					_ = o.Virtax.RemovePoint(ptCtx, rawPtID)
+				}
 			}
 			ptCancel()
 			if ptErr != nil {

@@ -33,6 +33,8 @@ type flightArchABI struct {
 	ptRegsArg3  int16
 	sysExecve   int32
 	sysExecveat int32
+	sysOpen     int32 // -1 on arches without legacy open(2) (e.g. arm64)
+	sysCreat    int32 // -1 on arches without legacy creat(2) (e.g. arm64)
 	sysOpenat   int32
 	sysConnect  int32
 	sysKill     int32
@@ -47,6 +49,8 @@ var (
 		ptRegsArg3:  96,  // rdx
 		sysExecve:   59,
 		sysExecveat: 322,
+		sysOpen:     2,
+		sysCreat:    85,
 		sysOpenat:   257,
 		sysConnect:  42,
 		sysKill:     62,
@@ -59,6 +63,8 @@ var (
 		ptRegsArg3:  16, // x2
 		sysExecve:   221,
 		sysExecveat: 281,
+		sysOpen:     -1,
+		sysCreat:    -1,
 		sysOpenat:   56,
 		sysConnect:  203,
 		sysKill:     129,
@@ -193,11 +199,19 @@ func buildSysEnterProgram(abi flightArchABI, ringbufFD, pendingFD int) asm.Instr
 		asm.JEq.Imm(asm.R8, abi.sysExecve, "handle_execve"),
 		asm.JEq.Imm(asm.R8, abi.sysExecveat, "handle_execveat"),
 		asm.JEq.Imm(asm.R8, abi.sysOpenat, "handle_openat"),
+	}
+	if abi.sysOpen >= 0 {
+		insns = append(insns, asm.JEq.Imm(asm.R8, abi.sysOpen, "handle_open"))
+	}
+	if abi.sysCreat >= 0 {
+		insns = append(insns, asm.JEq.Imm(asm.R8, abi.sysCreat, "handle_creat"))
+	}
+	insns = append(insns,
 		asm.JEq.Imm(asm.R8, abi.sysConnect, "handle_connect"),
 		asm.JEq.Imm(asm.R8, abi.sysKill, "handle_kill"),
 		asm.JEq.Imm(asm.R8, abi.sysTgkill, "handle_tgkill"),
 		asm.Ja.Label("exit"),
-	}
+	)
 
 	// handle_execve: execve(const char *filename, ...)
 	execve := emitReadPtReg(asm.R9, abi.ptRegsArg1, "exit")
@@ -232,7 +246,30 @@ func buildSysEnterProgram(abi flightArchABI, ringbufFD, pendingFD int) asm.Instr
 		asm.JEq.Imm(asm.R1, 0, "exit"),
 	)
 	insns = append(insns, emitReadPtReg(asm.R9, abi.ptRegsArg2, "exit")...)
-	insns = append(insns, asm.JEq.Imm(asm.R9, 0, "exit"))
+	insns = append(insns, asm.Ja.Label("emit_open_path"))
+
+	if abi.sysOpen >= 0 {
+		// handle_open: open(const char *pathname, int flags, ...)
+		openFlags := emitReadPtReg(asm.R1, abi.ptRegsArg2, "exit")
+		openFlags[0] = openFlags[0].WithSymbol("handle_open")
+		insns = append(insns, openFlags...)
+		insns = append(insns,
+			asm.And.Imm(asm.R1, openatWriteMask),
+			asm.JEq.Imm(asm.R1, 0, "exit"),
+		)
+		insns = append(insns, emitReadPtReg(asm.R9, abi.ptRegsArg1, "exit")...)
+		if abi.sysCreat >= 0 {
+			insns = append(insns, asm.Ja.Label("emit_open_path"))
+		}
+	}
+	if abi.sysCreat >= 0 {
+		// handle_creat: creat(const char *pathname, mode_t mode) — always write/create/truncate.
+		creatPath := emitReadPtReg(asm.R9, abi.ptRegsArg1, "exit")
+		creatPath[0] = creatPath[0].WithSymbol("handle_creat")
+		insns = append(insns, creatPath...)
+	}
+
+	insns = append(insns, asm.JEq.Imm(asm.R9, 0, "exit").WithSymbol("emit_open_path"))
 	insns = append(insns, emitReserveRingBuf(ringbufFD, "exit")...)
 	// Read pathname first so we can discard noisy "/proc/" opens before filling header.
 	insns = append(insns,
@@ -325,8 +362,11 @@ func buildSysEnterProgram(abi flightArchABI, ringbufFD, pendingFD int) asm.Instr
 	tgkillSig[0] = tgkillSig[0].WithSymbol("handle_tgkill")
 	insns = append(insns, tgkillSig...)
 
-	// emit_kill_sig: R8 = syscall_id, R9 = signal
-	insns = append(insns, asm.Mov.Reg32(asm.R9, asm.R9).WithSymbol("emit_kill_sig"))
+	// emit_kill_sig: R8 = syscall_id, R9 = signal (skip signal 0 liveness probes).
+	insns = append(insns,
+		asm.Mov.Reg32(asm.R9, asm.R9).WithSymbol("emit_kill_sig"),
+		asm.JEq.Imm(asm.R9, 0, "exit"),
+	)
 	insns = append(insns, emitReserveRingBuf(ringbufFD, "exit")...)
 	insns = append(insns, emitFillEventHeader(flightKindKill, asm.R8, 0, false)...)
 	insns = append(insns, asm.StoreMem(asm.R7, offFlightSignal, asm.R9, asm.Word))

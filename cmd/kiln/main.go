@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -67,6 +69,10 @@ type multiFlag []string
 func (m *multiFlag) String() string     { return strings.Join(*m, ",") }
 func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 
+type exitCodeError int
+
+func (e exitCodeError) Error() string { return fmt.Sprintf("exit status %d", int(e)) }
+
 func main() {
 	if len(os.Args) < 2 {
 		usage()
@@ -106,6 +112,10 @@ func main() {
 		os.Exit(2)
 	}
 	if err != nil {
+		var ec exitCodeError
+		if errors.As(err, &ec) {
+			os.Exit(int(ec))
+		}
 		fmt.Fprintf(os.Stderr, "kiln error: %v\n", err)
 		os.Exit(1)
 	}
@@ -225,7 +235,7 @@ func cmdAttach(ctx context.Context, args []string) error {
 			return err
 		}
 		if res.ExitCode != 0 {
-			os.Exit(int(res.ExitCode))
+			return exitCodeError(res.ExitCode)
 		}
 		return nil
 	}
@@ -442,6 +452,9 @@ func cmdDiff(ctx context.Context, args []string) error {
 	jsonOut := fs.String("json-out", "", "write JSON PointDiffReport")
 	if err := fs.Parse(args[2:]); err != nil {
 		return err
+	}
+	if *maxEvents > math.MaxUint32 {
+		return fmt.Errorf("--max-events %d exceeds uint32 max", *maxEvents)
 	}
 	vc, err := connectVirtax(ctx)
 	if err != nil {

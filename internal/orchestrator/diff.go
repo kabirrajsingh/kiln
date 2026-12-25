@@ -288,13 +288,18 @@ func (o *Orchestrator) inspectPointForDiff(
 	if _, err := o.Virtax.WaitMachinePhase(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
 		return nil, fmt.Errorf("wait machine running for %s (%s): %w", label, pointID, err)
 	}
-	// Fail closed if zero-egress enforcement fails.
+	// Fail closed if zero-egress enforcement fails or no net device is present.
+	enforced := 0
 	for _, dev := range m.GetShape().GetDevices() {
 		if nd := dev.GetNet(); nd != nil {
 			if _, err := o.Virtax.SetEgress(ctx, m.GetId(), nd.GetName(), buildEgressSpec("none", "")); err != nil {
 				return nil, fmt.Errorf("enforce zero-egress on diff clone %s (%s): %w", m.GetId(), pointID, err)
 			}
+			enforced++
 		}
+	}
+	if enforced == 0 {
+		return nil, fmt.Errorf("diff clone %s (%s): no network device found to enforce zero-egress", m.GetId(), pointID)
 	}
 	forkMS := float64(time.Since(t0).Milliseconds())
 

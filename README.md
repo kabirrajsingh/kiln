@@ -3,79 +3,95 @@
 [![Unit Tests & Cross-Build](https://github.com/kabirrajsingh/kiln/actions/workflows/unit.yml/badge.svg)](https://github.com/kabirrajsingh/kiln/actions/workflows/unit.yml)
 [![Live E2E Proofs on Real Virtax v0.1.20 (x86_64 KVM)](https://github.com/kabirrajsingh/kiln/actions/workflows/live.yml/badge.svg)](https://github.com/kabirrajsingh/kiln/actions/workflows/live.yml)
 
-**Build once. Fork the live compiled RAM and warm services across *N* isolated [Virtax](https://virtax.dev) microVMs. Run every test shard behind a zero-secret host-service egress proxy. Freeze any failing shard as a live debuggable Virtax Point.**
+**Build once. Fork live PostgreSQL 16 + Valkey + app RAM across *N* isolated [Virtax](https://virtax.dev) microVMs. Trace every shard from inside the guest kernel with zero-BTF eBPF. Freeze, diff, bisect, flake-check, and interactively attach to failures without mutating evidence.**
 
-`kiln` is a fork-tree build and test engine built natively on **Virtax `v0.1.20`** with **zero patches to `boxd-sh/virtax`**. It uses all four Virtax primitives (`Machine`, `Disk`, `Network` with eBPF zero-egress rules, and `Point` + `Pin`), both native extension mechanisms (`[[cluster.host_services]]` and `[[cluster.guest_services]]` with all three lifecycle hooks), Virtax Secret Stores, and a direct Go gRPC Control API client.
+`kiln v2.0` (`v0.2.0`) is a fork-tree CI/CD, chaos-repro, and kernel-forensics engine built natively on **Virtax `v0.1.20`** with **zero patches to `boxd-sh/virtax`**. It uses all four Virtax primitives (`Machine`, `Disk`, `Network` with eBPF zero-egress rules, and `Point` + `Pin`), both native extension mechanisms (`[[cluster.host_services]]` and `[[cluster.guest_services]]` with all three lifecycle hooks), Virtax Secret Stores, Registry Credentials, and a direct Go gRPC Control API client.
 
 Built for the **Virtax Holiday Hackathon** (December 21, 2026 – January 2, 2027). Everything in this repository was written during the hackathon.
 
+> **Demo video (`v0.2.0`, 1080p H.264):** [`demo/kiln-demo-v2.mp4`](demo/kiln-demo-v2.mp4) (download also attached to the [`v0.2.0` GitHub Release](https://github.com/kabirrajsingh/kiln/releases/tag/v0.2.0)) · **Sample zero-CDN forensic HTML report:** [`docs/forensic-report-sample.html`](docs/forensic-report-sample.html) · **Sample PR comment:** [`docs/forensic-pr-comment.md`](docs/forensic-pr-comment.md)
+
 ---
 
-## Live Results (Measured on Real Virtax `v0.1.20`)
+## Architecture
 
-Every figure below is generated strictly from raw machine JSON under [`results/`](results/) by [`scripts/generate-results-table.py`](scripts/generate-results-table.py) and verified in CI with `--check`. Measured on real `x86_64` KVM in [CI run `51772798033`](https://github.com/kabirrajsingh/kiln/actions/runs/51772798033).
+![kiln v2.0 End-to-End Architecture](docs/architecture.svg)
 
-> **Demo video (2m28s, 1080p H.264):** [`demo/kiln-demo.mp4`](demo/kiln-demo.mp4) — live Virtax `v0.1.20` output, real `kiln ui` console loaded from `kiln-live-prove.db`, and all 5 passing proofs.
+---
+
+## Live Results (Measured on Real Virtax `v0.1.20`, `x86_64` KVM)
+
+Every figure below is generated strictly from raw machine JSON under [`results/`](results/) by [`scripts/generate-results-table.py`](scripts/generate-results-table.py) and [`scripts/generate-charts.py`](scripts/generate-charts.py), and enforced in CI with `--check`. Measured on real `x86_64` KVM (`ubuntu-26.04`, 4 vCPU, 15 GiB RAM, kernel `7.0.0-1024-azure`) in [CI run `51779664635`](https://github.com/kabirrajsingh/kiln/actions/runs/51779664635).
 
 <!-- KILN_RESULTS_START -->
 **Environment:** Virtax `0.1.20` · `amd64` · kernel `7.0.0-1024-azure` · trials: `3`
 
 | Proof | Metric | Measured Result | Status |
 | :--- | :--- | :--- | :--- |
-| 1. Fork Speedup | Cold uncached run (4 parallel shards) | 10.17 s (6.85x slower than warm fork) | PASS |
-| 1. Fork Speedup | Cold sequential baseline (synthesized from 1 run) | 13.04 s (8.79x slower than warm fork) | PASS |
-| 1. Fork Speedup | Warm-deps build-only (1 run, shards skipped) | 2.65 s | PASS |
-| 1. Fork Speedup | 4-shard parallel fork from Build Point (median / p95) | 1.48 s / 1.49 s | PASS |
-| 1. Fork Latency | Per-shard fork-to-ready (median / p95) | 782 ms / 788 ms | PASS |
-| 1. CoW Memory | Sum(RSS) vs Sum(PSS) across 4 live VMMs | 177.0 MiB RSS vs 56.4 MiB PSS (**3.14x** dedup, 120.5 MiB saved) | PASS |
+| 1. Fork Speedup | Cold uncached run (4 parallel shards) | 9.08 s (6.31x slower than warm fork) | PASS |
+| 1. Fork Speedup | Cold sequential baseline (synthesized from 1 run) | 11.07 s (7.70x slower than warm fork) | PASS |
+| 1. Fork Speedup | Warm-deps build-only (1 run, shards skipped) | 2.61 s | PASS |
+| 1. Fork Speedup | 4-shard parallel fork from Build Point (median / p95) | 1.44 s / 1.45 s | PASS |
+| 1. Fork Latency | Per-shard fork-to-ready (median / p95) | 793 ms / 807 ms | PASS |
+| 1. CoW Memory | Sum(RSS) vs Sum(PSS) across 4 live VMMs | 197.0 MiB RSS vs 63.6 MiB PSS (**3.10x** dedup, 133.3 MiB saved) | PASS |
 | 2. Zero-Secret Security | Raw egress blocked / Secret scan leaks / Build proxy / Fork replay / Admin escalation / HMAC chain | 3/3 blocked · 0 leaks · build `200` (`MISS`) → `200` (`HIT`) · fork replay `403` · admin `403` · HMAC `True` (3 entries) | PASS |
 | 3. Guest Hooks | `before-capture` / `after-start-from-point` / `after-wake` / unique nonces / SQLite integrity | `True` · `4/4` · `True` · `4/4` nonces · ephemeral scrubbed `True` · integrity `True` | PASS |
-| 4. Failure Point Debug | Freeze + time-travel `kiln attach` #1 & immutability check #2 | attach #1 `365 ms` (poisoned=`True`) · attach #2 `362 ms` (immutable=`True`) | PASS |
+| 4. Failure Point Debug | Freeze + time-travel `kiln attach` #1 & immutability check #2 | attach #1 `364 ms` (poisoned=`True`) · attach #2 `372 ms` (immutable=`True`) | PASS |
 | 5. DAG Cache & Safe GC | Code-only deps hit / Deps invalidation / Lineage-safe GC | deps hit=`True` · invalidation=`True` · removed `3` points · kept `2` keys (leaf + CoW ancestor) bootable=`True` | PASS |
+| 6. In-Guest eBPF Flight Recorder | Zero-BTF `raw_tracepoint` probes (`sys_enter`, `sys_exit`, `signal_generate`) + `kiln diff` | active=`True` · prog IDs `[2, 3, 4]` · execve `7` · writes `11` · connect `1` (neg-errno `1`) · signals `18` · corrupt file detected=`True` | PASS |
+| 7. PG16 + Valkey Scaling | 1→16-shard CoW curve (`100000` rows, `10000` warm keys) | speedup `1→13.1x, 2→13.0x, 4→7.4x, 8→5.0x, 16→3.6x` · at N=16: 11.28 s wall, 532.1 MiB RSS vs 129.8 MiB PSS (**4.10x** dedup, 402.3 MiB saved) | PASS |
+| 8. Flake-Check & Bisect | `kiln flake-check --runs 8` + binary-search `kiln bisect` (8 commits) | flake `4/8` failed (CI95 `[0.22, 0.78]`, 2.04 s, dedup `3.48x`) · bisect `c5` in `3` probes (policy diff=`True`) | PASS |
 <!-- KILN_RESULTS_END -->
+
+### PostgreSQL 16 + Valkey CoW Scaling Curve (Proof 7)
+
+![PG16 + Valkey CoW Scaling Curve](docs/scaling-curve.svg)
+
+> **Reading the two speedup baselines honestly:** The chart above plots the conservative single-pipeline sequential baseline (`cold_stage + N * cold_shard`: boot and seed PG16+Valkey once, then run shards sequentially), which falls from **13.1x** (`N=1`) to **3.6x** (`N=16`) strictly because GitHub Actions `ubuntu-26.04` has **4 physical vCPUs** shared across 16 concurrent `2-vCPU` PG16+Valkey microVMs. Compared against *N* isolated CI matrix jobs that each boot and seed PostgreSQL 16 + Valkey from cold (`N * 22.88 s` — `cold_single_ms` includes `3.12 s` of per-run base-disk creation, delta push, and teardown beyond `cold_stage + cold_shard = 19.76 s`, recorded in [`results/proof7_pg_valkey_scaling.json`](results/proof7_pg_valkey_scaling.json)), warm CoW forking hits **15.2x (`N=1`) → 28.2x (`N=2`) → 28.4x (`N=4`) → 31.2x (`N=8`) → 32.5x (`N=16`)**. Meanwhile, CoW memory deduplication scales monotonically to **4.10x** (`532.1 MiB` Sum(RSS) vs `129.8 MiB` Sum(PSS), saving **402.3 MiB** across 16 live database VMs).
 
 ---
 
-## Why This Matters
+## Deep Engineering Highlights (v2.0)
 
-Modern CI still rebuilds dependencies, re-seeds databases, and cold-boots containers separately for every test shard. Virtax already gives you copy-on-write memory (`virtax_host.ko`), copy-on-write block storage, eBPF per-network isolation, and sub-second Points — yet raw snapshots introduce three real CI hazards:
+### 1. Zero-BTF, Zero-CGO In-Guest Kernel eBPF Flight Recorder (Proof 6)
+Virtax `v0.1.20`'s guest kernel (`6.18.66`) enables `CONFIG_BPF_SYSCALL`, `CONFIG_BPF_JIT_DEFAULT_ON`, `CONFIG_TRACEPOINTS`, `CONFIG_BPF_EVENTS`, and `BPF_MAP_TYPE_RINGBUF`, but compiles with **`CONFIG_DEBUG_INFO_NONE=y`** (no `/sys/kernel/btf/vmlinux` and no `CONFIG_FTRACE_SYSCALLS`). Instead of shipping a stub or requiring kernel patches, `kiln-guest` assembles three **pure-Go, zero-CGO eBPF `raw_tracepoint` programs** directly via `cilium/ebpf/asm` for both `amd64` and `arm64`:
+- `kiln_sys_enter` (`raw_tracepoint/sys_enter`): captures `execve`/`execveat`, write-flagged `openat` (plus legacy `open`/`creat` on `amd64` for musl/BusyBox compatibility, filtering `/proc/` noise and zeroing reused ringbuf slots before `bpf_probe_read_user_str`), IPv4 `connect` attempts (stashed in a 4096-entry hash map keyed by `pid_tgid`), and non-zero `kill`/`tgkill`.
+- `kiln_sys_exit` (`raw_tracepoint/sys_exit`): joins pending connects by `pid_tgid` and emits signed kernel return codes (`CONNECT_RESULT`, e.g., `ret = -512 (ERESTARTSYS)` when silent zero-egress packet drop is interrupted by `wget -T 2`'s `SIGALRM`).
+- `kiln_sig_gen` (`raw_tracepoint/signal_generate`): records fatal signals (`SIGINT`, `SIGABRT`, `SIGBUS`, `SIGFPE`, `SIGKILL`, `SIGSEGV`, `SIGALRM`, `SIGTERM`) without dereferencing `task_struct`.
 
-1. **Secret & capability bleed across forks:** If a build VM holds a registry token in RAM or environment, every forked test shard inherits it.
-2. **Dirty state & duplicate entropy in cloned VMs:** Forked VMs share uncommitted SQLite WAL state and identical PRNG state unless a guest agent quiesces before capture and re-stirs after fork.
-3. **Ephemeral failures:** When shard 2 flakes in CI, logs are rarely enough. You want to drop straight into the live failing VM — without letting debugging mutate the evidence.
+On `HOOK_BEFORE_CAPTURE`, `kiln-guest` atomically checkpoints the ring buffer to `/run/kiln/flight_recorder.jsonl` so the entire kernel trace freezes inside the immutable Virtax Point. Verified live in Proof 6 on kernel `6.18.66`: BPF prog IDs `[2, 3, 4]`, `38` events, `0` dropped.
 
-`kiln` solves all three using Virtax's native architecture.
+### 2. Real Multi-Service Stateful Workload: PostgreSQL 16 + Valkey + `ordersvc` (Proof 7)
+[`examples/pg-valkey-ci/`](examples/pg-valkey-ci/) runs real **PostgreSQL 16** (`100,000` seeded rows across accounts, products, orders, and ledger entries), **Valkey** (or Redis fallback, `10,000` warmed keys), and a pure-Go API (`ordersvc` with `lib/pq` and a zero-dependency RESP2 TCP client).
+- `HOOK_BEFORE_CAPTURE` runs `CHECKPOINT;` on PostgreSQL 16, `SAVE` on Valkey, scrubs `/run/kiln/ephemeral`, and flushes the eBPF checkpoint within Virtax's 5 s hook cutoff.
+- `HOOK_AFTER_START_FROM_POINT` generates a unique 256-bit `/run/kiln/shard_nonce`, attempts a non-fatal entropy stir to `/dev/urandom`, and stamps the new generation onto subsequent eBPF events.
+- Every shard independently executes 25 ACID order transactions, destructively deletes an entire product category (+ dependent ledger rows & cache keys), and asserts row-level & cache consistency.
 
-## Architecture
+### 3. `kiln flake-check` & `kiln bisect` (Proof 8)
+- **`kiln flake-check --runs 8`:** Forks 8 isolated microVMs simultaneously from the exact same warm PG16 + Valkey Point, executes a deterministic nonce-driven concurrency race check, computes the exact **95% Wilson score confidence interval**, measures live CoW RSS/PSS dedup, and freezes the first failing shard into an immutable Failure Point.
+- **`kiln bisect`:** Performs monotonic lower-bound binary search (`O(log2 N)`) across candidate commit overlays by applying `ApplyDelta(resetDir=false)` onto fresh CoW clones of the warm Build Point, retaining only the final last-known-good and first-known-bad Points for immediate `kiln diff` verification.
 
-```mermaid
-flowchart LR
-  CLI["kiln CLI (Go Control API gRPC)"] -->|"1. DAG Merkle lookup"| DB["SQLite WAL DAG Store"]
-  CLI -->|"2. Build / Seed once"| BVM["Builder microVM (zero-egress)"]
-  BVM -->|"WhoIs(src_ip) + scoped lease"| HS["kiln-host (169.254.169.254)"]
-  HS -->|"Secrets from Virtax Secret Store"| UP["Upstream Registry / API"]
-  HS -->|"SHA-256 CAS + HMAC chain"| PROV["Signed Provenance Log"]
-  BVM -->|"HOOK_BEFORE_CAPTURE (quiesce + scrub)"| PNT["Pinned Virtax Point (RAM + CoW Disk)"]
-  PNT -->|"3. Parallel CoW fork (4x)"| S0["Shard 0 (test lease only)"]
-  PNT --> S1["Shard 1 (test lease only)"]
-  PNT --> S2["Shard 2 (test lease only)"]
-  PNT --> S3["Shard 3 (test lease only)"]
-  S2 -->|"On failure: freeze"| FPNT["Immutable Failure Point"]
-  CLI -->|"kiln attach --shard 2"| DBG["Disposable Debug Clone"]
-  FPNT -.-> DBG
-```
+### 4. Interactive Streaming PTY `kiln attach`, Forensic `kiln diff`, & Zero-CDN Reports
+- **`kiln attach <run-id> --shard N`:** Auto-detects interactive TTYs (or `--pty`) to open a live streaming terminal (`golang.org/x/term` raw mode + `SIGWINCH` resize + signal forwarding via Virtax `Exec` stream) inside a disposable CoW clone of the frozen Failure Point, leaving the original Point untouched. `--exec "..."` continues to return structured JSON for automation.
+- **`kiln diff <point-A> <point-B>`:** Boots parallel zero-egress clones of two immutable Points, diffs workspace SHA-256 manifests (`while IFS= read -r ... sha256sum`, skipping empty streams) and eBPF flight logs (`added_execs`, `added_file_writes`, `blocked_connects`, `signals`), and emits:
+  - A **self-contained zero-CDN forensic HTML report** (`default-src 'none'` single-file offline CSP with inline style/script, `html/template` escaping, interactive `ALL/EXECVE/FILE_WRITE/CONNECT/SIGNAL` filters and live search using `dataset` + `hidden`, zero `innerHTML`, zero external URLs).
+  - A **GitHub PR summary Markdown comment** ready for CI posting.
 
-### How Each Virtax Primitive Is Used
+---
+
+## How Each Virtax Primitive Is Used
 
 | Virtax Primitive / Extension | How `kiln` Uses It |
 | :--- | :--- |
-| **`Machine` (OCI KVM microVM)** | Isolated builder VM, parallel forked test shards, and disposable `kiln attach` debug clones. |
-| **`Disk` (CoW block storage)** | Base OCI image cloned lazily per stage/shard; every forked shard gets an independent writable copy-on-write boot disk. |
-| **`Network` + eBPF egress rules** | Fresh private network per stage and per shard; explicit `ACTION_ALLOW 169.254.169.254/32` then `ACTION_DENY 0.0.0.0/0` blocks all raw internet egress. |
-| **`Point` + `Pin`** | Content-addressed Merkle prefix cache (`deps` → `build`) pinned on workers, plus immutable Failure Points frozen on shard exit ≠ 0. |
-| **`[[cluster.host_services]]` (`kiln-host`)** | Listens on `169.254.169.254:80`, calls `virtax.cluster.Hosted/WhoIs` and `Call`, enforces per-`machine_id` phase leases (forked VMs lose parent leases immediately), serves a worker-local SHA-256 CAS cache, injects secrets from Virtax Secret Stores only on outbound requests, hard-blocks `/admin/v1/*` from all VMs, and maintains an HMAC-SHA256 chained provenance log. |
-| **`[[cluster.guest_services]]` (`kiln-guest`)** | Implements `virtax.init.Guest` (`Configure` + all 3 hooks: `before-capture`, `after-start-from-point`, `after-wake`) with a strict 4 s internal budget (under `virtax-init`'s 5 s `HOOK_WAIT` cutoff in `guest/init/src/services.rs` of `boxd-sh/virtax` `v0.1.20`), plus unary `kiln.guest.v1.Runner` RPCs (`Status`, `ApplyDelta`, `RunStep`, `CollectArtifacts`, `Quiesce`). |
-| **Virtax Secret Stores** | Holds `KILN_ADMIN_TOKEN`, `KILN_UPSTREAM_TOKEN`, and `KILN_SIGNING_KEY` solely for `kiln-host`; zero secret bytes ever enter any microVM. |
+| **`Machine` (OCI KVM microVM)** | Builder VMs, up to 16 concurrent CoW shards, `flake-check`/`bisect` probes, parallel `diff` clones, and disposable `attach` PTY debug clones. |
+| **`Disk` (CoW block storage)** | Base OCI images cloned lazily per stage/shard; every forked VM receives an independent writable copy-on-write boot disk. |
+| **`Network` + eBPF egress rules** | Fresh private network per VM; explicit `ACTION_ALLOW 169.254.169.254/32` then `ACTION_DENY 0.0.0.0/0` blocks raw internet egress (fail-closed on every fork). |
+| **`Point` + `Pin`** | Content-addressed Merkle prefix cache (`deps` → `build`) pinned on workers, immutable Failure Points frozen on exit ≠ 0, and bisect good/bad Points. |
+| **`[[cluster.host_services]]` (`kiln-host`)** | Listens on `169.254.169.254:80`, calls `virtax.cluster.Hosted/WhoIs`, enforces per-`machine_id` phase leases (forked VMs lose parent leases immediately), serves SHA-256 CAS, injects secrets from Virtax Secret Stores only on outbound requests, hard-blocks `/admin/v1/*` from all VMs, and maintains an HMAC-SHA256 provenance chain. |
+| **`[[cluster.guest_services]]` (`kiln-guest`)** | Implements `virtax.init.Guest` (`Configure` + `before-capture`, `after-start-from-point`, `after-wake`) with a 4 s internal budget under `virtax-init`'s 5 s `HOOK_WAIT`, runs the zero-BTF eBPF Flight Recorder, and serves `kiln.guest.v1.Runner` RPCs (`Status`, `ApplyDelta`, `RunStep`, `CollectArtifacts`, `Quiesce`, `GetFlightLog`). |
+| **Virtax Secret Stores & Registry Credentials** | Secret Stores hold `KILN_ADMIN_TOKEN`, `KILN_UPSTREAM_TOKEN`, and `KILN_SIGNING_KEY` solely for `kiln-host`; Registry Credentials authorize pulling the custom PG16+Valkey image from the local private OCI registry (`worker/images/reach.go`). |
+
+---
 
 ## Quickstart & Commands
 
@@ -89,51 +105,66 @@ CGO_ENABLED=0 go build -o dist/kiln-guest ./cmd/kiln-guest
 ./dist/kiln import-gha examples/stateful-service-ci/.github/workflows/sample-ci.yml -o kiln.toml
 
 # Run a pipeline (caches stages as Virtax Points, forks N shards in parallel)
-./dist/kiln run -f examples/stateful-service-ci/kiln.toml --work-dir examples/stateful-service-ci
+./dist/kiln run -f examples/pg-valkey-ci/kiln.toml --work-dir examples/pg-valkey-ci --shards 8
 
-# Attach to a frozen failing shard (boots a fresh CoW clone; leaves Failure Point immutable)
-./dist/kiln attach <run-id> --shard 2 --exec "wget -qO- http://127.0.0.1:8080/health"
+# Interactive streaming PTY attach (or non-interactive --exec) to a frozen Failure Point
+./dist/kiln attach <run-id> --shard 2
+./dist/kiln attach <run-id> --shard 2 --exec "wget -qO- http://127.0.0.1:8081/health"
 
-# Inspect the Merkle Point DAG and run CoW-lineage-safe garbage collection
+# Reproduce flaky race conditions & measure Wilson 95% CI across simultaneous CoW forks
+./dist/kiln flake-check -f examples/pg-valkey-ci/kiln.toml --runs 8 --cmd "sh /workspace/scripts/flaky_test.sh"
+
+# Binary-search regression commits against a warm Point in O(log2 N) probes
+./dist/kiln bisect -f examples/pg-valkey-ci/kiln.toml --base-point <pt> --base-disk <dsk> \
+  --candidates candidates.json --cmd "sh /workspace/scripts/bisect_test.sh"
+
+# Forensic diff two Points + emit offline HTML & PR Markdown reports
+./dist/kiln diff <point-A> <point-B> --workspace /workspace \
+  --html-out forensic-report.html --md-out pr-comment.md --json-out diff.json
+./dist/kiln report --diff diff.json --html-out report.html --md-out pr-comment.md
+
+# Inspect the Merkle Point DAG, run CoW-lineage-safe GC, or launch the embedded web console
 ./dist/kiln dag
-./dist/kiln gc --keep-recent 2 --keep-failures=true --keep-pinned=true          # dry run
-./dist/kiln gc --keep-recent 2 --keep-failures=true --keep-pinned=true --apply  # delete unreachable
-
-# Open the embedded dark engineering web inspector (SVG Point DAG, fork waterfall, CoW bars, provenance)
+./dist/kiln gc --keep-recent 2 --keep-failures=true --keep-pinned=true --apply
 ./dist/kiln ui --addr 127.0.0.1:8088 --results-dir results
 ```
 
-## Reproducing All 5 Live Proofs on Real Virtax `v0.1.20`
+## Reproducing All 8 Live Proofs on Real Virtax `v0.1.20`
 
-On any Ubuntu 24.04 / 26.04 host (x86_64 or arm64) with `/dev/kvm`, kernel ≥ 6.17, passwordless `sudo`, and ≥ 86 GiB free disk:
+On any Ubuntu 24.04 / 26.04 host (`x86_64` or `arm64`) with `/dev/kvm`, kernel ≥ 6.17, passwordless `sudo`, Docker, and ≥ 86 GiB free disk:
 
 ```bash
 bash scripts/bootstrap-virtax-one.sh   # installs Virtax v0.1.20 + vx + local crane OCI registry
-bash scripts/live-prove.sh             # deploys kiln-host & kiln-guest, runs all 5 proofs -> results/
+KILN_WRITE_V2_SESSION=/tmp/kiln-v2-session.env bash scripts/live-prove.sh    # Proofs 1-5
+KILN_V2_SESSION=/tmp/kiln-v2-session.env       bash scripts/live-prove-v2.sh # Proofs 6-8
 python3 scripts/generate-results-table.py --check
+python3 scripts/generate-charts.py --check
 ```
 
 ## Repository Layout
 
-- `cmd/kiln/` — CLI (`run`, `attach`, `dag`, `gc`, `import-gha`, `ui`, `status`)
+- `cmd/kiln/` — CLI (`run`, `attach`, `flake-check`, `bisect`, `diff`, `report`, `dag`, `gc`, `import-gha`, `ui`, `status`)
 - `cmd/kiln-host/`, `internal/broker/` — native Virtax host service egress proxy, leases, CAS, HMAC provenance ledger
-- `cmd/kiln-guest/`, `internal/guest/` — native Virtax guest service, lifecycle hooks, entropy re-stir, `Runner` RPCs
-- `internal/virtaxclient/` — direct Go gRPC client for Virtax `v0.1.20` Control API
+- `cmd/kiln-guest/`, `internal/guest/` — native Virtax guest service, lifecycle hooks, entropy re-stir, zero-BTF `cilium/ebpf` Flight Recorder (`ebpf_*.go`), `Runner` RPCs
+- `internal/virtaxclient/` — direct Go gRPC client for Virtax `v0.1.20` Control API including streaming interactive PTY `ExecInteractive`
 - `internal/dag/` — Merkle file/spec hashing, pure-Go SQLite WAL store, CoW-lineage-safe GC
-- `internal/pipeline/` — `kiln.toml` parser, GitHub Actions importer, shard partitioner
-- `internal/orchestrator/` — stage runner, parallel fork fan-out, Failure Point freezing, `attach`
-- `internal/telemetry/` — `/proc/<vmm>/smaps_rollup` RSS/PSS CoW collector & JSON report writer
+- `internal/pipeline/` — `kiln.toml` parser (`list`/`glob`/`env` sharding), GitHub Actions importer
+- `internal/orchestrator/` — stage runner, parallel fork fan-out, Failure Point freezing, PTY `attach`, `flake-check`, `bisect`, `diff`
+- `internal/telemetry/` — `/proc/<vmm>/smaps_rollup` RSS/PSS CoW collector, zero-CDN forensic HTML & PR Markdown generator
 - `internal/ui/` — zero-npm embedded web console (`go:embed`, strict CSP, XSS-safe)
 - `examples/stateful-service-ci/` — HTTP + SQLite WAL microservice (50,000 seeded rows, 4 destructive shards, deterministic bug injection)
+- `examples/pg-valkey-ci/` — PostgreSQL 16 + Valkey + `ordersvc` multi-service CI workload (100,000 rows, 10,000 warmed keys, flaky & bisect scripts)
 - `examples/adversarial-security/` — secret scan, raw egress probe, and fork-replay/admin-escalation tests
+- `docs/` — generated `architecture.svg`, `scaling-curve.svg`, `forensic-report-sample.html`, `forensic-pr-comment.md`
 - `proto/` & `gen/` — pinned Virtax `v0.1.20` + `kiln.guest.v1` protobuf definitions and generated Go stubs
 
 ## Known Limits & Design Trade-offs
 
-- **Single-worker live proof vs. multi-worker pin spread:** Both local Apple M5 Lima (`arm64`) and GitHub Actions `ubuntu-26.04` (`x86_64`) run single-node Virtax clusters (`ctl-0`, `worker-0`, `ingress-0`). Point pinning works and is verified on `worker-0`, while cross-worker live migration/pin fan-out requires a multi-worker bare-metal cluster.
-- **Worker-side `smaps_rollup` privilege boundary & dedicated-worker scoping:** `kiln-host` runs unprivileged (`virtax-kiln-host`) by Virtax's design, so it cannot read root-owned `/proc/<vmm>/smaps_rollup`. CoW RSS/PSS telemetry is collected on the host by the `kiln` CLI / proof harness during live parallel shard execution. Because `virtax-vmm` cmdlines in `v0.1.20` omit `mch_<id>`, the fallback collector attributes active VMMs mapping `/dev/virtax-memory` assuming a dedicated worker.
-- **Guest PRNG re-stirring:** `HOOK_AFTER_START_FROM_POINT` always computes a fresh 256-bit per-shard nonce (`/run/kiln/shard_nonce`) and attempts a non-fatal write to `/dev/urandom`, avoiding any hard dependency on root-only `RNDADDENTROPY` ioctls inside unprivileged guest contexts.
-- **Static binaries:** `kiln`, `kiln-host`, `kiln-guest`, and `inventorysvc` are built with `CGO_ENABLED=0` so they run unchanged on any glibc host and any minimal Alpine/BusyBox guest rootfs.
+- **Single-worker live proofs vs. multi-worker pin spread:** GitHub Actions `ubuntu-26.04` (`x86_64`) runs a single-node Virtax cluster (`ctl-0`, `worker-0`, `ingress-0`, 4 vCPUs, 15 GiB RAM). Point pinning and 16-VM CoW scaling are verified on `worker-0`; cross-worker pin fan-out requires a multi-worker bare-metal cluster.
+- **4-vCPU contention on the 16-shard PG16+Valkey sweep:** At `N=16`, 16 live `2-vCPU` PG16+Valkey VMs compete on 4 physical cores, lifting wall-clock time from `1.51 s` (`N=1`) to `11.28 s` (`N=16`) — `3.63x` faster than single-pipeline sequential and `32.46x` faster than 16 cold matrix jobs. On a 16–32-core CI runner, warm wall-clock stays near flat while CoW dedup keeps scaling.
+- **Zero-BTF eBPF tradeoffs:** Because Virtax `v0.1.20` kernel `6.18.66` omits `CONFIG_DEBUG_INFO_BTF`, probes use `raw_tracepoint` + explicit `pt_regs` offsets (`amd64`/`arm64`) rather than CO-RE `fentry`/`task_struct` BTF reads. User-space pathname reads (`bpf_probe_read_user_str`) are non-sleepable and capture paths already paged in.
+- **Worker-side `smaps_rollup` privilege boundary:** `kiln-host` runs unprivileged (`virtax-kiln-host`) by Virtax's design, so RSS/PSS CoW telemetry is collected host-side by `kiln` assuming a dedicated worker.
+- **Static binaries:** `kiln`, `kiln-host`, `kiln-guest`, `inventorysvc`, and `ordersvc` are compiled with `CGO_ENABLED=0`.
 
 ## License
 
