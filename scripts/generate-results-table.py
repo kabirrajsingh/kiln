@@ -160,7 +160,10 @@ def build_table() -> str:
         pw_part = f" · prewarm `{fmt_ms(p9.get('prewarm_per_shard_median_ms'))}`" if p9.get("prewarm_per_shard_median_ms") else ""
         attr_part = ""
         if p9.get("backoff_wait_saved_ms") is not None:
-            attr_part = f" [backoff `-{float(p9.get('backoff_wait_saved_ms', 0)):.0f} ms`, pipe `-{float(p9.get('pipeline_rpc_saved_ms', 0)):.0f} ms`, events `-{float(p9.get('events_vs_fastpoll_saved_ms', 0)):.0f} ms`]"
+            b_d = -float(p9.get("backoff_wait_saved_ms", 0))
+            p_d = -float(p9.get("pipeline_rpc_saved_ms", 0))
+            e_d = -float(p9.get("events_vs_fastpoll_saved_ms", 0))
+            attr_part = f" [backoff `{b_d:+.0f} ms`, pipe `{p_d:+.0f} ms`, events `{e_d:+.0f} ms`]"
         lines.append(
             f"| 9. GHA Import & Fork Opt | `kiln import-gha` live run + 3-way fork latency ({p9.get('trials', 3)} trials) | "
             f"`{fmt_ms(p9.get('legacy_per_shard_median_ms'))}`{fp_part} → `{fmt_ms(p9.get('opt_per_shard_median_ms'))}` "

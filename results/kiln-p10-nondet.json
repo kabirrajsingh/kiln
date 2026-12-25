@@ -1,35 +1,35 @@
 {
-  "run_id": "run-20261225T184532Z-9cf155bb18a1",
+  "run_id": "run-20261225T230943Z-d4d226b5d2da",
   "project": "supply-chain-policy",
   "status": "failed",
-  "started_at": "2026-12-25T18:45:32.365447043Z",
-  "completed_at": "2026-12-25T18:45:32.891190015Z",
-  "total_duration_ms": 525,
+  "started_at": "2026-12-25T23:09:43.247312596Z",
+  "completed_at": "2026-12-25T23:09:43.708557997Z",
+  "total_duration_ms": 461,
   "stages": [
     {
       "name": "deps",
       "cache_key": "23d73eadeaf4cc5696296be495822197c0a780d7737cc36dd2ba2c366644e41d",
-      "point_id": "pnt_17aedbf2048885ace930",
-      "disk_id": "dsk_cee3bb60e0d74fbb029a",
+      "point_id": "pnt_c9a66e80c2d1adea2dd8",
+      "disk_id": "dsk_a3bd3ad619263190a805",
       "cache_hit": true,
       "pinned": true,
       "duration_ms": 0,
-      "started_at": "2026-12-25T18:45:32.367478142Z",
-      "completed_at": "2026-12-25T18:45:32.367478189Z",
+      "started_at": "2026-12-25T23:09:43.249920829Z",
+      "completed_at": "2026-12-25T23:09:43.249920891Z",
       "exit_code": 0,
       "status": "hit"
     },
     {
       "name": "build",
-      "cache_key": "edbaa6ef818bc571a3a167508e9a16920ad8cc537db2e1b1f1c3eb4b59a56dd1",
+      "cache_key": "9d0c9a27331f7884bd537968b9a9d20e198b3f98a3918ddc2ccd43ff13710dab",
       "parent_key": "23d73eadeaf4cc5696296be495822197c0a780d7737cc36dd2ba2c366644e41d",
-      "point_id": "pnt_1a561a3d7f4e31aa87e4",
-      "disk_id": "dsk_84b4d44be4a6942795ed",
+      "point_id": "pnt_14c54883755116a92eea",
+      "disk_id": "dsk_cf78aa95322980dff58e",
       "cache_hit": true,
       "pinned": true,
       "duration_ms": 0,
-      "started_at": "2026-12-25T18:45:32.367571079Z",
-      "completed_at": "2026-12-25T18:45:32.367571129Z",
+      "started_at": "2026-12-25T23:09:43.250014964Z",
+      "completed_at": "2026-12-25T23:09:43.250015018Z",
       "exit_code": 0,
       "status": "hit"
     }
@@ -37,26 +37,26 @@
   "shards": [
     {
       "index": 0,
-      "machine_id": "mch_2a1affc3c922ff61d1ee",
+      "machine_id": "mch_593db4b221d443f98918",
       "status": "passed",
       "exit_code": 0,
-      "offset_ms": 344,
-      "duration_ms": 49,
-      "fork_latency_ms": 344,
+      "offset_ms": 337,
+      "duration_ms": 38,
+      "fork_latency_ms": 336,
       "fork_breakdown": {
         "mode": "events",
-        "net_ms": 2,
-        "disk_copy_ms": 5,
+        "net_ms": 3,
+        "disk_copy_ms": 3,
         "create_machine_ms": 4,
-        "wait_running_ms": 320,
-        "egress_ms": 2,
-        "guest_ready_ms": 14,
-        "lease_ms": 3,
-        "post_boot_ms": 14,
-        "total_fork_ms": 344
+        "wait_running_ms": 318,
+        "egress_ms": 0,
+        "guest_ready_ms": 9,
+        "lease_ms": 1,
+        "post_boot_ms": 9,
+        "total_fork_ms": 336
       },
-      "rss_kb": 31132,
-      "pss_kb": 10654,
+      "rss_kb": 30760,
+      "pss_kb": 10574,
       "hook_moments": [
         "HOOK_BEFORE_CAPTURE",
         "HOOK_AFTER_START_FROM_POINT",
@@ -76,26 +76,26 @@
     },
     {
       "index": 1,
-      "machine_id": "mch_fc8c01c8bbad666af197",
+      "machine_id": "mch_e0837e44a38509aa3c5b",
       "status": "passed",
       "exit_code": 0,
-      "offset_ms": 332,
-      "duration_ms": 45,
-      "fork_latency_ms": 332,
+      "offset_ms": 289,
+      "duration_ms": 35,
+      "fork_latency_ms": 289,
       "fork_breakdown": {
         "mode": "events",
-        "net_ms": 4,
-        "disk_copy_ms": 5,
+        "net_ms": 1,
+        "disk_copy_ms": 3,
         "create_machine_ms": 4,
-        "wait_running_ms": 303,
+        "wait_running_ms": 262,
         "egress_ms": 1,
-        "guest_ready_ms": 18,
-        "lease_ms": 1,
+        "guest_ready_ms": 17,
+        "lease_ms": 6,
         "post_boot_ms": 18,
-        "total_fork_ms": 332
+        "total_fork_ms": 289
       },
-      "rss_kb": 31156,
-      "pss_kb": 10542,
+      "rss_kb": 31512,
+      "pss_kb": 10833,
       "hook_moments": [
         "HOOK_BEFORE_CAPTURE",
         "HOOK_AFTER_START_FROM_POINT",
@@ -115,26 +115,26 @@
     },
     {
       "index": 2,
-      "machine_id": "mch_4c87e06ca75de2913ef4",
+      "machine_id": "mch_36fb4c3a2df1976bb0b7",
       "status": "passed",
       "exit_code": 0,
-      "offset_ms": 376,
-      "duration_ms": 45,
-      "fork_latency_ms": 376,
+      "offset_ms": 366,
+      "duration_ms": 34,
+      "fork_latency_ms": 366,
       "fork_breakdown": {
         "mode": "events",
-        "net_ms": 4,
-        "disk_copy_ms": 3,
-        "create_machine_ms": 5,
-        "wait_running_ms": 355,
-        "egress_ms": 1,
+        "net_ms": 1,
+        "disk_copy_ms": 2,
+        "create_machine_ms": 3,
+        "wait_running_ms": 349,
+        "egress_ms": 2,
         "guest_ready_ms": 10,
         "lease_ms": 0,
         "post_boot_ms": 10,
-        "total_fork_ms": 376
+        "total_fork_ms": 366
       },
-      "rss_kb": 30324,
-      "pss_kb": 10217,
+      "rss_kb": 31568,
+      "pss_kb": 10906,
       "hook_moments": [
         "HOOK_BEFORE_CAPTURE",
         "HOOK_AFTER_START_FROM_POINT",
@@ -154,26 +154,26 @@
     },
     {
       "index": 3,
-      "machine_id": "mch_b198d8c7b8ad734c4ecd",
+      "machine_id": "mch_a265c1cfd6a2d2543f2a",
       "status": "passed",
       "exit_code": 0,
-      "offset_ms": 337,
-      "duration_ms": 47,
-      "fork_latency_ms": 337,
+      "offset_ms": 314,
+      "duration_ms": 36,
+      "fork_latency_ms": 314,
       "fork_breakdown": {
         "mode": "events",
-        "net_ms": 2,
-        "disk_copy_ms": 3,
-        "create_machine_ms": 6,
-        "wait_running_ms": 291,
+        "net_ms": 3,
+        "disk_copy_ms": 2,
+        "create_machine_ms": 2,
+        "wait_running_ms": 294,
         "egress_ms": 2,
-        "guest_ready_ms": 35,
-        "lease_ms": 9,
-        "post_boot_ms": 36,
-        "total_fork_ms": 337
+        "guest_ready_ms": 13,
+        "lease_ms": 3,
+        "post_boot_ms": 13,
+        "total_fork_ms": 314
       },
-      "rss_kb": 31636,
-      "pss_kb": 10963,
+      "rss_kb": 31520,
+      "pss_kb": 10837,
       "hook_moments": [
         "HOOK_BEFORE_CAPTURE",
         "HOOK_AFTER_START_FROM_POINT",
@@ -194,135 +194,135 @@
   ],
   "cow": {
     "shard_count": 4,
-    "total_rss_kb": 124248,
-    "total_pss_kb": 42376,
-    "total_shared_kb": 104360,
-    "total_private_kb": 19888,
-    "dedup_ratio": 2.932037002076647,
-    "saved_kb": 81872,
+    "total_rss_kb": 125360,
+    "total_pss_kb": 43150,
+    "total_shared_kb": 105176,
+    "total_private_kb": 20184,
+    "dedup_ratio": 2.9052143684820395,
+    "saved_kb": 82210,
     "samples": [
       {
-        "machine_id": "mch_2a1affc3c922ff61d1ee",
-        "pid": 24074,
-        "rss_kb": 31132,
-        "pss_kb": 10654,
-        "shared_clean_kb": 13748,
-        "shared_dirty_kb": 12408,
-        "private_clean_kb": 24,
-        "private_dirty_kb": 4952,
-        "swap_kb": 0,
-        "timestamp": "2026-12-25T18:45:32.746040528Z"
-      },
-      {
-        "machine_id": "mch_fc8c01c8bbad666af197",
-        "pid": 24480,
-        "rss_kb": 31156,
-        "pss_kb": 10542,
-        "shared_clean_kb": 13876,
-        "shared_dirty_kb": 12388,
-        "private_clean_kb": 16,
-        "private_dirty_kb": 4876,
-        "swap_kb": 0,
-        "timestamp": "2026-12-25T18:45:32.746432404Z"
-      },
-      {
-        "machine_id": "mch_4c87e06ca75de2913ef4",
-        "pid": 24667,
-        "rss_kb": 30324,
-        "pss_kb": 10217,
-        "shared_clean_kb": 13136,
+        "machine_id": "mch_593db4b221d443f98918",
+        "pid": 23232,
+        "rss_kb": 30760,
+        "pss_kb": 10574,
+        "shared_clean_kb": 13328,
         "shared_dirty_kb": 12428,
         "private_clean_kb": 92,
-        "private_dirty_kb": 4668,
+        "private_dirty_kb": 4912,
         "swap_kb": 0,
-        "timestamp": "2026-12-25T18:45:32.746924449Z"
+        "timestamp": "2026-12-25T23:09:43.618559716Z"
       },
       {
-        "machine_id": "mch_b198d8c7b8ad734c4ecd",
-        "pid": 24685,
-        "rss_kb": 31636,
-        "pss_kb": 10963,
-        "shared_clean_kb": 13948,
+        "machine_id": "mch_e0837e44a38509aa3c5b",
+        "pid": 23629,
+        "rss_kb": 31512,
+        "pss_kb": 10833,
+        "shared_clean_kb": 14040,
         "shared_dirty_kb": 12428,
-        "private_clean_kb": 0,
-        "private_dirty_kb": 5260,
+        "private_clean_kb": 4,
+        "private_dirty_kb": 5040,
         "swap_kb": 0,
-        "timestamp": "2026-12-25T18:45:32.747322945Z"
+        "timestamp": "2026-12-25T23:09:43.619013149Z"
+      },
+      {
+        "machine_id": "mch_36fb4c3a2df1976bb0b7",
+        "pid": 23787,
+        "rss_kb": 31568,
+        "pss_kb": 10906,
+        "shared_clean_kb": 14032,
+        "shared_dirty_kb": 12428,
+        "private_clean_kb": 4,
+        "private_dirty_kb": 5104,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T23:09:43.619474109Z"
+      },
+      {
+        "machine_id": "mch_a265c1cfd6a2d2543f2a",
+        "pid": 23818,
+        "rss_kb": 31520,
+        "pss_kb": 10837,
+        "shared_clean_kb": 14064,
+        "shared_dirty_kb": 12428,
+        "private_clean_kb": 4,
+        "private_dirty_kb": 5024,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T23:09:43.619900981Z"
       }
     ]
   },
   "provenance": [
     {
       "seq": 244,
-      "run_id": "run-20261225T184532Z-9cf155bb18a1",
-      "timestamp": "2026-12-25T18:45:32.675234783Z",
+      "run_id": "run-20261225T230943Z-d4d226b5d2da",
+      "timestamp": "2026-12-25T23:09:43.527408612Z",
       "method": "POST",
       "target": "/admin/v1/leases",
       "status_code": 201,
       "decision": "ALLOW",
       "reason": "lease granted phase=test",
-      "prev_hmac": "18ed4bed2b0d3477390885d0cf837b06c4cf810a51ab01c3b757b597d7c1a9ad",
-      "hmac": "4e234adec4c671077eb722bbf6b0442356a059ccd197671539127a2a78fcc863"
+      "prev_hmac": "d9c222706e5814d28aa07da02ef31880de7c88676dbc174e12c3a32d64197943",
+      "hmac": "23740781b043c6cf4b36997405df45defbd0925185ff0d6a675994189b66022c"
     },
     {
       "seq": 245,
-      "run_id": "run-20261225T184532Z-9cf155bb18a1",
-      "timestamp": "2026-12-25T18:45:32.682877894Z",
+      "run_id": "run-20261225T230943Z-d4d226b5d2da",
+      "timestamp": "2026-12-25T23:09:43.554227907Z",
       "method": "POST",
       "target": "/admin/v1/leases",
       "status_code": 201,
       "decision": "ALLOW",
       "reason": "lease granted phase=test",
-      "prev_hmac": "4e234adec4c671077eb722bbf6b0442356a059ccd197671539127a2a78fcc863",
-      "hmac": "6d719976b470e3c277147b0c89b8f63f639a27ccd1d52b3872b3c3cfb655ed8e"
+      "prev_hmac": "23740781b043c6cf4b36997405df45defbd0925185ff0d6a675994189b66022c",
+      "hmac": "aba84119bb0d17fdcccc3df5ebefb36a143e8351c7ee9cac3464ac4d34396f3b"
     },
     {
       "seq": 246,
-      "run_id": "run-20261225T184532Z-9cf155bb18a1",
-      "timestamp": "2026-12-25T18:45:32.701314306Z",
+      "run_id": "run-20261225T230943Z-d4d226b5d2da",
+      "timestamp": "2026-12-25T23:09:43.578584276Z",
       "method": "POST",
       "target": "/admin/v1/leases",
       "status_code": 201,
       "decision": "ALLOW",
       "reason": "lease granted phase=test",
-      "prev_hmac": "6d719976b470e3c277147b0c89b8f63f639a27ccd1d52b3872b3c3cfb655ed8e",
-      "hmac": "ea8b79722e4588f5d53568a8bb73bdd644f56fe95c91a991bbaf850f9cf98199"
+      "prev_hmac": "aba84119bb0d17fdcccc3df5ebefb36a143e8351c7ee9cac3464ac4d34396f3b",
+      "hmac": "6238dc0ed00e618c464113db1a4ef31cd491ab23b1237f5f0e648f388c7b072c"
     },
     {
       "seq": 247,
-      "run_id": "run-20261225T184532Z-9cf155bb18a1",
-      "timestamp": "2026-12-25T18:45:32.733828071Z",
+      "run_id": "run-20261225T230943Z-d4d226b5d2da",
+      "timestamp": "2026-12-25T23:09:43.60633934Z",
       "method": "POST",
       "target": "/admin/v1/leases",
       "status_code": 201,
       "decision": "ALLOW",
       "reason": "lease granted phase=test",
-      "prev_hmac": "ea8b79722e4588f5d53568a8bb73bdd644f56fe95c91a991bbaf850f9cf98199",
-      "hmac": "9d2ccf32c12ceba929cdd308596165523ac542e0f3fcdf8fb46eec015f146934"
+      "prev_hmac": "6238dc0ed00e618c464113db1a4ef31cd491ab23b1237f5f0e648f388c7b072c",
+      "hmac": "59b7b7ba5baae24b6e03bb4e46df5edc80d4522c6e4f7122133f6e3077ddb3c3"
     },
     {
       "seq": 248,
-      "run_id": "run-20261225T184532Z-9cf155bb18a1",
-      "timestamp": "2026-12-25T18:45:32.888474644Z",
+      "run_id": "run-20261225T230943Z-d4d226b5d2da",
+      "timestamp": "2026-12-25T23:09:43.706759501Z",
       "method": "POST",
       "target": "/admin/v1/attest",
       "status_code": 201,
       "decision": "ALLOW",
-      "reason": "attestation signed key_id=9d483ee137e6cf6f",
-      "prev_hmac": "9d2ccf32c12ceba929cdd308596165523ac542e0f3fcdf8fb46eec015f146934",
-      "hmac": "b29cc92b95691351dac40c0e04cc58ace7a4e9981e1ec4d63c1e9904fe726986"
+      "reason": "attestation signed key_id=cc1a079aa9bdc39a",
+      "prev_hmac": "59b7b7ba5baae24b6e03bb4e46df5edc80d4522c6e4f7122133f6e3077ddb3c3",
+      "hmac": "f8b6f071d19fec400742e22de82290ca745b1222b0e6b449a81801e81940671c"
     }
   ],
   "attestation": {
     "version": "kiln.attestation/v1",
-    "run_id": "run-20261225T184532Z-9cf155bb18a1",
+    "run_id": "run-20261225T230943Z-d4d226b5d2da",
     "project": "supply-chain-policy",
-    "generated_at": "2026-12-25T18:45:32.888386379Z",
+    "generated_at": "2026-12-25T23:09:43.706680961Z",
     "stage_merkle_keys": {
-      "build": "edbaa6ef818bc571a3a167508e9a16920ad8cc537db2e1b1f1c3eb4b59a56dd1",
+      "build": "9d0c9a27331f7884bd537968b9a9d20e198b3f98a3918ddc2ccd43ff13710dab",
       "deps": "23d73eadeaf4cc5696296be495822197c0a780d7737cc36dd2ba2c366644e41d"
     },
-    "base_point_id": "pnt_1a561a3d7f4e31aa87e4",
+    "base_point_id": "pnt_14c54883755116a92eea",
     "kernel_release": "6.18.66",
     "bpf_prog_ids": [
       2,
@@ -332,13 +332,13 @@
     "policy_enforced": true,
     "policy_passed": true,
     "policy_sha256": "fc1cc645e7df7b65ec69850cbccf70a3fcf62fcca6aeb44b82bc1e7c1a732dd4",
-    "virtax_version": "8c7846ee18fee6db",
+    "virtax_version": "v0.1.21 (8c7846ee18fee6db)",
     "artifacts_reproducible": false,
-    "provenance_chain_head": "9d2ccf32c12ceba929cdd308596165523ac542e0f3fcdf8fb46eec015f146934",
+    "provenance_chain_head": "59b7b7ba5baae24b6e03bb4e46df5edc80d4522c6e4f7122133f6e3077ddb3c3",
     "shards": [
       {
         "index": 0,
-        "machine_id": "mch_2a1affc3c922ff61d1ee",
+        "machine_id": "mch_593db4b221d443f98918",
         "status": "passed",
         "policy_passed": true,
         "violation_count": 0,
@@ -354,7 +354,7 @@
       },
       {
         "index": 1,
-        "machine_id": "mch_fc8c01c8bbad666af197",
+        "machine_id": "mch_e0837e44a38509aa3c5b",
         "status": "passed",
         "policy_passed": true,
         "violation_count": 0,
@@ -370,7 +370,7 @@
       },
       {
         "index": 2,
-        "machine_id": "mch_4c87e06ca75de2913ef4",
+        "machine_id": "mch_36fb4c3a2df1976bb0b7",
         "status": "passed",
         "policy_passed": true,
         "violation_count": 0,
@@ -386,7 +386,7 @@
       },
       {
         "index": 3,
-        "machine_id": "mch_b198d8c7b8ad734c4ecd",
+        "machine_id": "mch_a265c1cfd6a2d2543f2a",
         "status": "passed",
         "policy_passed": true,
         "violation_count": 0,
@@ -402,19 +402,19 @@
       }
     ],
     "signing_alg": "ed25519-dsse",
-    "key_id": "9d483ee137e6cf6f",
-    "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA2diwf5f0sOvmONgy+/yutE8jTC2e2Fa2p6O9bc5yPJE=\n-----END PUBLIC KEY-----\n",
+    "key_id": "cc1a079aa9bdc39a",
+    "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAfP71RSNBrwU632oPIJJ0wHjYxrbdgZlxwSg5e9i9E0I=\n-----END PUBLIC KEY-----\n",
     "dsse": {
       "payloadType": "application/vnd.in-toto+json",
-      "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJuYW1lIjoia2lsbi1ydW46cnVuLTIwMjYxMjI1VDE4NDUzMlotOWNmMTU1YmIxOGExIiwiZGlnZXN0Ijp7InNoYTI1NiI6IjgyNzFlNjE4YzUyZGZiNDA5YTg1NzY2OWIzMTk5MGYzNDkyMWJlNzhhYWU4NGIwYjcwMmExYjVmNDBiNzAxZjAifX1dLCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9raWxuLnZpcnRheC5kZXYvYXR0ZXN0YXRpb24vdjEiLCJwcmVkaWNhdGUiOnsidmVyc2lvbiI6ImtpbG4uYXR0ZXN0YXRpb24vdjEiLCJydW5faWQiOiJydW4tMjAyNjEyMjVUMTg0NTMyWi05Y2YxNTViYjE4YTEiLCJwcm9qZWN0Ijoic3VwcGx5LWNoYWluLXBvbGljeSIsImdlbmVyYXRlZF9hdCI6IjIwMjYtMTItMjVUMTg6NDU6MzIuODg4Mzg2Mzc5WiIsInN0YWdlX21lcmtsZV9rZXlzIjp7ImJ1aWxkIjoiZWRiYWE2ZWY4MThiYzU3MWEzYTE2NzUwOGU5YTE2OTIwYWQ4Y2M1MzdkYjJlMWIxZjFjM2ViNGI1OWE1NmRkMSIsImRlcHMiOiIyM2Q3M2VhZGVhZjRjYzU2OTYyOTZiZTQ5NTgyMjE5N2MwYTc4MGQ3NzM3Y2MzNmRkMmJhMmMzNjY2NDRlNDFkIn0sImJhc2VfcG9pbnRfaWQiOiJwbnRfMWE1NjFhM2Q3ZjRlMzFhYTg3ZTQiLCJrZXJuZWxfcmVsZWFzZSI6IjYuMTguNjYiLCJicGZfcHJvZ19pZHMiOlsyLDMsNF0sInBvbGljeV9lbmZvcmNlZCI6dHJ1ZSwicG9saWN5X3Bhc3NlZCI6dHJ1ZSwicG9saWN5X3NoYTI1NiI6ImZjMWNjNjQ1ZTdkZjdiNjVlYzY5ODUwY2JjY2Y3MGEzZmNmNjJmY2NhNmFlYjQ0YjgyYmMxZTdjMWE3MzJkZDQiLCJ2aXJ0YXhfdmVyc2lvbiI6IjhjNzg0NmVlMThmZWU2ZGIiLCJhcnRpZmFjdHNfcmVwcm9kdWNpYmxlIjpmYWxzZSwicHJvdmVuYW5jZV9jaGFpbl9oZWFkIjoiOWQyY2NmMzJjMTJjZWJhOTI5Y2RkMzA4NTk2MTY1NTIzYWM1NDJlMGYzZmNkZjhmYjQ2ZWVjMDE1ZjE0NjkzNCIsInNoYXJkcyI6W3siaW5kZXgiOjAsIm1hY2hpbmVfaWQiOiJtY2hfMmExYWZmYzNjOTIyZmY2MWQxZWUiLCJzdGF0dXMiOiJwYXNzZWQiLCJwb2xpY3lfcGFzc2VkIjp0cnVlLCJ2aW9sYXRpb25fY291bnQiOjAsImFydGlmYWN0cyI6eyJkaXN0L21hbmlmZXN0LnR4dCI6ImEyODY3ZTFhYTBjNWE0ZTA0ZGIxMGEzMzBhMTQ1OTQ0ZDI4NjgzOWE3YzdiNGQyMGIyZGM3MDQyZjA0ZDQ3OGUiLCJkaXN0L3JlbGVhc2UuYmluIjoiM2RjZWNiMWVlNjc2ZTY3MTgxMjZlNGJmNTEyZGIwZmMyNDY2ZWExYzhmOTFjZDNkODAyYzliMzhiYjIzMWMxNCJ9LCJicGZfcHJvZ19pZHMiOlsyLDMsNF19LHsiaW5kZXgiOjEsIm1hY2hpbmVfaWQiOiJtY2hfZmM4YzAxYzhiYmFkNjY2YWYxOTciLCJzdGF0dXMiOiJwYXNzZWQiLCJwb2xpY3lfcGFzc2VkIjp0cnVlLCJ2aW9sYXRpb25fY291bnQiOjAsImFydGlmYWN0cyI6eyJkaXN0L21hbmlmZXN0LnR4dCI6IjE1YjJlM2RmNDgwMDFiNTVkODU5NmExYjc4Y2JhNzc1ZTNjNTJiOGI0ZTc1NTJmNDVhOGYwOGNhOWMyYTJhNTEiLCJkaXN0L3JlbGVhc2UuYmluIjoiMzdmZWFjMGE5M2RlZjY1Nzg2NmJkZjdmNzNjYWY5NzRiZjc5NmExOThlYmFlZWI5NzkxY2IxNzY1MGZhNGU1MiJ9LCJicGZfcHJvZ19pZHMiOlsyLDMsNF19LHsiaW5kZXgiOjIsIm1hY2hpbmVfaWQiOiJtY2hfNGM4N2UwNmNhNzVkZTI5MTNlZjQiLCJzdGF0dXMiOiJwYXNzZWQiLCJwb2xpY3lfcGFzc2VkIjp0cnVlLCJ2aW9sYXRpb25fY291bnQiOjAsImFydGlmYWN0cyI6eyJkaXN0L21hbmlmZXN0LnR4dCI6ImEyODY3ZTFhYTBjNWE0ZTA0ZGIxMGEzMzBhMTQ1OTQ0ZDI4NjgzOWE3YzdiNGQyMGIyZGM3MDQyZjA0ZDQ3OGUiLCJkaXN0L3JlbGVhc2UuYmluIjoiM2RjZWNiMWVlNjc2ZTY3MTgxMjZlNGJmNTEyZGIwZmMyNDY2ZWExYzhmOTFjZDNkODAyYzliMzhiYjIzMWMxNCJ9LCJicGZfcHJvZ19pZHMiOlsyLDMsNF19LHsiaW5kZXgiOjMsIm1hY2hpbmVfaWQiOiJtY2hfYjE5OGQ4YzdiOGFkNzM0YzRlY2QiLCJzdGF0dXMiOiJwYXNzZWQiLCJwb2xpY3lfcGFzc2VkIjp0cnVlLCJ2aW9sYXRpb25fY291bnQiOjAsImFydGlmYWN0cyI6eyJkaXN0L21hbmlmZXN0LnR4dCI6ImEyODY3ZTFhYTBjNWE0ZTA0ZGIxMGEzMzBhMTQ1OTQ0ZDI4NjgzOWE3YzdiNGQyMGIyZGM3MDQyZjA0ZDQ3OGUiLCJkaXN0L3JlbGVhc2UuYmluIjoiM2RjZWNiMWVlNjc2ZTY3MTgxMjZlNGJmNTEyZGIwZmMyNDY2ZWExYzhmOTFjZDNkODAyYzliMzhiYjIzMWMxNCJ9LCJicGZfcHJvZ19pZHMiOlsyLDMsNF19XSwic2lnbmluZ19hbGciOiJlZDI1NTE5LWRzc2UiLCJrZXlfaWQiOiI5ZDQ4M2VlMTM3ZTZjZjZmIiwicHVibGljX2tleV9wZW0iOiItLS0tLUJFR0lOIFBVQkxJQyBLRVktLS0tLVxuTUNvd0JRWURLMlZ3QXlFQTJkaXdmNWYwc092bU9OZ3krL3l1dEU4alRDMmUyRmEycDZPOWJjNXlQSkU9XG4tLS0tLUVORCBQVUJMSUMgS0VZLS0tLS1cbiJ9fQ==",
+      "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJuYW1lIjoia2lsbi1ydW46cnVuLTIwMjYxMjI1VDIzMDk0M1otZDRkMjI2YjVkMmRhIiwiZGlnZXN0Ijp7InNoYTI1NiI6ImEzMzYxNzg3OTZhZDBlMDQwZTIwM2IzYjA5NTIzZTBjMWUwNDUyYTI4YTQ2Nzg4ZTllYjBmYjUxZWFlZmVlZjAifX1dLCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9raWxuLnZpcnRheC5kZXYvYXR0ZXN0YXRpb24vdjEiLCJwcmVkaWNhdGUiOnsidmVyc2lvbiI6ImtpbG4uYXR0ZXN0YXRpb24vdjEiLCJydW5faWQiOiJydW4tMjAyNjEyMjVUMjMwOTQzWi1kNGQyMjZiNWQyZGEiLCJwcm9qZWN0Ijoic3VwcGx5LWNoYWluLXBvbGljeSIsImdlbmVyYXRlZF9hdCI6IjIwMjYtMTItMjVUMjM6MDk6NDMuNzA2NjgwOTYxWiIsInN0YWdlX21lcmtsZV9rZXlzIjp7ImJ1aWxkIjoiOWQwYzlhMjczMzFmNzg4NGJkNTM3OTY4YjlhOWQyMGUxOThiM2Y5OGEzOTE4ZGRjMmNjZDQzZmYxMzcxMGRhYiIsImRlcHMiOiIyM2Q3M2VhZGVhZjRjYzU2OTYyOTZiZTQ5NTgyMjE5N2MwYTc4MGQ3NzM3Y2MzNmRkMmJhMmMzNjY2NDRlNDFkIn0sImJhc2VfcG9pbnRfaWQiOiJwbnRfMTRjNTQ4ODM3NTUxMTZhOTJlZWEiLCJrZXJuZWxfcmVsZWFzZSI6IjYuMTguNjYiLCJicGZfcHJvZ19pZHMiOlsyLDMsNF0sInBvbGljeV9lbmZvcmNlZCI6dHJ1ZSwicG9saWN5X3Bhc3NlZCI6dHJ1ZSwicG9saWN5X3NoYTI1NiI6ImZjMWNjNjQ1ZTdkZjdiNjVlYzY5ODUwY2JjY2Y3MGEzZmNmNjJmY2NhNmFlYjQ0YjgyYmMxZTdjMWE3MzJkZDQiLCJ2aXJ0YXhfdmVyc2lvbiI6InYwLjEuMjEgKDhjNzg0NmVlMThmZWU2ZGIpIiwiYXJ0aWZhY3RzX3JlcHJvZHVjaWJsZSI6ZmFsc2UsInByb3ZlbmFuY2VfY2hhaW5faGVhZCI6IjU5YjdiN2JhNWJhYWUyNGI2ZTAzYmI0ZTQ2ZGY1ZWRjODBkNDUyMmM2ZTRmNzEyMjEzM2Y2ZTMwNzdkZGIzYzMiLCJzaGFyZHMiOlt7ImluZGV4IjowLCJtYWNoaW5lX2lkIjoibWNoXzU5M2RiNGIyMjFkNDQzZjk4OTE4Iiwic3RhdHVzIjoicGFzc2VkIiwicG9saWN5X3Bhc3NlZCI6dHJ1ZSwidmlvbGF0aW9uX2NvdW50IjowLCJhcnRpZmFjdHMiOnsiZGlzdC9tYW5pZmVzdC50eHQiOiJhMjg2N2UxYWEwYzVhNGUwNGRiMTBhMzMwYTE0NTk0NGQyODY4MzlhN2M3YjRkMjBiMmRjNzA0MmYwNGQ0NzhlIiwiZGlzdC9yZWxlYXNlLmJpbiI6IjNkY2VjYjFlZTY3NmU2NzE4MTI2ZTRiZjUxMmRiMGZjMjQ2NmVhMWM4ZjkxY2QzZDgwMmM5YjM4YmIyMzFjMTQifSwiYnBmX3Byb2dfaWRzIjpbMiwzLDRdfSx7ImluZGV4IjoxLCJtYWNoaW5lX2lkIjoibWNoX2UwODM3ZTQ0YTM4NTA5YWEzYzViIiwic3RhdHVzIjoicGFzc2VkIiwicG9saWN5X3Bhc3NlZCI6dHJ1ZSwidmlvbGF0aW9uX2NvdW50IjowLCJhcnRpZmFjdHMiOnsiZGlzdC9tYW5pZmVzdC50eHQiOiIxNWIyZTNkZjQ4MDAxYjU1ZDg1OTZhMWI3OGNiYTc3NWUzYzUyYjhiNGU3NTUyZjQ1YThmMDhjYTljMmEyYTUxIiwiZGlzdC9yZWxlYXNlLmJpbiI6IjM3ZmVhYzBhOTNkZWY2NTc4NjZiZGY3ZjczY2FmOTc0YmY3OTZhMTk4ZWJhZWViOTc5MWNiMTc2NTBmYTRlNTIifSwiYnBmX3Byb2dfaWRzIjpbMiwzLDRdfSx7ImluZGV4IjoyLCJtYWNoaW5lX2lkIjoibWNoXzM2ZmI0YzNhMmRmMTk3NmJiMGI3Iiwic3RhdHVzIjoicGFzc2VkIiwicG9saWN5X3Bhc3NlZCI6dHJ1ZSwidmlvbGF0aW9uX2NvdW50IjowLCJhcnRpZmFjdHMiOnsiZGlzdC9tYW5pZmVzdC50eHQiOiJhMjg2N2UxYWEwYzVhNGUwNGRiMTBhMzMwYTE0NTk0NGQyODY4MzlhN2M3YjRkMjBiMmRjNzA0MmYwNGQ0NzhlIiwiZGlzdC9yZWxlYXNlLmJpbiI6IjNkY2VjYjFlZTY3NmU2NzE4MTI2ZTRiZjUxMmRiMGZjMjQ2NmVhMWM4ZjkxY2QzZDgwMmM5YjM4YmIyMzFjMTQifSwiYnBmX3Byb2dfaWRzIjpbMiwzLDRdfSx7ImluZGV4IjozLCJtYWNoaW5lX2lkIjoibWNoX2EyNjVjMWNmZDZhMmQyNTQzZjJhIiwic3RhdHVzIjoicGFzc2VkIiwicG9saWN5X3Bhc3NlZCI6dHJ1ZSwidmlvbGF0aW9uX2NvdW50IjowLCJhcnRpZmFjdHMiOnsiZGlzdC9tYW5pZmVzdC50eHQiOiJhMjg2N2UxYWEwYzVhNGUwNGRiMTBhMzMwYTE0NTk0NGQyODY4MzlhN2M3YjRkMjBiMmRjNzA0MmYwNGQ0NzhlIiwiZGlzdC9yZWxlYXNlLmJpbiI6IjNkY2VjYjFlZTY3NmU2NzE4MTI2ZTRiZjUxMmRiMGZjMjQ2NmVhMWM4ZjkxY2QzZDgwMmM5YjM4YmIyMzFjMTQifSwiYnBmX3Byb2dfaWRzIjpbMiwzLDRdfV0sInNpZ25pbmdfYWxnIjoiZWQyNTUxOS1kc3NlIiwia2V5X2lkIjoiY2MxYTA3OWFhOWJkYzM5YSIsInB1YmxpY19rZXlfcGVtIjoiLS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS1cbk1Db3dCUVlESzJWd0F5RUFmUDcxUlNOQnJ3VTYzMm9QSUpKMHdIall4cmJkZ1pseHdTZzVlOWk5RTBJPVxuLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tXG4ifX0=",
       "signatures": [
         {
-          "keyid": "9d483ee137e6cf6f",
-          "sig": "5QqUij/1IDGLrRYNf9763nLbaSVeU57S3NHz2CGLZaZRi971adPqETw1weIIKsSvAM/pQhdnpMw2FFoLN0tsBw=="
+          "keyid": "cc1a079aa9bdc39a",
+          "sig": "WgcubrWYJt6H1u7wY++xUjLAgbO2nTgL4IdEGi07y0ZFbb2mFQoMx+I55PswJCdeNHlMwBleAvcsxhTcZaQ8Aw=="
         }
       ]
     },
-    "statement_sha256": "8271e618c52dfb409a857669b31990f34921be78aae84b0b702a1b5f40b701f0"
+    "statement_sha256": "a336178796ad0e040e203b3b09523e0c1e0452a28a46788e9eb0fb51eaefeef0"
   },
   "metadata": {
     "base_image": "docker.io/library/alpine:3.21",
@@ -422,6 +422,6 @@
     "guest_svc": "kiln-guest",
     "host_addr": "169.254.169.254",
     "reproducibility_error": "artifact \"dist/manifest.txt\" digest mismatch: shard 0=a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e, shard 1=15b2e3df48001b55d8596a1b78cba775e3c52b8b4e7552f45a8f08ca9c2a2a51; artifact \"dist/release.bin\" digest mismatch: shard 0=3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14, shard 1=37feac0a93def657866bdf7f73caf974bf796a198ebaeeb9791cb17650fa4e52",
-    "virtax_version": "8c7846ee18fee6db"
+    "virtax_version": "v0.1.21 (8c7846ee18fee6db)"
   }
 }

@@ -76,7 +76,8 @@ func TestFormatVirtaxVersion(t *testing.T) {
 		{name: "hash plus env semver", build: "8c7846ee18fee6db", rules: 9, envSemver: "v0.1.21", want: "v0.1.21 (8c7846ee18fee6db)"},
 		{name: "build already has semver", build: "v0.1.21-fake", rules: 9, envSemver: "v0.1.21", want: "v0.1.21-fake"},
 		{name: "hash without env", build: "8c7846ee18fee6db", rules: 9, envSemver: "", want: "8c7846ee18fee6db"},
-		{name: "empty build uses rules", build: "", rules: 9, envSemver: "v0.1.21", want: "rules-9"},
+		{name: "empty build uses rules with env", build: "", rules: 9, envSemver: "v0.1.21", want: "v0.1.21 (rules-9)"},
+		{name: "empty build without env uses rules", build: "", rules: 9, envSemver: "", want: "rules-9"},
 		{name: "empty build and zero rules uses env", build: "", rules: 0, envSemver: "v0.1.21", want: "v0.1.21"},
 	}
 	for _, tc := range cases {

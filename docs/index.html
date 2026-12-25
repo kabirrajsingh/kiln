@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://github.com https://objects.githubusercontent.com;">
+  <title>kiln v0.4.1 — CoW MicroVM CI · Zero-BTF eBPF · Ed25519 DSSE</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0d1424;
+      --panel-alt: #111b30;
+      --border: #1e2d47;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --sky: #38bdf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --violet: #a78bfa;
+      --rose: #fb7185;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background:
+        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(56,189,248,0.14), transparent 65%),
+        radial-gradient(ellipse 50% 40% at 95% 85%, rgba(52,211,153,0.08), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      line-height: 1.55;
+      padding: 36px 24px 64px;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    header {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 24px;
+      flex-wrap: wrap; margin-bottom: 28px; padding-bottom: 22px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    h1 { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; color: #f8fafc; }
+    .sub { color: var(--muted); font-size: 15px; margin-top: 6px; max-width: 720px; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel);
+      color: var(--sky);
+    }
+    .chip-green { border-color: rgba(52,211,153,0.45); color: var(--emerald); background: rgba(52,211,153,0.08); }
+    .kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 14px; margin-bottom: 28px;
+    }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 18px; position: relative; overflow: hidden;
+    }
+    .kpi::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 2px; background: var(--ac, var(--sky)); }
+    .kpi-label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+    .kpi-val { font-size: 28px; font-weight: 800; color: var(--ac, #f8fafc); margin: 6px 0 4px; }
+    .kpi-note { font-size: 12px; color: #cbd5e1; }
+    .actions {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 14px; margin-bottom: 30px;
+    }
+    .action-card {
+      display: block; text-decoration: none; color: inherit;
+      background: linear-gradient(180deg, var(--panel-alt), var(--panel));
+      border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .action-card:hover { border-color: var(--sky); transform: translateY(-2px); }
+    .action-tag { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sky); }
+    .action-title { font-size: 17px; font-weight: 700; color: #f8fafc; margin: 6px 0 4px; }
+    .action-desc { font-size: 13px; color: var(--muted); }
+    .section {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 20px 22px; margin-bottom: 22px;
+    }
+    .section h2 { font-size: 18px; color: #f8fafc; margin-bottom: 12px; }
+    .section img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); display: block; }
+    pre {
+      background: #050811; border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px 18px; overflow-x: auto; font-size: 13px; line-height: 1.6; color: #dbeafe;
+    }
+    .links-inline a { color: var(--sky); text-decoration: none; }
+    .links-inline a:hover { text-decoration: underline; }
+    footer {
+      margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      color: var(--muted); font-size: 12.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6"/>
+          <path d="M7 16L12 6.5L17 16H7Z" fill="#38bdf8"/>
+          <circle cx="12" cy="13.8" r="1.8" fill="#060a14"/>
+        </svg>
+        <div>
+          <h1>kiln <span style="color:#38bdf8;">v0.4.1</span></h1>
+          <p class="sub">Zero-CDN static showcase for fork-tree CoW microVM CI/CD, zero-BTF in-guest eBPF forensics, fail-closed runtime policy, and broker-signed Ed25519 DSSE attestation on stock Virtax v0.1.21.</p>
+        </div>
+      </div>
+      <div class="chips mono">
+        <span class="chip chip-green">10/10 KVM Proofs</span>
+        <span class="chip">Virtax v0.1.21 · 0 Patches</span>
+        <span class="chip">CI 51861693032</span>
+      </div>
+    </header>
+
+    <section class="kpis" aria-label="Verified CI Metrics">
+      <div class="kpi" style="--ac: var(--emerald);">
+        <div class="kpi-label">Live KVM Proofs</div>
+        <div class="kpi-val mono">10 / 10</div>
+        <div class="kpi-note">kernel 7.0.0-1021-aws</div>
+      </div>
+      <div class="kpi" style="--ac: var(--sky);">
+        <div class="kpi-label">PG16 + Valkey Speedup</div>
+        <div class="kpi-val mono">37.1x</div>
+        <div class="kpi-note">vs cold matrix · 265.6 s → 7.2 s</div>
+      </div>
+      <div class="kpi" style="--ac: var(--violet);">
+        <div class="kpi-label">CoW RAM Dedup</div>
+        <div class="kpi-val mono">3.79x</div>
+        <div class="kpi-note">418.1 MiB saved (16 VMs)</div>
+      </div>
+      <div class="kpi" style="--ac: var(--amber);">
+        <div class="kpi-label">Fork Latency Cut</div>
+        <div class="kpi-val mono">-41.8%</div>
+        <div class="kpi-note">783 ms → 456 ms (Events)</div>
+      </div>
+      <div class="kpi" style="--ac: var(--rose);">
+        <div class="kpi-label">Host BPF Egress Drops</div>
+        <div class="kpi-val mono">+6</div>
+        <div class="kpi-note">VIRTAX_DROPS[EGRESS] 0→6</div>
+      </div>
+      <div class="kpi" style="--ac: var(--emerald);">
+        <div class="kpi-label">AF_INET6 Policy Gate</div>
+        <div class="kpi-val mono">CAUGHT</div>
+        <div class="kpi-note">7 violations · ::ffff:1.1.1.1</div>
+      </div>
+    </section>
+
+    <section class="actions" aria-label="Interactive Artifacts">
+      <a class="action-card" href="./forensic-report-sample.html">
+        <div class="action-tag mono">Interactive · Offline CSP</div>
+        <div class="action-title">Open 25-Event eBPF Forensic HTML Report →</div>
+        <div class="action-desc">Filter live EXECVE, FILE_WRITE, CONNECT (-512 ERESTARTSYS), and SIGNAL events captured inside Linux 6.18.66 without BTF.</div>
+      </a>
+      <a class="action-card" href="https://github.com/kabirrajsingh/kiln/releases/download/v0.4.1/kiln-demo-v4.1.mp4">
+        <div class="action-tag mono">1080p · yuv420p · Narrated</div>
+        <div class="action-title">Watch kiln-demo-v4.1.mp4 →</div>
+        <div class="action-desc">Narrated demo with live browser captures, 7 policy violations, VIRTAX_DROPS[EGRESS] +6, and interactive kiln attach --pty.</div>
+      </a>
+      <a class="action-card" href="./supply-chain-attestation.json">
+        <div class="action-tag mono">Ed25519 DSSE · in-toto v1</div>
+        <div class="action-title">Inspect Signed Attestation JSON →</div>
+        <div class="action-desc">Bound to v0.1.21 (8c7846ee18fee6db), policy_sha256, BPF prog IDs [2, 3, 4], and provenance head. Verify with attest-ed25519.pub.</div>
+      </a>
+      <a class="action-card" href="https://github.com/kabirrajsingh/kiln/releases/tag/v0.4.1">
+        <div class="action-tag mono">Release v0.4.1 · Binaries</div>
+        <div class="action-title">Download Static Linux Binaries →</div>
+        <div class="action-desc">CGO_ENABLED=0 kiln, kiln-host, kiln-guest for linux/amd64 and linux/arm64 + SHA256SUMS.txt + attest-ed25519.pub.</div>
+      </a>
+    </section>
+
+    <section class="section">
+      <h2>Verify Offline in 60 Seconds (Zero Secrets)</h2>
+      <pre class="mono">git clone https://github.com/kabirrajsingh/kiln.git && cd kiln
+go test -race ./...
+go run ./cmd/kiln verify-attestation \
+  --file docs/supply-chain-attestation.json \
+  --pub-key docs/attest-ed25519.pub
+python3 scripts/generate-results-table.py --check
+python3 scripts/generate-charts.py --check</pre>
+    </section>
+
+    <section class="section">
+      <h2>End-to-End Architecture</h2>
+      <img src="./architecture.svg" alt="kiln architecture diagram">
+    </section>
+
+    <section class="section">
+      <h2>PostgreSQL 16 + Valkey 1→16 CoW Scaling Curve (Proof 7)</h2>
+      <img src="./scaling-curve.svg" alt="PostgreSQL 16 and Valkey CoW scaling curve">
+    </section>
+
+    <section class="section">
+      <h2>Fork Fan-Out Latency: Legacy vs Fast-Poll vs Cluster.Events (Proof 9)</h2>
+      <img src="./fork-optimization.svg" alt="Fork fan-out latency chart">
+    </section>
+
+    <footer class="mono links-inline">
+      <span>kiln v0.4.1 · Apache-2.0 · zero external CDNs</span>
+      <span>
+        <a href="https://github.com/kabirrajsingh/kiln">GitHub</a> ·
+        <a href="./attest-ed25519.pub">attest-ed25519.pub</a> ·
+        <a href="https://github.com/kabirrajsingh/kiln/blob/main/docs/forensic-pr-comment.md">PR Comment</a> ·
+        <a href="https://github.com/kabirrajsingh/kiln/blob/main/docs/UPSTREAM_NOTES.md">Upstream Notes</a> ·
+        <a href="https://github.com/kabirrajsingh/kiln/actions/runs/51861693032">CI 51861693032</a>
+      </span>
+    </footer>
+  </div>
+</body>
+</html>

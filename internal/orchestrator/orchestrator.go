@@ -1548,6 +1548,9 @@ func formatVirtaxVersion(build string, rules uint32, envSemver string) string {
 	envSemver = strings.TrimSpace(envSemver)
 	if build == "" {
 		if rules > 0 {
+			if envSemver != "" {
+				return fmt.Sprintf("%s (rules-%d)", envSemver, rules)
+			}
 			return fmt.Sprintf("rules-%d", rules)
 		}
 		return envSemver
