@@ -142,6 +142,16 @@ Usage:
   kiln status`)
 }
 
+func runExitError(rep *telemetry.RunReport, err error) error {
+	if err != nil {
+		return err
+	}
+	if rep != nil && rep.Status != "passed" {
+		return exitCodeError(1)
+	}
+	return nil
+}
+
 func cmdRun(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	cfgPath := fs.String("f", "kiln.toml", "path to kiln.toml")
@@ -210,7 +220,7 @@ func cmdRun(ctx context.Context, args []string) error {
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(rep)
 	}
-	return err
+	return runExitError(rep, err)
 }
 
 func cmdAttach(ctx context.Context, args []string) error {

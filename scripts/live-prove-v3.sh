@@ -25,7 +25,7 @@ if [ -f "$V2_SESSION" ]; then
   # shellcheck disable=SC1090
   source "$V2_SESSION"
 fi
-trap 'rm -f "$V2_SESSION" /tmp/kiln-p9-imported.toml' EXIT
+trap 'rm -f "$V2_SESSION" /tmp/kiln-p9-imported.toml 2>/dev/null || sudo -n rm -f "$V2_SESSION" /tmp/kiln-p9-imported.toml 2>/dev/null || true' EXIT
 
 export PATH="$HOME/.local/bin:/usr/local/go/bin:$HOME/go/bin:$PATH"
 mkdir -p "$RESULTS_DIR"
@@ -99,7 +99,7 @@ done
 echo "=== Proof 9b: kiln import-gha live execution ==="
 GHA_YML="$EX_DIR/.github/workflows/sample-ci.yml"
 GHA_TOML="/tmp/kiln-p9-imported.toml"
-run_kiln import-gha "$GHA_YML" -o "$GHA_TOML" 2>&1 | tee /tmp/kiln-live-p9-gha.log
+"$KILN_BIN" import-gha "$GHA_YML" -o "$GHA_TOML" 2>&1 | tee /tmp/kiln-live-p9-gha.log
 cat "$GHA_TOML" | tee -a /tmp/kiln-live-p9-gha.log
 
 # NOTE: sample-ci.yml runs build_and_warm.sh & deps.sh unmodified via generated kiln.toml!
