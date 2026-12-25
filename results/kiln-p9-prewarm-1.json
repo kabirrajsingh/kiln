@@ -1,0 +1,272 @@
+{
+  "run_id": "run-20261225T184512Z-27f729b6285e",
+  "project": "stateful-service-ci",
+  "status": "passed",
+  "started_at": "2026-12-25T18:45:12.199470224Z",
+  "completed_at": "2026-12-25T18:45:13.496822391Z",
+  "total_duration_ms": 1297,
+  "stages": [
+    {
+      "name": "deps",
+      "cache_key": "86a6bc43746c114b2229ac506f560bbc3d3e2230a1cdeaae5985671161c282a8",
+      "point_id": "pnt_0160aa1be0b9a926b36c",
+      "disk_id": "dsk_bc302f7605023d5ab808",
+      "cache_hit": true,
+      "pinned": true,
+      "duration_ms": 0,
+      "started_at": "2026-12-25T18:45:12.202100211Z",
+      "completed_at": "2026-12-25T18:45:12.202100266Z",
+      "exit_code": 0,
+      "status": "hit"
+    },
+    {
+      "name": "build",
+      "cache_key": "9f1e041af56d6f07f0fded041d1470bc3166f3c971d7c48df24fdcd400667b98",
+      "parent_key": "86a6bc43746c114b2229ac506f560bbc3d3e2230a1cdeaae5985671161c282a8",
+      "point_id": "pnt_acc5eaf59c72c07de1e7",
+      "disk_id": "dsk_15c943659e97a440bbba",
+      "cache_hit": true,
+      "pinned": true,
+      "duration_ms": 0,
+      "started_at": "2026-12-25T18:45:12.202200624Z",
+      "completed_at": "2026-12-25T18:45:12.202200672Z",
+      "exit_code": 0,
+      "status": "hit"
+    }
+  ],
+  "shards": [
+    {
+      "index": 0,
+      "machine_id": "mch_41689d1d2d006b5c3783",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 449,
+      "duration_ms": 758,
+      "fork_latency_ms": 449,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 1,
+        "disk_copy_ms": 0,
+        "create_machine_ms": 3,
+        "wait_running_ms": 401,
+        "egress_ms": 2,
+        "guest_ready_ms": 42,
+        "lease_ms": 7,
+        "post_boot_ms": 42,
+        "total_fork_ms": 449
+      },
+      "rss_kb": 47244,
+      "pss_kb": 15463,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ]
+    },
+    {
+      "index": 1,
+      "machine_id": "mch_4b7e412465652d0ea571",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 497,
+      "duration_ms": 742,
+      "fork_latency_ms": 497,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 2,
+        "disk_copy_ms": 0,
+        "create_machine_ms": 2,
+        "wait_running_ms": 477,
+        "egress_ms": 1,
+        "guest_ready_ms": 14,
+        "lease_ms": 3,
+        "post_boot_ms": 15,
+        "total_fork_ms": 497
+      },
+      "rss_kb": 46504,
+      "pss_kb": 15136,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ]
+    },
+    {
+      "index": 2,
+      "machine_id": "mch_095d7bee40f91a48fb02",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 452,
+      "duration_ms": 747,
+      "fork_latency_ms": 452,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 2,
+        "disk_copy_ms": 0,
+        "create_machine_ms": 2,
+        "wait_running_ms": 414,
+        "egress_ms": 2,
+        "guest_ready_ms": 32,
+        "lease_ms": 8,
+        "post_boot_ms": 33,
+        "total_fork_ms": 452
+      },
+      "rss_kb": 47136,
+      "pss_kb": 15421,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ]
+    },
+    {
+      "index": 3,
+      "machine_id": "mch_01435917537562b3eea3",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 523,
+      "duration_ms": 760,
+      "fork_latency_ms": 523,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 2,
+        "disk_copy_ms": 0,
+        "create_machine_ms": 2,
+        "wait_running_ms": 505,
+        "egress_ms": 2,
+        "guest_ready_ms": 12,
+        "lease_ms": 1,
+        "post_boot_ms": 12,
+        "total_fork_ms": 523
+      },
+      "rss_kb": 46684,
+      "pss_kb": 15058,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ]
+    }
+  ],
+  "cow": {
+    "shard_count": 4,
+    "total_rss_kb": 187568,
+    "total_pss_kb": 61078,
+    "total_shared_kb": 162600,
+    "total_private_kb": 24968,
+    "dedup_ratio": 3.0709584465765087,
+    "saved_kb": 126490,
+    "samples": [
+      {
+        "machine_id": "mch_41689d1d2d006b5c3783",
+        "pid": 22179,
+        "rss_kb": 47244,
+        "pss_kb": 15463,
+        "shared_clean_kb": 24424,
+        "shared_dirty_kb": 16492,
+        "private_clean_kb": 36,
+        "private_dirty_kb": 6292,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:12.73297494Z"
+      },
+      {
+        "machine_id": "mch_4b7e412465652d0ea571",
+        "pid": 22250,
+        "rss_kb": 46504,
+        "pss_kb": 15136,
+        "shared_clean_kb": 23912,
+        "shared_dirty_kb": 16364,
+        "private_clean_kb": 124,
+        "private_dirty_kb": 6104,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:12.733551378Z"
+      },
+      {
+        "machine_id": "mch_095d7bee40f91a48fb02",
+        "pid": 22473,
+        "rss_kb": 47136,
+        "pss_kb": 15421,
+        "shared_clean_kb": 24428,
+        "shared_dirty_kb": 16364,
+        "private_clean_kb": 56,
+        "private_dirty_kb": 6288,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:12.734132192Z"
+      },
+      {
+        "machine_id": "mch_01435917537562b3eea3",
+        "pid": 22505,
+        "rss_kb": 46684,
+        "pss_kb": 15058,
+        "shared_clean_kb": 24380,
+        "shared_dirty_kb": 16236,
+        "private_clean_kb": 8,
+        "private_dirty_kb": 6060,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:12.734665531Z"
+      }
+    ]
+  },
+  "provenance": [
+    {
+      "seq": 202,
+      "run_id": "run-20261225T184512Z-27f729b6285e",
+      "timestamp": "2026-12-25T18:45:12.620825998Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "49bb8f50c9d8ed5b583498e950e22fb20d13ed7241562faceb1402e3bb8cb88e",
+      "hmac": "7971a0610e259a2b379bfda69741a780b1f8c5acda469549b67ad6a545196106"
+    },
+    {
+      "seq": 203,
+      "run_id": "run-20261225T184512Z-27f729b6285e",
+      "timestamp": "2026-12-25T18:45:12.634624316Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "7971a0610e259a2b379bfda69741a780b1f8c5acda469549b67ad6a545196106",
+      "hmac": "c707b7ac4881e39d3b4b2d65663a27d5a62ee72f1964b4d45fcc3ea28b8dd783"
+    },
+    {
+      "seq": 204,
+      "run_id": "run-20261225T184512Z-27f729b6285e",
+      "timestamp": "2026-12-25T18:45:12.692545981Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "c707b7ac4881e39d3b4b2d65663a27d5a62ee72f1964b4d45fcc3ea28b8dd783",
+      "hmac": "0d2a2e1d642138163fdda61b6cf1c7db815580c0e89d2d42e5865058d53185be"
+    },
+    {
+      "seq": 205,
+      "run_id": "run-20261225T184512Z-27f729b6285e",
+      "timestamp": "2026-12-25T18:45:12.718729412Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "0d2a2e1d642138163fdda61b6cf1c7db815580c0e89d2d42e5865058d53185be",
+      "hmac": "90c0d20f002a730873d11eb13c7c2f3e846f67f9fba25d5dceb0576ae14b1c56"
+    }
+  ],
+  "metadata": {
+    "base_image": "docker.io/library/alpine:3.21",
+    "fork_mode": "events",
+    "guest_svc": "kiln-guest",
+    "host_addr": "169.254.169.254",
+    "prewarm_disks_ms": "4",
+    "virtax_version": "8c7846ee18fee6db"
+  }
+}

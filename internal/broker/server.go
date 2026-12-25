@@ -825,11 +825,19 @@ func (s *Server) handleAdminAttest(w http.ResponseWriter, r *http.Request, srcIP
 		return
 	}
 
-	if strings.TrimSpace(req.ProvenanceChainHead) == "" {
-		entries := s.ledger.List(req.RunID)
-		if len(entries) > 0 {
-			req.ProvenanceChainHead = entries[len(entries)-1].EntryHash
+	entries := s.ledger.List(req.RunID)
+	var ledgerHead string
+	if len(entries) > 0 {
+		ledgerHead = entries[len(entries)-1].EntryHash
+	}
+	if supplied := strings.TrimSpace(req.ProvenanceChainHead); supplied != "" {
+		if supplied != ledgerHead {
+			writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("provenance_chain_head mismatch: supplied %q does not match broker ledger head %q", supplied, ledgerHead))
+			return
 		}
+		req.ProvenanceChainHead = supplied
+	} else if ledgerHead != "" {
+		req.ProvenanceChainHead = ledgerHead
 	}
 
 	signed, err := policy.SignAttestationEd25519(req, s.attestPriv)

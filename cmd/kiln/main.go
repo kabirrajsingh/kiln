@@ -134,7 +134,7 @@ Usage:
   kiln bisect --base-point ID --base-disk ID --candidates candidates.json --cmd "cmd" [--workspace /workspace] [--json-out PATH]
   kiln diff <point-A> <point-B> [--workspace /workspace] [--health-url URL] [--html-out PATH] [--md-out PATH] [--json-out PATH]
   kiln report --diff diff.json [--html-out report.html] [--md-out pr-comment.md]
-  kiln verify-attestation --file attestation.json [--pub-key ed25519.pub]
+  kiln verify-attestation --file attestation.json --pub-key ed25519.pub [--allow-self-signed]
   kiln dag [--state-db PATH] [--json]
   kiln gc [--keep-recent N] [--keep-failures=true] [--keep-pinned=true] [--apply]
   kiln import-gha <workflow.yml> [-o kiln.toml]
@@ -648,11 +648,12 @@ func cmdVerifyAttestation(args []string) error {
 	fs := flag.NewFlagSet("verify-attestation", flag.ContinueOnError)
 	filePath := fs.String("file", "", "path to signed SupplyChainAttestation JSON")
 	pubKeyPath := fs.String("pub-key", "", "path to Ed25519 public key PEM (zero-secret offline DSSE verification)")
+	allowSelfSigned := fs.Bool("allow-self-signed", false, "UNSAFE: trust public_key_pem embedded in the attestation JSON (marks trusted=false)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if *filePath == "" {
-		return fmt.Errorf("usage: kiln verify-attestation --file attestation.json [--pub-key ed25519.pub]")
+		return fmt.Errorf("usage: kiln verify-attestation --file attestation.json --pub-key ed25519.pub [--allow-self-signed]")
 	}
 	raw, err := os.ReadFile(*filePath)
 	if err != nil {
@@ -670,6 +671,7 @@ func cmdVerifyAttestation(args []string) error {
 			alg = "hmac-sha256"
 		}
 	}
+	trusted := true
 	switch alg {
 	case "ed25519-dsse":
 		var pubPEM []byte
@@ -678,10 +680,11 @@ func cmdVerifyAttestation(args []string) error {
 			if err != nil {
 				return fmt.Errorf("read public key %s: %w", *pubKeyPath, err)
 			}
-		} else if att.PublicKeyPEM != "" {
+		} else if *allowSelfSigned && att.PublicKeyPEM != "" {
 			pubPEM = []byte(att.PublicKeyPEM)
+			trusted = false
 		} else {
-			return fmt.Errorf("--pub-key is required to verify ed25519-dsse attestation")
+			return fmt.Errorf("--pub-key is required to verify ed25519-dsse attestation (refusing untrusted embedded public_key_pem; pass --allow-self-signed to override)")
 		}
 		pub, err := policy.ParseEd25519PublicKeyPEM(pubPEM)
 		if err != nil {
@@ -705,6 +708,7 @@ func cmdVerifyAttestation(args []string) error {
 	enc.SetIndent("", "  ")
 	return enc.Encode(map[string]any{
 		"verified":               true,
+		"trusted":                trusted,
 		"signing_alg":            alg,
 		"key_id":                 att.KeyID,
 		"run_id":                 att.RunID,

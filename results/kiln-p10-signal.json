@@ -1,0 +1,450 @@
+{
+  "run_id": "run-20261225T184533Z-cf628fbd5c50",
+  "project": "supply-chain-policy",
+  "status": "failed",
+  "started_at": "2026-12-25T18:45:33.07291825Z",
+  "completed_at": "2026-12-25T18:45:33.851434357Z",
+  "total_duration_ms": 778,
+  "stages": [
+    {
+      "name": "deps",
+      "cache_key": "23d73eadeaf4cc5696296be495822197c0a780d7737cc36dd2ba2c366644e41d",
+      "point_id": "pnt_17aedbf2048885ace930",
+      "disk_id": "dsk_cee3bb60e0d74fbb029a",
+      "cache_hit": true,
+      "pinned": true,
+      "duration_ms": 0,
+      "started_at": "2026-12-25T18:45:33.075389822Z",
+      "completed_at": "2026-12-25T18:45:33.075389884Z",
+      "exit_code": 0,
+      "status": "hit"
+    },
+    {
+      "name": "build",
+      "cache_key": "edbaa6ef818bc571a3a167508e9a16920ad8cc537db2e1b1f1c3eb4b59a56dd1",
+      "parent_key": "23d73eadeaf4cc5696296be495822197c0a780d7737cc36dd2ba2c366644e41d",
+      "point_id": "pnt_1a561a3d7f4e31aa87e4",
+      "disk_id": "dsk_84b4d44be4a6942795ed",
+      "cache_hit": true,
+      "pinned": true,
+      "duration_ms": 0,
+      "started_at": "2026-12-25T18:45:33.075525182Z",
+      "completed_at": "2026-12-25T18:45:33.075525239Z",
+      "exit_code": 0,
+      "status": "hit"
+    }
+  ],
+  "shards": [
+    {
+      "index": 0,
+      "machine_id": "mch_42a7a9c4dce8290ce04c",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 348,
+      "duration_ms": 47,
+      "fork_latency_ms": 348,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 6,
+        "disk_copy_ms": 4,
+        "create_machine_ms": 2,
+        "wait_running_ms": 312,
+        "egress_ms": 2,
+        "guest_ready_ms": 26,
+        "lease_ms": 3,
+        "post_boot_ms": 26,
+        "total_fork_ms": 348
+      },
+      "rss_kb": 31328,
+      "pss_kb": 10813,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ],
+      "policy_passed": true,
+      "artifact_hashes": {
+        "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+        "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "index": 1,
+      "machine_id": "mch_64334d41028aaeafd330",
+      "point_id": "pnt_d83dc353fdc514bba225",
+      "status": "policy_violation",
+      "exit_code": -1,
+      "offset_ms": 344,
+      "duration_ms": 38,
+      "fork_latency_ms": 344,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 5,
+        "disk_copy_ms": 4,
+        "create_machine_ms": 2,
+        "wait_running_ms": 297,
+        "egress_ms": 4,
+        "guest_ready_ms": 37,
+        "lease_ms": 11,
+        "post_boot_ms": 38,
+        "total_fork_ms": 344
+      },
+      "frozen": true,
+      "attach_cmd": "kiln attach run-20261225T184533Z-cf628fbd5c50 --shard 1",
+      "error": "eBPF policy violation: 2 rule(s) triggered",
+      "rss_kb": 31628,
+      "pss_kb": 10875,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ],
+      "policy_passed": false,
+      "policy_violations": [
+        {
+          "rule": "fatal_signal",
+          "severity": "high",
+          "event_seq": 47,
+          "comm": "sh",
+          "detail": "received fatal signal SIGABRT (6)"
+        },
+        {
+          "rule": "fatal_signal",
+          "severity": "high",
+          "event_seq": 48,
+          "comm": "sh",
+          "detail": "received fatal signal SIGABRT (6)"
+        }
+      ],
+      "artifact_hashes": {
+        "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+        "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "index": 2,
+      "machine_id": "mch_fb97bb69050ccdbf1ba8",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 404,
+      "duration_ms": 42,
+      "fork_latency_ms": 404,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 6,
+        "disk_copy_ms": 4,
+        "create_machine_ms": 2,
+        "wait_running_ms": 383,
+        "egress_ms": 3,
+        "guest_ready_ms": 11,
+        "lease_ms": 2,
+        "post_boot_ms": 11,
+        "total_fork_ms": 404
+      },
+      "rss_kb": 30780,
+      "pss_kb": 10446,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ],
+      "policy_passed": true,
+      "artifact_hashes": {
+        "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+        "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "index": 3,
+      "machine_id": "mch_b4e3780a76839dab0137",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 347,
+      "duration_ms": 48,
+      "fork_latency_ms": 347,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 6,
+        "disk_copy_ms": 4,
+        "create_machine_ms": 3,
+        "wait_running_ms": 314,
+        "egress_ms": 2,
+        "guest_ready_ms": 23,
+        "lease_ms": 1,
+        "post_boot_ms": 23,
+        "total_fork_ms": 347
+      },
+      "rss_kb": 31620,
+      "pss_kb": 10815,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ],
+      "policy_passed": true,
+      "artifact_hashes": {
+        "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+        "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
+    }
+  ],
+  "cow": {
+    "shard_count": 4,
+    "total_rss_kb": 125356,
+    "total_pss_kb": 42949,
+    "total_shared_kb": 105604,
+    "total_private_kb": 19752,
+    "dedup_ratio": 2.9187175487205756,
+    "saved_kb": 82407,
+    "samples": [
+      {
+        "machine_id": "mch_42a7a9c4dce8290ce04c",
+        "pid": 24711,
+        "rss_kb": 31328,
+        "pss_kb": 10813,
+        "shared_clean_kb": 13948,
+        "shared_dirty_kb": 12428,
+        "private_clean_kb": 4,
+        "private_dirty_kb": 4948,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:33.482226681Z"
+      },
+      {
+        "machine_id": "mch_64334d41028aaeafd330",
+        "pid": 24758,
+        "rss_kb": 31628,
+        "pss_kb": 10875,
+        "shared_clean_kb": 13968,
+        "shared_dirty_kb": 12748,
+        "private_clean_kb": 8,
+        "private_dirty_kb": 4904,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:33.482642162Z"
+      },
+      {
+        "machine_id": "mch_fb97bb69050ccdbf1ba8",
+        "pid": 24954,
+        "rss_kb": 30780,
+        "pss_kb": 10446,
+        "shared_clean_kb": 13152,
+        "shared_dirty_kb": 12748,
+        "private_clean_kb": 112,
+        "private_dirty_kb": 4768,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:33.483131169Z"
+      },
+      {
+        "machine_id": "mch_b4e3780a76839dab0137",
+        "pid": 25025,
+        "rss_kb": 31620,
+        "pss_kb": 10815,
+        "shared_clean_kb": 13864,
+        "shared_dirty_kb": 12748,
+        "private_clean_kb": 12,
+        "private_dirty_kb": 4996,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:33.48349132Z"
+      }
+    ]
+  },
+  "provenance": [
+    {
+      "seq": 253,
+      "run_id": "run-20261225T184533Z-cf628fbd5c50",
+      "timestamp": "2026-12-25T18:45:33.392638507Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "26058bfd2e2c29d08475c45fad40029bac261222cb33469ea11c82d480a1a8cd",
+      "hmac": "8b840f5389d7a7d40ceeaf37ed8726e0d2974a8e3dc9dc328a03449a8074dc20"
+    },
+    {
+      "seq": 254,
+      "run_id": "run-20261225T184533Z-cf628fbd5c50",
+      "timestamp": "2026-12-25T18:45:33.400209109Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "8b840f5389d7a7d40ceeaf37ed8726e0d2974a8e3dc9dc328a03449a8074dc20",
+      "hmac": "8b5785554d28639bf36a1e3922577733aba6547699f4958adf62b5a9c0787da0"
+    },
+    {
+      "seq": 255,
+      "run_id": "run-20261225T184533Z-cf628fbd5c50",
+      "timestamp": "2026-12-25T18:45:33.401003253Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "8b5785554d28639bf36a1e3922577733aba6547699f4958adf62b5a9c0787da0",
+      "hmac": "8897b18b9cfec5c116618db3371cb5984fc2ad2cb148c3073f838734fda3202f"
+    },
+    {
+      "seq": 256,
+      "run_id": "run-20261225T184533Z-cf628fbd5c50",
+      "timestamp": "2026-12-25T18:45:33.470558148Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "8897b18b9cfec5c116618db3371cb5984fc2ad2cb148c3073f838734fda3202f",
+      "hmac": "c73fa21ddeb1ff76147b198ade77b38d62afe9c345ba7e014da8e02411129661"
+    },
+    {
+      "seq": 257,
+      "run_id": "run-20261225T184533Z-cf628fbd5c50",
+      "timestamp": "2026-12-25T18:45:33.849558053Z",
+      "method": "POST",
+      "target": "/admin/v1/attest",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "attestation signed key_id=9d483ee137e6cf6f",
+      "prev_hmac": "c73fa21ddeb1ff76147b198ade77b38d62afe9c345ba7e014da8e02411129661",
+      "hmac": "6706a6884d38b2605af5f0ac1a142afaa50390d5b3a9e351a97849860564118d"
+    }
+  ],
+  "attestation": {
+    "version": "kiln.attestation/v1",
+    "run_id": "run-20261225T184533Z-cf628fbd5c50",
+    "project": "supply-chain-policy",
+    "generated_at": "2026-12-25T18:45:33.84942581Z",
+    "stage_merkle_keys": {
+      "build": "edbaa6ef818bc571a3a167508e9a16920ad8cc537db2e1b1f1c3eb4b59a56dd1",
+      "deps": "23d73eadeaf4cc5696296be495822197c0a780d7737cc36dd2ba2c366644e41d"
+    },
+    "base_point_id": "pnt_1a561a3d7f4e31aa87e4",
+    "kernel_release": "6.18.66",
+    "bpf_prog_ids": [
+      2,
+      3,
+      4
+    ],
+    "policy_enforced": true,
+    "policy_passed": false,
+    "policy_sha256": "fc1cc645e7df7b65ec69850cbccf70a3fcf62fcca6aeb44b82bc1e7c1a732dd4",
+    "virtax_version": "8c7846ee18fee6db",
+    "artifacts_reproducible": true,
+    "reproducible_artifacts": {
+      "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+      "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+    },
+    "provenance_chain_head": "c73fa21ddeb1ff76147b198ade77b38d62afe9c345ba7e014da8e02411129661",
+    "shards": [
+      {
+        "index": 0,
+        "machine_id": "mch_42a7a9c4dce8290ce04c",
+        "status": "passed",
+        "policy_passed": true,
+        "violation_count": 0,
+        "artifacts": {
+          "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+          "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+        },
+        "bpf_prog_ids": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "index": 1,
+        "machine_id": "mch_64334d41028aaeafd330",
+        "status": "policy_violation",
+        "policy_passed": false,
+        "violation_count": 2,
+        "artifacts": {
+          "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+          "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+        },
+        "bpf_prog_ids": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "index": 2,
+        "machine_id": "mch_fb97bb69050ccdbf1ba8",
+        "status": "passed",
+        "policy_passed": true,
+        "violation_count": 0,
+        "artifacts": {
+          "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+          "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+        },
+        "bpf_prog_ids": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "index": 3,
+        "machine_id": "mch_b4e3780a76839dab0137",
+        "status": "passed",
+        "policy_passed": true,
+        "violation_count": 0,
+        "artifacts": {
+          "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+          "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+        },
+        "bpf_prog_ids": [
+          2,
+          3,
+          4
+        ]
+      }
+    ],
+    "signing_alg": "ed25519-dsse",
+    "key_id": "9d483ee137e6cf6f",
+    "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA2diwf5f0sOvmONgy+/yutE8jTC2e2Fa2p6O9bc5yPJE=\n-----END PUBLIC KEY-----\n",
+    "dsse": {
+      "payloadType": "application/vnd.in-toto+json",
+      "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJuYW1lIjoiZGlzdC9tYW5pZmVzdC50eHQiLCJkaWdlc3QiOnsic2hhMjU2IjoiYTI4NjdlMWFhMGM1YTRlMDRkYjEwYTMzMGExNDU5NDRkMjg2ODM5YTdjN2I0ZDIwYjJkYzcwNDJmMDRkNDc4ZSJ9fSx7Im5hbWUiOiJkaXN0L3JlbGVhc2UuYmluIiwiZGlnZXN0Ijp7InNoYTI1NiI6IjNkY2VjYjFlZTY3NmU2NzE4MTI2ZTRiZjUxMmRiMGZjMjQ2NmVhMWM4ZjkxY2QzZDgwMmM5YjM4YmIyMzFjMTQifX1dLCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9raWxuLnZpcnRheC5kZXYvYXR0ZXN0YXRpb24vdjEiLCJwcmVkaWNhdGUiOnsidmVyc2lvbiI6ImtpbG4uYXR0ZXN0YXRpb24vdjEiLCJydW5faWQiOiJydW4tMjAyNjEyMjVUMTg0NTMzWi1jZjYyOGZiZDVjNTAiLCJwcm9qZWN0Ijoic3VwcGx5LWNoYWluLXBvbGljeSIsImdlbmVyYXRlZF9hdCI6IjIwMjYtMTItMjVUMTg6NDU6MzMuODQ5NDI1ODFaIiwic3RhZ2VfbWVya2xlX2tleXMiOnsiYnVpbGQiOiJlZGJhYTZlZjgxOGJjNTcxYTNhMTY3NTA4ZTlhMTY5MjBhZDhjYzUzN2RiMmUxYjFmMWMzZWI0YjU5YTU2ZGQxIiwiZGVwcyI6IjIzZDczZWFkZWFmNGNjNTY5NjI5NmJlNDk1ODIyMTk3YzBhNzgwZDc3MzdjYzM2ZGQyYmEyYzM2NjY0NGU0MWQifSwiYmFzZV9wb2ludF9pZCI6InBudF8xYTU2MWEzZDdmNGUzMWFhODdlNCIsImtlcm5lbF9yZWxlYXNlIjoiNi4xOC42NiIsImJwZl9wcm9nX2lkcyI6WzIsMyw0XSwicG9saWN5X2VuZm9yY2VkIjp0cnVlLCJwb2xpY3lfcGFzc2VkIjpmYWxzZSwicG9saWN5X3NoYTI1NiI6ImZjMWNjNjQ1ZTdkZjdiNjVlYzY5ODUwY2JjY2Y3MGEzZmNmNjJmY2NhNmFlYjQ0YjgyYmMxZTdjMWE3MzJkZDQiLCJ2aXJ0YXhfdmVyc2lvbiI6IjhjNzg0NmVlMThmZWU2ZGIiLCJhcnRpZmFjdHNfcmVwcm9kdWNpYmxlIjp0cnVlLCJyZXByb2R1Y2libGVfYXJ0aWZhY3RzIjp7ImRpc3QvbWFuaWZlc3QudHh0IjoiYTI4NjdlMWFhMGM1YTRlMDRkYjEwYTMzMGExNDU5NDRkMjg2ODM5YTdjN2I0ZDIwYjJkYzcwNDJmMDRkNDc4ZSIsImRpc3QvcmVsZWFzZS5iaW4iOiIzZGNlY2IxZWU2NzZlNjcxODEyNmU0YmY1MTJkYjBmYzI0NjZlYTFjOGY5MWNkM2Q4MDJjOWIzOGJiMjMxYzE0In0sInByb3ZlbmFuY2VfY2hhaW5faGVhZCI6ImM3M2ZhMjFkZGViMWZmNzYxNDdiMTk4YWRlNzdiMzhkNjJhZmU5YzM0NWJhN2UwMTRkYThlMDI0MTExMjk2NjEiLCJzaGFyZHMiOlt7ImluZGV4IjowLCJtYWNoaW5lX2lkIjoibWNoXzQyYTdhOWM0ZGNlODI5MGNlMDRjIiwic3RhdHVzIjoicGFzc2VkIiwicG9saWN5X3Bhc3NlZCI6dHJ1ZSwidmlvbGF0aW9uX2NvdW50IjowLCJhcnRpZmFjdHMiOnsiZGlzdC9tYW5pZmVzdC50eHQiOiJhMjg2N2UxYWEwYzVhNGUwNGRiMTBhMzMwYTE0NTk0NGQyODY4MzlhN2M3YjRkMjBiMmRjNzA0MmYwNGQ0NzhlIiwiZGlzdC9yZWxlYXNlLmJpbiI6IjNkY2VjYjFlZTY3NmU2NzE4MTI2ZTRiZjUxMmRiMGZjMjQ2NmVhMWM4ZjkxY2QzZDgwMmM5YjM4YmIyMzFjMTQifSwiYnBmX3Byb2dfaWRzIjpbMiwzLDRdfSx7ImluZGV4IjoxLCJtYWNoaW5lX2lkIjoibWNoXzY0MzM0ZDQxMDI4YWFlYWZkMzMwIiwic3RhdHVzIjoicG9saWN5X3Zpb2xhdGlvbiIsInBvbGljeV9wYXNzZWQiOmZhbHNlLCJ2aW9sYXRpb25fY291bnQiOjIsImFydGlmYWN0cyI6eyJkaXN0L21hbmlmZXN0LnR4dCI6ImEyODY3ZTFhYTBjNWE0ZTA0ZGIxMGEzMzBhMTQ1OTQ0ZDI4NjgzOWE3YzdiNGQyMGIyZGM3MDQyZjA0ZDQ3OGUiLCJkaXN0L3JlbGVhc2UuYmluIjoiM2RjZWNiMWVlNjc2ZTY3MTgxMjZlNGJmNTEyZGIwZmMyNDY2ZWExYzhmOTFjZDNkODAyYzliMzhiYjIzMWMxNCJ9LCJicGZfcHJvZ19pZHMiOlsyLDMsNF19LHsiaW5kZXgiOjIsIm1hY2hpbmVfaWQiOiJtY2hfZmI5N2JiNjkwNTBjY2RiZjFiYTgiLCJzdGF0dXMiOiJwYXNzZWQiLCJwb2xpY3lfcGFzc2VkIjp0cnVlLCJ2aW9sYXRpb25fY291bnQiOjAsImFydGlmYWN0cyI6eyJkaXN0L21hbmlmZXN0LnR4dCI6ImEyODY3ZTFhYTBjNWE0ZTA0ZGIxMGEzMzBhMTQ1OTQ0ZDI4NjgzOWE3YzdiNGQyMGIyZGM3MDQyZjA0ZDQ3OGUiLCJkaXN0L3JlbGVhc2UuYmluIjoiM2RjZWNiMWVlNjc2ZTY3MTgxMjZlNGJmNTEyZGIwZmMyNDY2ZWExYzhmOTFjZDNkODAyYzliMzhiYjIzMWMxNCJ9LCJicGZfcHJvZ19pZHMiOlsyLDMsNF19LHsiaW5kZXgiOjMsIm1hY2hpbmVfaWQiOiJtY2hfYjRlMzc4MGE3NjgzOWRhYjAxMzciLCJzdGF0dXMiOiJwYXNzZWQiLCJwb2xpY3lfcGFzc2VkIjp0cnVlLCJ2aW9sYXRpb25fY291bnQiOjAsImFydGlmYWN0cyI6eyJkaXN0L21hbmlmZXN0LnR4dCI6ImEyODY3ZTFhYTBjNWE0ZTA0ZGIxMGEzMzBhMTQ1OTQ0ZDI4NjgzOWE3YzdiNGQyMGIyZGM3MDQyZjA0ZDQ3OGUiLCJkaXN0L3JlbGVhc2UuYmluIjoiM2RjZWNiMWVlNjc2ZTY3MTgxMjZlNGJmNTEyZGIwZmMyNDY2ZWExYzhmOTFjZDNkODAyYzliMzhiYjIzMWMxNCJ9LCJicGZfcHJvZ19pZHMiOlsyLDMsNF19XSwic2lnbmluZ19hbGciOiJlZDI1NTE5LWRzc2UiLCJrZXlfaWQiOiI5ZDQ4M2VlMTM3ZTZjZjZmIiwicHVibGljX2tleV9wZW0iOiItLS0tLUJFR0lOIFBVQkxJQyBLRVktLS0tLVxuTUNvd0JRWURLMlZ3QXlFQTJkaXdmNWYwc092bU9OZ3krL3l1dEU4alRDMmUyRmEycDZPOWJjNXlQSkU9XG4tLS0tLUVORCBQVUJMSUMgS0VZLS0tLS1cbiJ9fQ==",
+      "signatures": [
+        {
+          "keyid": "9d483ee137e6cf6f",
+          "sig": "fjiopNYYVSPznoYkKvRnwKBPkmr8+shUK0ZSLrr+wL/cLA2Ph96r2L/KshBM5ifW9finSEpPIKYnso2wIr7dAQ=="
+        }
+      ]
+    },
+    "statement_sha256": "a5966619e78d294ffdc0ae40795555d1359e4ed8515ded4590c3ec671d0d9bcd"
+  },
+  "metadata": {
+    "base_image": "docker.io/library/alpine:3.21",
+    "fork_mode": "events",
+    "guest_svc": "kiln-guest",
+    "host_addr": "169.254.169.254",
+    "virtax_version": "8c7846ee18fee6db"
+  }
+}

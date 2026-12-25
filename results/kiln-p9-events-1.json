@@ -1,0 +1,271 @@
+{
+  "run_id": "run-20261225T184507Z-1d2eed1efa06",
+  "project": "stateful-service-ci",
+  "status": "passed",
+  "started_at": "2026-12-25T18:45:07.531813727Z",
+  "completed_at": "2026-12-25T18:45:08.865340992Z",
+  "total_duration_ms": 1333,
+  "stages": [
+    {
+      "name": "deps",
+      "cache_key": "86a6bc43746c114b2229ac506f560bbc3d3e2230a1cdeaae5985671161c282a8",
+      "point_id": "pnt_0160aa1be0b9a926b36c",
+      "disk_id": "dsk_bc302f7605023d5ab808",
+      "cache_hit": true,
+      "pinned": true,
+      "duration_ms": 0,
+      "started_at": "2026-12-25T18:45:07.534095893Z",
+      "completed_at": "2026-12-25T18:45:07.534095938Z",
+      "exit_code": 0,
+      "status": "hit"
+    },
+    {
+      "name": "build",
+      "cache_key": "9f1e041af56d6f07f0fded041d1470bc3166f3c971d7c48df24fdcd400667b98",
+      "parent_key": "86a6bc43746c114b2229ac506f560bbc3d3e2230a1cdeaae5985671161c282a8",
+      "point_id": "pnt_acc5eaf59c72c07de1e7",
+      "disk_id": "dsk_15c943659e97a440bbba",
+      "cache_hit": true,
+      "pinned": true,
+      "duration_ms": 0,
+      "started_at": "2026-12-25T18:45:07.534230514Z",
+      "completed_at": "2026-12-25T18:45:07.534230573Z",
+      "exit_code": 0,
+      "status": "hit"
+    }
+  ],
+  "shards": [
+    {
+      "index": 0,
+      "machine_id": "mch_ebffc4ff22834609392b",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 539,
+      "duration_ms": 777,
+      "fork_latency_ms": 538,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 4,
+        "disk_copy_ms": 5,
+        "create_machine_ms": 4,
+        "wait_running_ms": 496,
+        "egress_ms": 1,
+        "guest_ready_ms": 32,
+        "lease_ms": 2,
+        "post_boot_ms": 32,
+        "total_fork_ms": 538
+      },
+      "rss_kb": 46308,
+      "pss_kb": 15045,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ]
+    },
+    {
+      "index": 1,
+      "machine_id": "mch_91e22104bec43c55c7d7",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 546,
+      "duration_ms": 768,
+      "fork_latency_ms": 545,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 4,
+        "disk_copy_ms": 3,
+        "create_machine_ms": 3,
+        "wait_running_ms": 520,
+        "egress_ms": 2,
+        "guest_ready_ms": 16,
+        "lease_ms": 0,
+        "post_boot_ms": 16,
+        "total_fork_ms": 545
+      },
+      "rss_kb": 47180,
+      "pss_kb": 15492,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ]
+    },
+    {
+      "index": 2,
+      "machine_id": "mch_30f5c9c009072daedfc1",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 525,
+      "duration_ms": 767,
+      "fork_latency_ms": 525,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 4,
+        "disk_copy_ms": 3,
+        "create_machine_ms": 4,
+        "wait_running_ms": 492,
+        "egress_ms": 1,
+        "guest_ready_ms": 24,
+        "lease_ms": 1,
+        "post_boot_ms": 24,
+        "total_fork_ms": 525
+      },
+      "rss_kb": 46408,
+      "pss_kb": 15042,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ]
+    },
+    {
+      "index": 3,
+      "machine_id": "mch_5194321187017fb2e78b",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 495,
+      "duration_ms": 706,
+      "fork_latency_ms": 495,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 2,
+        "disk_copy_ms": 3,
+        "create_machine_ms": 3,
+        "wait_running_ms": 456,
+        "egress_ms": 2,
+        "guest_ready_ms": 32,
+        "lease_ms": 8,
+        "post_boot_ms": 32,
+        "total_fork_ms": 495
+      },
+      "rss_kb": 47244,
+      "pss_kb": 15538,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ]
+    }
+  ],
+  "cow": {
+    "shard_count": 4,
+    "total_rss_kb": 187140,
+    "total_pss_kb": 61117,
+    "total_shared_kb": 161816,
+    "total_private_kb": 25324,
+    "dedup_ratio": 3.0619958440368475,
+    "saved_kb": 126023,
+    "samples": [
+      {
+        "machine_id": "mch_ebffc4ff22834609392b",
+        "pid": 21167,
+        "rss_kb": 46308,
+        "pss_kb": 15045,
+        "shared_clean_kb": 23832,
+        "shared_dirty_kb": 16236,
+        "private_clean_kb": 172,
+        "private_dirty_kb": 6068,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:08.082646427Z"
+      },
+      {
+        "machine_id": "mch_91e22104bec43c55c7d7",
+        "pid": 21185,
+        "rss_kb": 47180,
+        "pss_kb": 15492,
+        "shared_clean_kb": 24360,
+        "shared_dirty_kb": 16364,
+        "private_clean_kb": 32,
+        "private_dirty_kb": 6424,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:08.083282164Z"
+      },
+      {
+        "machine_id": "mch_30f5c9c009072daedfc1",
+        "pid": 21438,
+        "rss_kb": 46408,
+        "pss_kb": 15042,
+        "shared_clean_kb": 24020,
+        "shared_dirty_kb": 16236,
+        "private_clean_kb": 28,
+        "private_dirty_kb": 6124,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:08.08385966Z"
+      },
+      {
+        "machine_id": "mch_5194321187017fb2e78b",
+        "pid": 21471,
+        "rss_kb": 47244,
+        "pss_kb": 15538,
+        "shared_clean_kb": 24400,
+        "shared_dirty_kb": 16368,
+        "private_clean_kb": 44,
+        "private_dirty_kb": 6432,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:08.084575128Z"
+      }
+    ]
+  },
+  "provenance": [
+    {
+      "seq": 178,
+      "run_id": "run-20261225T184507Z-1d2eed1efa06",
+      "timestamp": "2026-12-25T18:45:08.004734876Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "dc3bfd137d1b8c00ad24308609a7c39474dd3d34751a32d0779f54d019071f62",
+      "hmac": "91b286780980df16a005162e2e236365de81820436ed5c12a909c49305c23e08"
+    },
+    {
+      "seq": 179,
+      "run_id": "run-20261225T184507Z-1d2eed1efa06",
+      "timestamp": "2026-12-25T18:45:08.036408529Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "91b286780980df16a005162e2e236365de81820436ed5c12a909c49305c23e08",
+      "hmac": "46f568b7f33eeb3a1a392dbb3356839998e36ce969fcb3b5fbdad2fb099a014b"
+    },
+    {
+      "seq": 180,
+      "run_id": "run-20261225T184507Z-1d2eed1efa06",
+      "timestamp": "2026-12-25T18:45:08.043180416Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "46f568b7f33eeb3a1a392dbb3356839998e36ce969fcb3b5fbdad2fb099a014b",
+      "hmac": "1dfcc37740b4a473a9a339d5d142eb84f84e8dd0bf8b5195dc1ff3aa5ab0f9ab"
+    },
+    {
+      "seq": 181,
+      "run_id": "run-20261225T184507Z-1d2eed1efa06",
+      "timestamp": "2026-12-25T18:45:08.064428933Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "1dfcc37740b4a473a9a339d5d142eb84f84e8dd0bf8b5195dc1ff3aa5ab0f9ab",
+      "hmac": "f5acd07360def37d7d7266faea3da6d230493ff7fe8850e1462a53da4e90573b"
+    }
+  ],
+  "metadata": {
+    "base_image": "docker.io/library/alpine:3.21",
+    "fork_mode": "events",
+    "guest_svc": "kiln-guest",
+    "host_addr": "169.254.169.254",
+    "virtax_version": "8c7846ee18fee6db"
+  }
+}

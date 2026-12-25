@@ -1,25 +1,25 @@
 {
   "passed": true,
   "env": {
-    "virtax_version": "0.1.20",
+    "virtax_version": "0.1.21",
     "arch": "amd64",
     "kernel": "7.0.0-1024-azure"
   },
   "trials": 3,
-  "cold_sequential_median_ms": 11167,
-  "cold_parallel_actual_ms": 7774,
-  "warm_deps_median_ms": 1890,
-  "parallel_fork_total_median_ms": 1587,
-  "parallel_fork_total_p95_ms": 1587.9,
-  "per_shard_fork_median_ms": 603.5,
-  "per_shard_fork_p95_ms": 686.0,
-  "speedup_x": 7.04,
-  "speedup_vs_cold_parallel_x": 4.9,
+  "cold_sequential_median_ms": 12074,
+  "cold_parallel_actual_ms": 9178,
+  "warm_deps_median_ms": 2635,
+  "parallel_fork_total_median_ms": 1299,
+  "parallel_fork_total_p95_ms": 1310.7,
+  "per_shard_fork_median_ms": 499.0,
+  "per_shard_fork_p95_ms": 534.9,
+  "speedup_x": 9.29,
+  "speedup_vs_cold_parallel_x": 7.07,
   "cow_memory": {
     "shard_count": 4,
-    "total_rss_mb": 184.72,
-    "total_pss_mb": 62.31,
-    "saved_mb": 122.4,
-    "dedup_ratio": 2.96
+    "total_rss_mb": 182.55,
+    "total_pss_mb": 59.19,
+    "saved_mb": 123.36,
+    "dedup_ratio": 3.08
   }
 }

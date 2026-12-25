@@ -1,0 +1,427 @@
+{
+  "run_id": "run-20261225T184532Z-9cf155bb18a1",
+  "project": "supply-chain-policy",
+  "status": "failed",
+  "started_at": "2026-12-25T18:45:32.365447043Z",
+  "completed_at": "2026-12-25T18:45:32.891190015Z",
+  "total_duration_ms": 525,
+  "stages": [
+    {
+      "name": "deps",
+      "cache_key": "23d73eadeaf4cc5696296be495822197c0a780d7737cc36dd2ba2c366644e41d",
+      "point_id": "pnt_17aedbf2048885ace930",
+      "disk_id": "dsk_cee3bb60e0d74fbb029a",
+      "cache_hit": true,
+      "pinned": true,
+      "duration_ms": 0,
+      "started_at": "2026-12-25T18:45:32.367478142Z",
+      "completed_at": "2026-12-25T18:45:32.367478189Z",
+      "exit_code": 0,
+      "status": "hit"
+    },
+    {
+      "name": "build",
+      "cache_key": "edbaa6ef818bc571a3a167508e9a16920ad8cc537db2e1b1f1c3eb4b59a56dd1",
+      "parent_key": "23d73eadeaf4cc5696296be495822197c0a780d7737cc36dd2ba2c366644e41d",
+      "point_id": "pnt_1a561a3d7f4e31aa87e4",
+      "disk_id": "dsk_84b4d44be4a6942795ed",
+      "cache_hit": true,
+      "pinned": true,
+      "duration_ms": 0,
+      "started_at": "2026-12-25T18:45:32.367571079Z",
+      "completed_at": "2026-12-25T18:45:32.367571129Z",
+      "exit_code": 0,
+      "status": "hit"
+    }
+  ],
+  "shards": [
+    {
+      "index": 0,
+      "machine_id": "mch_2a1affc3c922ff61d1ee",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 344,
+      "duration_ms": 49,
+      "fork_latency_ms": 344,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 2,
+        "disk_copy_ms": 5,
+        "create_machine_ms": 4,
+        "wait_running_ms": 320,
+        "egress_ms": 2,
+        "guest_ready_ms": 14,
+        "lease_ms": 3,
+        "post_boot_ms": 14,
+        "total_fork_ms": 344
+      },
+      "rss_kb": 31132,
+      "pss_kb": 10654,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ],
+      "policy_passed": true,
+      "artifact_hashes": {
+        "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+        "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "index": 1,
+      "machine_id": "mch_fc8c01c8bbad666af197",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 332,
+      "duration_ms": 45,
+      "fork_latency_ms": 332,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 4,
+        "disk_copy_ms": 5,
+        "create_machine_ms": 4,
+        "wait_running_ms": 303,
+        "egress_ms": 1,
+        "guest_ready_ms": 18,
+        "lease_ms": 1,
+        "post_boot_ms": 18,
+        "total_fork_ms": 332
+      },
+      "rss_kb": 31156,
+      "pss_kb": 10542,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ],
+      "policy_passed": true,
+      "artifact_hashes": {
+        "dist/manifest.txt": "15b2e3df48001b55d8596a1b78cba775e3c52b8b4e7552f45a8f08ca9c2a2a51",
+        "dist/release.bin": "37feac0a93def657866bdf7f73caf974bf796a198ebaeeb9791cb17650fa4e52"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "index": 2,
+      "machine_id": "mch_4c87e06ca75de2913ef4",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 376,
+      "duration_ms": 45,
+      "fork_latency_ms": 376,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 4,
+        "disk_copy_ms": 3,
+        "create_machine_ms": 5,
+        "wait_running_ms": 355,
+        "egress_ms": 1,
+        "guest_ready_ms": 10,
+        "lease_ms": 0,
+        "post_boot_ms": 10,
+        "total_fork_ms": 376
+      },
+      "rss_kb": 30324,
+      "pss_kb": 10217,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ],
+      "policy_passed": true,
+      "artifact_hashes": {
+        "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+        "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "index": 3,
+      "machine_id": "mch_b198d8c7b8ad734c4ecd",
+      "status": "passed",
+      "exit_code": 0,
+      "offset_ms": 337,
+      "duration_ms": 47,
+      "fork_latency_ms": 337,
+      "fork_breakdown": {
+        "mode": "events",
+        "net_ms": 2,
+        "disk_copy_ms": 3,
+        "create_machine_ms": 6,
+        "wait_running_ms": 291,
+        "egress_ms": 2,
+        "guest_ready_ms": 35,
+        "lease_ms": 9,
+        "post_boot_ms": 36,
+        "total_fork_ms": 337
+      },
+      "rss_kb": 31636,
+      "pss_kb": 10963,
+      "hook_moments": [
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT",
+        "HOOK_BEFORE_CAPTURE",
+        "HOOK_AFTER_START_FROM_POINT"
+      ],
+      "policy_passed": true,
+      "artifact_hashes": {
+        "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+        "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
+    }
+  ],
+  "cow": {
+    "shard_count": 4,
+    "total_rss_kb": 124248,
+    "total_pss_kb": 42376,
+    "total_shared_kb": 104360,
+    "total_private_kb": 19888,
+    "dedup_ratio": 2.932037002076647,
+    "saved_kb": 81872,
+    "samples": [
+      {
+        "machine_id": "mch_2a1affc3c922ff61d1ee",
+        "pid": 24074,
+        "rss_kb": 31132,
+        "pss_kb": 10654,
+        "shared_clean_kb": 13748,
+        "shared_dirty_kb": 12408,
+        "private_clean_kb": 24,
+        "private_dirty_kb": 4952,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:32.746040528Z"
+      },
+      {
+        "machine_id": "mch_fc8c01c8bbad666af197",
+        "pid": 24480,
+        "rss_kb": 31156,
+        "pss_kb": 10542,
+        "shared_clean_kb": 13876,
+        "shared_dirty_kb": 12388,
+        "private_clean_kb": 16,
+        "private_dirty_kb": 4876,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:32.746432404Z"
+      },
+      {
+        "machine_id": "mch_4c87e06ca75de2913ef4",
+        "pid": 24667,
+        "rss_kb": 30324,
+        "pss_kb": 10217,
+        "shared_clean_kb": 13136,
+        "shared_dirty_kb": 12428,
+        "private_clean_kb": 92,
+        "private_dirty_kb": 4668,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:32.746924449Z"
+      },
+      {
+        "machine_id": "mch_b198d8c7b8ad734c4ecd",
+        "pid": 24685,
+        "rss_kb": 31636,
+        "pss_kb": 10963,
+        "shared_clean_kb": 13948,
+        "shared_dirty_kb": 12428,
+        "private_clean_kb": 0,
+        "private_dirty_kb": 5260,
+        "swap_kb": 0,
+        "timestamp": "2026-12-25T18:45:32.747322945Z"
+      }
+    ]
+  },
+  "provenance": [
+    {
+      "seq": 244,
+      "run_id": "run-20261225T184532Z-9cf155bb18a1",
+      "timestamp": "2026-12-25T18:45:32.675234783Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "18ed4bed2b0d3477390885d0cf837b06c4cf810a51ab01c3b757b597d7c1a9ad",
+      "hmac": "4e234adec4c671077eb722bbf6b0442356a059ccd197671539127a2a78fcc863"
+    },
+    {
+      "seq": 245,
+      "run_id": "run-20261225T184532Z-9cf155bb18a1",
+      "timestamp": "2026-12-25T18:45:32.682877894Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "4e234adec4c671077eb722bbf6b0442356a059ccd197671539127a2a78fcc863",
+      "hmac": "6d719976b470e3c277147b0c89b8f63f639a27ccd1d52b3872b3c3cfb655ed8e"
+    },
+    {
+      "seq": 246,
+      "run_id": "run-20261225T184532Z-9cf155bb18a1",
+      "timestamp": "2026-12-25T18:45:32.701314306Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "6d719976b470e3c277147b0c89b8f63f639a27ccd1d52b3872b3c3cfb655ed8e",
+      "hmac": "ea8b79722e4588f5d53568a8bb73bdd644f56fe95c91a991bbaf850f9cf98199"
+    },
+    {
+      "seq": 247,
+      "run_id": "run-20261225T184532Z-9cf155bb18a1",
+      "timestamp": "2026-12-25T18:45:32.733828071Z",
+      "method": "POST",
+      "target": "/admin/v1/leases",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "lease granted phase=test",
+      "prev_hmac": "ea8b79722e4588f5d53568a8bb73bdd644f56fe95c91a991bbaf850f9cf98199",
+      "hmac": "9d2ccf32c12ceba929cdd308596165523ac542e0f3fcdf8fb46eec015f146934"
+    },
+    {
+      "seq": 248,
+      "run_id": "run-20261225T184532Z-9cf155bb18a1",
+      "timestamp": "2026-12-25T18:45:32.888474644Z",
+      "method": "POST",
+      "target": "/admin/v1/attest",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "attestation signed key_id=9d483ee137e6cf6f",
+      "prev_hmac": "9d2ccf32c12ceba929cdd308596165523ac542e0f3fcdf8fb46eec015f146934",
+      "hmac": "b29cc92b95691351dac40c0e04cc58ace7a4e9981e1ec4d63c1e9904fe726986"
+    }
+  ],
+  "attestation": {
+    "version": "kiln.attestation/v1",
+    "run_id": "run-20261225T184532Z-9cf155bb18a1",
+    "project": "supply-chain-policy",
+    "generated_at": "2026-12-25T18:45:32.888386379Z",
+    "stage_merkle_keys": {
+      "build": "edbaa6ef818bc571a3a167508e9a16920ad8cc537db2e1b1f1c3eb4b59a56dd1",
+      "deps": "23d73eadeaf4cc5696296be495822197c0a780d7737cc36dd2ba2c366644e41d"
+    },
+    "base_point_id": "pnt_1a561a3d7f4e31aa87e4",
+    "kernel_release": "6.18.66",
+    "bpf_prog_ids": [
+      2,
+      3,
+      4
+    ],
+    "policy_enforced": true,
+    "policy_passed": true,
+    "policy_sha256": "fc1cc645e7df7b65ec69850cbccf70a3fcf62fcca6aeb44b82bc1e7c1a732dd4",
+    "virtax_version": "8c7846ee18fee6db",
+    "artifacts_reproducible": false,
+    "provenance_chain_head": "9d2ccf32c12ceba929cdd308596165523ac542e0f3fcdf8fb46eec015f146934",
+    "shards": [
+      {
+        "index": 0,
+        "machine_id": "mch_2a1affc3c922ff61d1ee",
+        "status": "passed",
+        "policy_passed": true,
+        "violation_count": 0,
+        "artifacts": {
+          "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+          "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+        },
+        "bpf_prog_ids": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "index": 1,
+        "machine_id": "mch_fc8c01c8bbad666af197",
+        "status": "passed",
+        "policy_passed": true,
+        "violation_count": 0,
+        "artifacts": {
+          "dist/manifest.txt": "15b2e3df48001b55d8596a1b78cba775e3c52b8b4e7552f45a8f08ca9c2a2a51",
+          "dist/release.bin": "37feac0a93def657866bdf7f73caf974bf796a198ebaeeb9791cb17650fa4e52"
+        },
+        "bpf_prog_ids": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "index": 2,
+        "machine_id": "mch_4c87e06ca75de2913ef4",
+        "status": "passed",
+        "policy_passed": true,
+        "violation_count": 0,
+        "artifacts": {
+          "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+          "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+        },
+        "bpf_prog_ids": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "index": 3,
+        "machine_id": "mch_b198d8c7b8ad734c4ecd",
+        "status": "passed",
+        "policy_passed": true,
+        "violation_count": 0,
+        "artifacts": {
+          "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+          "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+        },
+        "bpf_prog_ids": [
+          2,
+          3,
+          4
+        ]
+      }
+    ],
+    "signing_alg": "ed25519-dsse",
+    "key_id": "9d483ee137e6cf6f",
+    "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA2diwf5f0sOvmONgy+/yutE8jTC2e2Fa2p6O9bc5yPJE=\n-----END PUBLIC KEY-----\n",
+    "dsse": {
+      "payloadType": "application/vnd.in-toto+json",
+      "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJuYW1lIjoia2lsbi1ydW46cnVuLTIwMjYxMjI1VDE4NDUzMlotOWNmMTU1YmIxOGExIiwiZGlnZXN0Ijp7InNoYTI1NiI6IjgyNzFlNjE4YzUyZGZiNDA5YTg1NzY2OWIzMTk5MGYzNDkyMWJlNzhhYWU4NGIwYjcwMmExYjVmNDBiNzAxZjAifX1dLCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9raWxuLnZpcnRheC5kZXYvYXR0ZXN0YXRpb24vdjEiLCJwcmVkaWNhdGUiOnsidmVyc2lvbiI6ImtpbG4uYXR0ZXN0YXRpb24vdjEiLCJydW5faWQiOiJydW4tMjAyNjEyMjVUMTg0NTMyWi05Y2YxNTViYjE4YTEiLCJwcm9qZWN0Ijoic3VwcGx5LWNoYWluLXBvbGljeSIsImdlbmVyYXRlZF9hdCI6IjIwMjYtMTItMjVUMTg6NDU6MzIuODg4Mzg2Mzc5WiIsInN0YWdlX21lcmtsZV9rZXlzIjp7ImJ1aWxkIjoiZWRiYWE2ZWY4MThiYzU3MWEzYTE2NzUwOGU5YTE2OTIwYWQ4Y2M1MzdkYjJlMWIxZjFjM2ViNGI1OWE1NmRkMSIsImRlcHMiOiIyM2Q3M2VhZGVhZjRjYzU2OTYyOTZiZTQ5NTgyMjE5N2MwYTc4MGQ3NzM3Y2MzNmRkMmJhMmMzNjY2NDRlNDFkIn0sImJhc2VfcG9pbnRfaWQiOiJwbnRfMWE1NjFhM2Q3ZjRlMzFhYTg3ZTQiLCJrZXJuZWxfcmVsZWFzZSI6IjYuMTguNjYiLCJicGZfcHJvZ19pZHMiOlsyLDMsNF0sInBvbGljeV9lbmZvcmNlZCI6dHJ1ZSwicG9saWN5X3Bhc3NlZCI6dHJ1ZSwicG9saWN5X3NoYTI1NiI6ImZjMWNjNjQ1ZTdkZjdiNjVlYzY5ODUwY2JjY2Y3MGEzZmNmNjJmY2NhNmFlYjQ0YjgyYmMxZTdjMWE3MzJkZDQiLCJ2aXJ0YXhfdmVyc2lvbiI6IjhjNzg0NmVlMThmZWU2ZGIiLCJhcnRpZmFjdHNfcmVwcm9kdWNpYmxlIjpmYWxzZSwicHJvdmVuYW5jZV9jaGFpbl9oZWFkIjoiOWQyY2NmMzJjMTJjZWJhOTI5Y2RkMzA4NTk2MTY1NTIzYWM1NDJlMGYzZmNkZjhmYjQ2ZWVjMDE1ZjE0NjkzNCIsInNoYXJkcyI6W3siaW5kZXgiOjAsIm1hY2hpbmVfaWQiOiJtY2hfMmExYWZmYzNjOTIyZmY2MWQxZWUiLCJzdGF0dXMiOiJwYXNzZWQiLCJwb2xpY3lfcGFzc2VkIjp0cnVlLCJ2aW9sYXRpb25fY291bnQiOjAsImFydGlmYWN0cyI6eyJkaXN0L21hbmlmZXN0LnR4dCI6ImEyODY3ZTFhYTBjNWE0ZTA0ZGIxMGEzMzBhMTQ1OTQ0ZDI4NjgzOWE3YzdiNGQyMGIyZGM3MDQyZjA0ZDQ3OGUiLCJkaXN0L3JlbGVhc2UuYmluIjoiM2RjZWNiMWVlNjc2ZTY3MTgxMjZlNGJmNTEyZGIwZmMyNDY2ZWExYzhmOTFjZDNkODAyYzliMzhiYjIzMWMxNCJ9LCJicGZfcHJvZ19pZHMiOlsyLDMsNF19LHsiaW5kZXgiOjEsIm1hY2hpbmVfaWQiOiJtY2hfZmM4YzAxYzhiYmFkNjY2YWYxOTciLCJzdGF0dXMiOiJwYXNzZWQiLCJwb2xpY3lfcGFzc2VkIjp0cnVlLCJ2aW9sYXRpb25fY291bnQiOjAsImFydGlmYWN0cyI6eyJkaXN0L21hbmlmZXN0LnR4dCI6IjE1YjJlM2RmNDgwMDFiNTVkODU5NmExYjc4Y2JhNzc1ZTNjNTJiOGI0ZTc1NTJmNDVhOGYwOGNhOWMyYTJhNTEiLCJkaXN0L3JlbGVhc2UuYmluIjoiMzdmZWFjMGE5M2RlZjY1Nzg2NmJkZjdmNzNjYWY5NzRiZjc5NmExOThlYmFlZWI5NzkxY2IxNzY1MGZhNGU1MiJ9LCJicGZfcHJvZ19pZHMiOlsyLDMsNF19LHsiaW5kZXgiOjIsIm1hY2hpbmVfaWQiOiJtY2hfNGM4N2UwNmNhNzVkZTI5MTNlZjQiLCJzdGF0dXMiOiJwYXNzZWQiLCJwb2xpY3lfcGFzc2VkIjp0cnVlLCJ2aW9sYXRpb25fY291bnQiOjAsImFydGlmYWN0cyI6eyJkaXN0L21hbmlmZXN0LnR4dCI6ImEyODY3ZTFhYTBjNWE0ZTA0ZGIxMGEzMzBhMTQ1OTQ0ZDI4NjgzOWE3YzdiNGQyMGIyZGM3MDQyZjA0ZDQ3OGUiLCJkaXN0L3JlbGVhc2UuYmluIjoiM2RjZWNiMWVlNjc2ZTY3MTgxMjZlNGJmNTEyZGIwZmMyNDY2ZWExYzhmOTFjZDNkODAyYzliMzhiYjIzMWMxNCJ9LCJicGZfcHJvZ19pZHMiOlsyLDMsNF19LHsiaW5kZXgiOjMsIm1hY2hpbmVfaWQiOiJtY2hfYjE5OGQ4YzdiOGFkNzM0YzRlY2QiLCJzdGF0dXMiOiJwYXNzZWQiLCJwb2xpY3lfcGFzc2VkIjp0cnVlLCJ2aW9sYXRpb25fY291bnQiOjAsImFydGlmYWN0cyI6eyJkaXN0L21hbmlmZXN0LnR4dCI6ImEyODY3ZTFhYTBjNWE0ZTA0ZGIxMGEzMzBhMTQ1OTQ0ZDI4NjgzOWE3YzdiNGQyMGIyZGM3MDQyZjA0ZDQ3OGUiLCJkaXN0L3JlbGVhc2UuYmluIjoiM2RjZWNiMWVlNjc2ZTY3MTgxMjZlNGJmNTEyZGIwZmMyNDY2ZWExYzhmOTFjZDNkODAyYzliMzhiYjIzMWMxNCJ9LCJicGZfcHJvZ19pZHMiOlsyLDMsNF19XSwic2lnbmluZ19hbGciOiJlZDI1NTE5LWRzc2UiLCJrZXlfaWQiOiI5ZDQ4M2VlMTM3ZTZjZjZmIiwicHVibGljX2tleV9wZW0iOiItLS0tLUJFR0lOIFBVQkxJQyBLRVktLS0tLVxuTUNvd0JRWURLMlZ3QXlFQTJkaXdmNWYwc092bU9OZ3krL3l1dEU4alRDMmUyRmEycDZPOWJjNXlQSkU9XG4tLS0tLUVORCBQVUJMSUMgS0VZLS0tLS1cbiJ9fQ==",
+      "signatures": [
+        {
+          "keyid": "9d483ee137e6cf6f",
+          "sig": "5QqUij/1IDGLrRYNf9763nLbaSVeU57S3NHz2CGLZaZRi971adPqETw1weIIKsSvAM/pQhdnpMw2FFoLN0tsBw=="
+        }
+      ]
+    },
+    "statement_sha256": "8271e618c52dfb409a857669b31990f34921be78aae84b0b702a1b5f40b701f0"
+  },
+  "metadata": {
+    "base_image": "docker.io/library/alpine:3.21",
+    "fork_mode": "events",
+    "guest_svc": "kiln-guest",
+    "host_addr": "169.254.169.254",
+    "reproducibility_error": "artifact \"dist/manifest.txt\" digest mismatch: shard 0=a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e, shard 1=15b2e3df48001b55d8596a1b78cba775e3c52b8b4e7552f45a8f08ca9c2a2a51; artifact \"dist/release.bin\" digest mismatch: shard 0=3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14, shard 1=37feac0a93def657866bdf7f73caf974bf796a198ebaeeb9791cb17650fa4e52",
+    "virtax_version": "8c7846ee18fee6db"
+  }
+}

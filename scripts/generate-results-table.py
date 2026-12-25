@@ -92,12 +92,13 @@ def build_table() -> str:
         )
     if p2:
         lines.append(
-            f"| 2. Zero-Secret Security | Raw egress blocked / Secret scan leaks / Build proxy / Fork replay / Admin escalation / HMAC chain | "
+            f"| 2. Zero-Secret Security | Raw egress blocked / Secret scan leaks / Build proxy / Fork replay / Admin & Attest escalation / HMAC chain | "
             f"{p2.get('raw_egress_blocked', 0)}/{p2.get('raw_egress_attempted', 0)} blocked · "
             f"{p2.get('secret_scan_matches', -1)} leaks · "
             f"build `{p2.get('build_proxy_first_status')}` (`{p2.get('build_proxy_first_cache')}`) → `{p2.get('build_proxy_second_status')}` (`{p2.get('build_proxy_second_cache')}`) · "
             f"fork replay `{p2.get('fork_replay_status')}` · "
             f"admin `{p2.get('admin_from_vm_status')}` · "
+            f"attest `{p2.get('attest_from_vm_status')}` · host pool `{p2.get('host_pool_checked')}` · "
             f"HMAC `{p2.get('provenance_hmac_valid')}` ({p2.get('provenance_count', 0)} entries) | {'PASS' if p2.get('passed') else 'FAIL'} |"
         )
     if p3:

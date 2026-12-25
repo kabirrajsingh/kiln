@@ -1,17 +1,21 @@
 {
   "passed": true,
   "env": {
-    "virtax_version": "0.1.20",
+    "virtax_version": "0.1.21",
     "arch": "amd64",
     "kernel": "7.0.0-1024-azure"
   },
+  "signing_alg": "ed25519-dsse",
+  "key_id": "9d483ee137e6cf6f",
+  "policy_sha256": "fc1cc645e7df7b65ec69850cbccf70a3fcf62fcca6aeb44b82bc1e7c1a732dd4",
+  "virtax_version_attested": "8c7846ee18fee6db",
   "clean_status": "passed",
   "clean_violation_count": 0,
   "artifacts_reproducible": true,
   "reproducible_artifact_count": 2,
   "reproducible_artifacts": {
-    "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
-    "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
+    "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+    "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
   },
   "bpf_prog_ids": [
     2,
@@ -20,7 +24,7 @@
   ],
   "guest_kernel_release": "6.18.66",
   "attestation_verified": true,
-  "statement_sha256": "17b1788e719e4199d4467ab258560d0ba7402412a0c129cf0832d2217c2ada89",
+  "statement_sha256": "d7f01c5505a1a62025f22b19d4e3522af150e9c9a273fd9d8639e3c3fb24fa65",
   "tamper_rejected": true,
   "attack_exit_code": 1,
   "attack_blocked": true,
@@ -31,10 +35,18 @@
     "unauthorized_write",
     "unexpected_exec"
   ],
-  "attack_violation_count": 4,
+  "attack_violation_count": 5,
   "attack_caught_write": true,
+  "attack_caught_long_path": true,
   "attack_caught_exec": true,
   "attack_caught_connect": true,
+  "attack_caught_ipv6_connect": false,
   "attack_frozen": true,
-  "attack_failure_point_id": "pnt_f667401c4a5a4e95fbae"
+  "attack_failure_point_id": "pnt_a4b35d61766244d906ff",
+  "attack_attach_saw_dropper": true,
+  "attack_point_immutable": true,
+  "nondet_exit_code": 1,
+  "nondet_blocked": true,
+  "signal_exit_code": 1,
+  "signal_caught": true
 }

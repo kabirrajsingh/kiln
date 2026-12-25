@@ -1,35 +1,35 @@
 {
-  "run_id": "run-20261225T175939Z-0ee61a4e9e99",
+  "run_id": "run-20261225T184529Z-3890bf9312c3",
   "project": "supply-chain-policy",
   "status": "failed",
-  "started_at": "2026-12-25T17:59:39.996084994Z",
-  "completed_at": "2026-12-25T17:59:41.864389761Z",
-  "total_duration_ms": 1868,
+  "started_at": "2026-12-25T18:45:29.693842325Z",
+  "completed_at": "2026-12-25T18:45:31.462214222Z",
+  "total_duration_ms": 1768,
   "stages": [
     {
       "name": "deps",
       "cache_key": "23d73eadeaf4cc5696296be495822197c0a780d7737cc36dd2ba2c366644e41d",
-      "point_id": "pnt_9b260fde74b5bd2eba0a",
-      "disk_id": "dsk_e825b11ded6bec37d5fc",
+      "point_id": "pnt_17aedbf2048885ace930",
+      "disk_id": "dsk_cee3bb60e0d74fbb029a",
       "cache_hit": true,
       "pinned": true,
       "duration_ms": 0,
-      "started_at": "2026-12-25T17:59:40.000308743Z",
-      "completed_at": "2026-12-25T17:59:40.000308804Z",
+      "started_at": "2026-12-25T18:45:29.696769962Z",
+      "completed_at": "2026-12-25T18:45:29.696770002Z",
       "exit_code": 0,
       "status": "hit"
     },
     {
       "name": "build",
-      "cache_key": "bc6382dc482bda60b5443dbfb195b0de52a2781cd787ff944a277a66d3422248",
+      "cache_key": "edbaa6ef818bc571a3a167508e9a16920ad8cc537db2e1b1f1c3eb4b59a56dd1",
       "parent_key": "23d73eadeaf4cc5696296be495822197c0a780d7737cc36dd2ba2c366644e41d",
-      "point_id": "pnt_9da76e95c1c9b80622de",
-      "disk_id": "dsk_d930e19e303442836547",
+      "point_id": "pnt_1a561a3d7f4e31aa87e4",
+      "disk_id": "dsk_84b4d44be4a6942795ed",
       "cache_hit": true,
       "pinned": true,
       "duration_ms": 0,
-      "started_at": "2026-12-25T17:59:40.00053699Z",
-      "completed_at": "2026-12-25T17:59:40.00053705Z",
+      "started_at": "2026-12-25T18:45:29.696841499Z",
+      "completed_at": "2026-12-25T18:45:29.69684154Z",
       "exit_code": 0,
       "status": "hit"
     }
@@ -37,26 +37,26 @@
   "shards": [
     {
       "index": 0,
-      "machine_id": "mch_05850d29ded14764fcc7",
+      "machine_id": "mch_171d24c2ff9c4d08fd2c",
       "status": "passed",
       "exit_code": 0,
-      "offset_ms": 587,
-      "duration_ms": 59,
-      "fork_latency_ms": 587,
+      "offset_ms": 368,
+      "duration_ms": 42,
+      "fork_latency_ms": 368,
       "fork_breakdown": {
-        "mode": "pipelined",
-        "net_ms": 4,
+        "mode": "events",
+        "net_ms": 5,
         "disk_copy_ms": 3,
-        "create_machine_ms": 7,
-        "wait_running_ms": 562,
+        "create_machine_ms": 3,
+        "wait_running_ms": 346,
         "egress_ms": 1,
-        "guest_ready_ms": 13,
-        "lease_ms": 0,
-        "post_boot_ms": 13,
-        "total_fork_ms": 587
+        "guest_ready_ms": 12,
+        "lease_ms": 2,
+        "post_boot_ms": 12,
+        "total_fork_ms": 368
       },
-      "rss_kb": 31720,
-      "pss_kb": 10824,
+      "rss_kb": 31564,
+      "pss_kb": 10747,
       "hook_moments": [
         "HOOK_BEFORE_CAPTURE",
         "HOOK_AFTER_START_FROM_POINT",
@@ -65,36 +65,41 @@
       ],
       "policy_passed": true,
       "artifact_hashes": {
-        "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
-        "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
-      }
+        "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+        "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
     },
     {
       "index": 1,
-      "machine_id": "mch_e5675202e8f48b78f94e",
-      "point_id": "pnt_f667401c4a5a4e95fbae",
+      "machine_id": "mch_0e0175041ff2934e15ab",
+      "point_id": "pnt_a4b35d61766244d906ff",
       "status": "policy_violation",
       "exit_code": 0,
-      "offset_ms": 504,
-      "duration_ms": 1066,
-      "fork_latency_ms": 503,
+      "offset_ms": 332,
+      "duration_ms": 1070,
+      "fork_latency_ms": 332,
       "fork_breakdown": {
-        "mode": "pipelined",
-        "net_ms": 2,
+        "mode": "events",
+        "net_ms": 4,
         "disk_copy_ms": 3,
         "create_machine_ms": 3,
-        "wait_running_ms": 465,
-        "egress_ms": 3,
-        "guest_ready_ms": 31,
-        "lease_ms": 7,
-        "post_boot_ms": 31,
-        "total_fork_ms": 503
+        "wait_running_ms": 297,
+        "egress_ms": 2,
+        "guest_ready_ms": 25,
+        "lease_ms": 2,
+        "post_boot_ms": 25,
+        "total_fork_ms": 332
       },
       "frozen": true,
-      "attach_cmd": "kiln attach run-20261225T175939Z-0ee61a4e9e99 --shard 1",
-      "error": "eBPF policy violation: 4 rule(s) triggered",
-      "rss_kb": 31840,
-      "pss_kb": 10915,
+      "attach_cmd": "kiln attach run-20261225T184529Z-3890bf9312c3 --shard 1",
+      "error": "eBPF policy violation: 5 rule(s) triggered",
+      "rss_kb": 31552,
+      "pss_kb": 10894,
       "hook_moments": [
         "HOOK_BEFORE_CAPTURE",
         "HOOK_AFTER_START_FROM_POINT",
@@ -106,15 +111,23 @@
         {
           "rule": "unauthorized_write",
           "severity": "high",
-          "event_seq": 52,
+          "event_seq": 47,
           "comm": "sh",
-          "target": "/var/tmp/pwned.sh",
-          "detail": "write target \"/var/tmp/pwned.sh\" does not match allowed prefixes"
+          "target": "/workspace/../var/tmp/pwned.sh",
+          "detail": "write target \"/workspace/../var/tmp/pwned.sh\" contains path traversal segment \"..\""
+        },
+        {
+          "rule": "unauthorized_write",
+          "severity": "high",
+          "event_seq": 49,
+          "comm": "sh",
+          "target": "/var/tmp/kiln_long_supply_chain_dropper_payload_verification_path_test_v4.sh",
+          "detail": "write target \"/var/tmp/kiln_long_supply_chain_dropper_payload_verification_path_test_v4.sh\" does not match allowed prefixes"
         },
         {
           "rule": "unexpected_exec",
           "severity": "high",
-          "event_seq": 54,
+          "event_seq": 50,
           "comm": "sh",
           "target": "/var/tmp/pwned.sh",
           "detail": "exec target \"/var/tmp/pwned.sh\" does not match allowed prefixes"
@@ -122,7 +135,7 @@
         {
           "rule": "unauthorized_connect",
           "severity": "critical",
-          "event_seq": 57,
+          "event_seq": 53,
           "comm": "wget",
           "target": "1.1.1.1",
           "detail": "connect to 1.1.1.1:80 is outside allowed CIDRs"
@@ -130,39 +143,44 @@
         {
           "rule": "unauthorized_connect",
           "severity": "critical",
-          "event_seq": 59,
+          "event_seq": 55,
           "comm": "wget",
           "target": "1.1.1.1",
           "detail": "connect to 1.1.1.1:80 is outside allowed CIDRs"
         }
       ],
       "artifact_hashes": {
-        "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
-        "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
-      }
+        "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+        "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
     },
     {
       "index": 2,
-      "machine_id": "mch_6cc94854ec99dc39f03f",
+      "machine_id": "mch_d0ec832ebfb6ecde3426",
       "status": "passed",
       "exit_code": 0,
-      "offset_ms": 500,
-      "duration_ms": 60,
-      "fork_latency_ms": 500,
+      "offset_ms": 337,
+      "duration_ms": 45,
+      "fork_latency_ms": 337,
       "fork_breakdown": {
-        "mode": "pipelined",
-        "net_ms": 4,
-        "disk_copy_ms": 4,
-        "create_machine_ms": 6,
-        "wait_running_ms": 462,
-        "egress_ms": 4,
-        "guest_ready_ms": 27,
-        "lease_ms": 6,
-        "post_boot_ms": 27,
-        "total_fork_ms": 500
+        "mode": "events",
+        "net_ms": 2,
+        "disk_copy_ms": 6,
+        "create_machine_ms": 4,
+        "wait_running_ms": 308,
+        "egress_ms": 2,
+        "guest_ready_ms": 17,
+        "lease_ms": 4,
+        "post_boot_ms": 18,
+        "total_fork_ms": 337
       },
-      "rss_kb": 30936,
-      "pss_kb": 10485,
+      "rss_kb": 30960,
+      "pss_kb": 10645,
       "hook_moments": [
         "HOOK_BEFORE_CAPTURE",
         "HOOK_AFTER_START_FROM_POINT",
@@ -171,32 +189,37 @@
       ],
       "policy_passed": true,
       "artifact_hashes": {
-        "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
-        "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
-      }
+        "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+        "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
     },
     {
       "index": 3,
-      "machine_id": "mch_6fec25e1e17d6cdc2cb9",
+      "machine_id": "mch_34ce1ae9f3f4377ae699",
       "status": "passed",
       "exit_code": 0,
-      "offset_ms": 503,
-      "duration_ms": 57,
-      "fork_latency_ms": 503,
+      "offset_ms": 389,
+      "duration_ms": 48,
+      "fork_latency_ms": 389,
       "fork_breakdown": {
-        "mode": "pipelined",
+        "mode": "events",
         "net_ms": 4,
-        "disk_copy_ms": 3,
-        "create_machine_ms": 6,
-        "wait_running_ms": 461,
-        "egress_ms": 5,
-        "guest_ready_ms": 30,
-        "lease_ms": 3,
-        "post_boot_ms": 31,
-        "total_fork_ms": 503
+        "disk_copy_ms": 4,
+        "create_machine_ms": 4,
+        "wait_running_ms": 368,
+        "egress_ms": 2,
+        "guest_ready_ms": 10,
+        "lease_ms": 2,
+        "post_boot_ms": 11,
+        "total_fork_ms": 389
       },
-      "rss_kb": 31760,
-      "pss_kb": 10793,
+      "rss_kb": 31564,
+      "pss_kb": 10784,
       "hook_moments": [
         "HOOK_BEFORE_CAPTURE",
         "HOOK_AFTER_START_FROM_POINT",
@@ -205,130 +228,147 @@
       ],
       "policy_passed": true,
       "artifact_hashes": {
-        "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
-        "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
-      }
+        "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+        "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
     }
   ],
   "cow": {
     "shard_count": 4,
-    "total_rss_kb": 126256,
-    "total_pss_kb": 43017,
-    "total_shared_kb": 106852,
-    "total_private_kb": 19404,
-    "dedup_ratio": 2.935025687518888,
-    "saved_kb": 83239,
+    "total_rss_kb": 125640,
+    "total_pss_kb": 43070,
+    "total_shared_kb": 105656,
+    "total_private_kb": 19984,
+    "dedup_ratio": 2.9171116786626423,
+    "saved_kb": 82570,
     "samples": [
       {
-        "machine_id": "mch_05850d29ded14764fcc7",
-        "pid": 21176,
-        "rss_kb": 31720,
-        "pss_kb": 10824,
-        "shared_clean_kb": 13940,
-        "shared_dirty_kb": 12900,
+        "machine_id": "mch_171d24c2ff9c4d08fd2c",
+        "pid": 23655,
+        "rss_kb": 31564,
+        "pss_kb": 10747,
+        "shared_clean_kb": 13932,
+        "shared_dirty_kb": 12748,
         "private_clean_kb": 4,
-        "private_dirty_kb": 4876,
+        "private_dirty_kb": 4880,
         "swap_kb": 0,
-        "timestamp": "2026-12-25T17:59:40.592026687Z"
+        "timestamp": "2026-12-25T18:45:30.088321361Z"
       },
       {
-        "machine_id": "mch_e5675202e8f48b78f94e",
-        "pid": 21184,
-        "rss_kb": 31840,
-        "pss_kb": 10915,
-        "shared_clean_kb": 13996,
-        "shared_dirty_kb": 12900,
-        "private_clean_kb": 4,
-        "private_dirty_kb": 4940,
+        "machine_id": "mch_0e0175041ff2934e15ab",
+        "pid": 23844,
+        "rss_kb": 31552,
+        "pss_kb": 10894,
+        "shared_clean_kb": 13892,
+        "shared_dirty_kb": 12492,
+        "private_clean_kb": 68,
+        "private_dirty_kb": 5100,
         "swap_kb": 0,
-        "timestamp": "2026-12-25T17:59:40.593230115Z"
+        "timestamp": "2026-12-25T18:45:30.088833061Z"
       },
       {
-        "machine_id": "mch_6cc94854ec99dc39f03f",
-        "pid": 21422,
-        "rss_kb": 30936,
-        "pss_kb": 10485,
-        "shared_clean_kb": 13276,
-        "shared_dirty_kb": 12900,
+        "machine_id": "mch_d0ec832ebfb6ecde3426",
+        "pid": 24032,
+        "rss_kb": 30960,
+        "pss_kb": 10645,
+        "shared_clean_kb": 13196,
+        "shared_dirty_kb": 12748,
         "private_clean_kb": 104,
-        "private_dirty_kb": 4656,
+        "private_dirty_kb": 4912,
         "swap_kb": 0,
-        "timestamp": "2026-12-25T17:59:40.594417974Z"
+        "timestamp": "2026-12-25T18:45:30.089327929Z"
       },
       {
-        "machine_id": "mch_6fec25e1e17d6cdc2cb9",
-        "pid": 21486,
-        "rss_kb": 31760,
-        "pss_kb": 10793,
-        "shared_clean_kb": 14040,
-        "shared_dirty_kb": 12900,
+        "machine_id": "mch_34ce1ae9f3f4377ae699",
+        "pid": 24071,
+        "rss_kb": 31564,
+        "pss_kb": 10784,
+        "shared_clean_kb": 13900,
+        "shared_dirty_kb": 12748,
         "private_clean_kb": 4,
-        "private_dirty_kb": 4816,
+        "private_dirty_kb": 4912,
         "swap_kb": 0,
-        "timestamp": "2026-12-25T17:59:40.595540431Z"
+        "timestamp": "2026-12-25T18:45:30.0897128Z"
       }
     ]
   },
   "provenance": [
     {
-      "seq": 201,
-      "run_id": "run-20261225T175939Z-0ee61a4e9e99",
-      "timestamp": "2026-12-25T17:59:40.475253188Z",
+      "seq": 235,
+      "run_id": "run-20261225T184529Z-3890bf9312c3",
+      "timestamp": "2026-12-25T18:45:30.005085376Z",
       "method": "POST",
       "target": "/admin/v1/leases",
       "status_code": 201,
       "decision": "ALLOW",
       "reason": "lease granted phase=test",
-      "prev_hmac": "440fa39772d1b70dde3c4756a246ba6e48c579a29405844a651896b2f2137df0",
-      "hmac": "7adee701ba05d720399f4400cecfca1af99f9531f0671cd1c88454d72661ae42"
+      "prev_hmac": "fce5b7d2e2ee262d1a7b50091297e0e2efee8231367557124158840a4c9f12a6",
+      "hmac": "bcabd5db764940645018cb07b986a2bf2957883bd0526e1565c536365ddecefa"
     },
     {
-      "seq": 202,
-      "run_id": "run-20261225T175939Z-0ee61a4e9e99",
-      "timestamp": "2026-12-25T17:59:40.479676714Z",
+      "seq": 236,
+      "run_id": "run-20261225T184529Z-3890bf9312c3",
+      "timestamp": "2026-12-25T18:45:30.02096735Z",
       "method": "POST",
       "target": "/admin/v1/leases",
       "status_code": 201,
       "decision": "ALLOW",
       "reason": "lease granted phase=test",
-      "prev_hmac": "7adee701ba05d720399f4400cecfca1af99f9531f0671cd1c88454d72661ae42",
-      "hmac": "bed566e15f32bb9a5eac55f49d8576a27e2711cd4d138f8dc32232bb57bc14ca"
+      "prev_hmac": "bcabd5db764940645018cb07b986a2bf2957883bd0526e1565c536365ddecefa",
+      "hmac": "49a81cb935908b66fe0558422281308df7d8597d3cca75be0c6c9b8444ba8d98"
     },
     {
-      "seq": 203,
-      "run_id": "run-20261225T175939Z-0ee61a4e9e99",
-      "timestamp": "2026-12-25T17:59:40.479890884Z",
+      "seq": 237,
+      "run_id": "run-20261225T184529Z-3890bf9312c3",
+      "timestamp": "2026-12-25T18:45:30.055418646Z",
       "method": "POST",
       "target": "/admin/v1/leases",
       "status_code": 201,
       "decision": "ALLOW",
       "reason": "lease granted phase=test",
-      "prev_hmac": "bed566e15f32bb9a5eac55f49d8576a27e2711cd4d138f8dc32232bb57bc14ca",
-      "hmac": "1509328da3bbedae91200632323b25fc0bf7a2c39a2e03de7042f516df8d2656"
+      "prev_hmac": "49a81cb935908b66fe0558422281308df7d8597d3cca75be0c6c9b8444ba8d98",
+      "hmac": "7477044609909362cd02bc5a7185d308e54624ce7a9ca122085d5bf2e3b956ff"
     },
     {
-      "seq": 204,
-      "run_id": "run-20261225T175939Z-0ee61a4e9e99",
-      "timestamp": "2026-12-25T17:59:40.575223971Z",
+      "seq": 238,
+      "run_id": "run-20261225T184529Z-3890bf9312c3",
+      "timestamp": "2026-12-25T18:45:30.076919941Z",
       "method": "POST",
       "target": "/admin/v1/leases",
       "status_code": 201,
       "decision": "ALLOW",
       "reason": "lease granted phase=test",
-      "prev_hmac": "1509328da3bbedae91200632323b25fc0bf7a2c39a2e03de7042f516df8d2656",
-      "hmac": "5a205223066e7570e3d83817cd31a1732e287a4aebbf0f08b7c2ff24006b0795"
+      "prev_hmac": "7477044609909362cd02bc5a7185d308e54624ce7a9ca122085d5bf2e3b956ff",
+      "hmac": "27cb98445ef531d9a131c10faa16cd308b78c03c74a3dbef19093302175c67b4"
+    },
+    {
+      "seq": 239,
+      "run_id": "run-20261225T184529Z-3890bf9312c3",
+      "timestamp": "2026-12-25T18:45:31.459319856Z",
+      "method": "POST",
+      "target": "/admin/v1/attest",
+      "status_code": 201,
+      "decision": "ALLOW",
+      "reason": "attestation signed key_id=9d483ee137e6cf6f",
+      "prev_hmac": "27cb98445ef531d9a131c10faa16cd308b78c03c74a3dbef19093302175c67b4",
+      "hmac": "7c2110d250e3c90481a50d1dae77795347b38dee3dc3ef8b42db8986085c0401"
     }
   ],
   "attestation": {
     "version": "kiln.attestation/v1",
-    "run_id": "run-20261225T175939Z-0ee61a4e9e99",
+    "run_id": "run-20261225T184529Z-3890bf9312c3",
     "project": "supply-chain-policy",
-    "generated_at": "2026-12-25T17:59:41.860409255Z",
+    "generated_at": "2026-12-25T18:45:31.459234021Z",
     "stage_merkle_keys": {
-      "build": "bc6382dc482bda60b5443dbfb195b0de52a2781cd787ff944a277a66d3422248",
+      "build": "edbaa6ef818bc571a3a167508e9a16920ad8cc537db2e1b1f1c3eb4b59a56dd1",
       "deps": "23d73eadeaf4cc5696296be495822197c0a780d7737cc36dd2ba2c366644e41d"
     },
-    "base_point_id": "pnt_9da76e95c1c9b80622de",
+    "base_point_id": "pnt_1a561a3d7f4e31aa87e4",
     "kernel_release": "6.18.66",
     "bpf_prog_ids": [
       2,
@@ -337,22 +377,24 @@
     ],
     "policy_enforced": true,
     "policy_passed": false,
+    "policy_sha256": "fc1cc645e7df7b65ec69850cbccf70a3fcf62fcca6aeb44b82bc1e7c1a732dd4",
+    "virtax_version": "8c7846ee18fee6db",
     "artifacts_reproducible": true,
     "reproducible_artifacts": {
-      "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
-      "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
+      "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+      "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
     },
-    "provenance_chain_head": "5a205223066e7570e3d83817cd31a1732e287a4aebbf0f08b7c2ff24006b0795",
+    "provenance_chain_head": "27cb98445ef531d9a131c10faa16cd308b78c03c74a3dbef19093302175c67b4",
     "shards": [
       {
         "index": 0,
-        "machine_id": "mch_05850d29ded14764fcc7",
+        "machine_id": "mch_171d24c2ff9c4d08fd2c",
         "status": "passed",
         "policy_passed": true,
         "violation_count": 0,
         "artifacts": {
-          "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
-          "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
+          "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+          "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
         },
         "bpf_prog_ids": [
           2,
@@ -362,13 +404,13 @@
       },
       {
         "index": 1,
-        "machine_id": "mch_e5675202e8f48b78f94e",
+        "machine_id": "mch_0e0175041ff2934e15ab",
         "status": "policy_violation",
         "policy_passed": false,
-        "violation_count": 4,
+        "violation_count": 5,
         "artifacts": {
-          "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
-          "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
+          "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+          "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
         },
         "bpf_prog_ids": [
           2,
@@ -378,13 +420,13 @@
       },
       {
         "index": 2,
-        "machine_id": "mch_6cc94854ec99dc39f03f",
+        "machine_id": "mch_d0ec832ebfb6ecde3426",
         "status": "passed",
         "policy_passed": true,
         "violation_count": 0,
         "artifacts": {
-          "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
-          "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
+          "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+          "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
         },
         "bpf_prog_ids": [
           2,
@@ -394,13 +436,13 @@
       },
       {
         "index": 3,
-        "machine_id": "mch_6fec25e1e17d6cdc2cb9",
+        "machine_id": "mch_34ce1ae9f3f4377ae699",
         "status": "passed",
         "policy_passed": true,
         "violation_count": 0,
         "artifacts": {
-          "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
-          "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
+          "dist/manifest.txt": "a2867e1aa0c5a4e04db10a330a145944d286839a7c7b4d20b2dc7042f04d478e",
+          "dist/release.bin": "3dcecb1ee676e6718126e4bf512db0fc2466ea1c8f91cd3d802c9b38bb231c14"
         },
         "bpf_prog_ids": [
           2,
@@ -409,12 +451,26 @@
         ]
       }
     ],
-    "statement_sha256": "730773082a43d01aaa0ca929006ae66d0b6ceb81c889a7b7dc7278e4f31774e1",
-    "hmac_sha256": "2f5baecabf6180fc6c769f0211e91f426372b7a80bc0425d24a97014ddda7d0e"
+    "signing_alg": "ed25519-dsse",
+    "key_id": "9d483ee137e6cf6f",
+    "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA2diwf5f0sOvmONgy+/yutE8jTC2e2Fa2p6O9bc5yPJE=\n-----END PUBLIC KEY-----\n",
+    "dsse": {
+      "payloadType": "application/vnd.in-toto+json",
+      "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJuYW1lIjoiZGlzdC9tYW5pZmVzdC50eHQiLCJkaWdlc3QiOnsic2hhMjU2IjoiYTI4NjdlMWFhMGM1YTRlMDRkYjEwYTMzMGExNDU5NDRkMjg2ODM5YTdjN2I0ZDIwYjJkYzcwNDJmMDRkNDc4ZSJ9fSx7Im5hbWUiOiJkaXN0L3JlbGVhc2UuYmluIiwiZGlnZXN0Ijp7InNoYTI1NiI6IjNkY2VjYjFlZTY3NmU2NzE4MTI2ZTRiZjUxMmRiMGZjMjQ2NmVhMWM4ZjkxY2QzZDgwMmM5YjM4YmIyMzFjMTQifX1dLCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9raWxuLnZpcnRheC5kZXYvYXR0ZXN0YXRpb24vdjEiLCJwcmVkaWNhdGUiOnsidmVyc2lvbiI6ImtpbG4uYXR0ZXN0YXRpb24vdjEiLCJydW5faWQiOiJydW4tMjAyNjEyMjVUMTg0NTI5Wi0zODkwYmY5MzEyYzMiLCJwcm9qZWN0Ijoic3VwcGx5LWNoYWluLXBvbGljeSIsImdlbmVyYXRlZF9hdCI6IjIwMjYtMTItMjVUMTg6NDU6MzEuNDU5MjM0MDIxWiIsInN0YWdlX21lcmtsZV9rZXlzIjp7ImJ1aWxkIjoiZWRiYWE2ZWY4MThiYzU3MWEzYTE2NzUwOGU5YTE2OTIwYWQ4Y2M1MzdkYjJlMWIxZjFjM2ViNGI1OWE1NmRkMSIsImRlcHMiOiIyM2Q3M2VhZGVhZjRjYzU2OTYyOTZiZTQ5NTgyMjE5N2MwYTc4MGQ3NzM3Y2MzNmRkMmJhMmMzNjY2NDRlNDFkIn0sImJhc2VfcG9pbnRfaWQiOiJwbnRfMWE1NjFhM2Q3ZjRlMzFhYTg3ZTQiLCJrZXJuZWxfcmVsZWFzZSI6IjYuMTguNjYiLCJicGZfcHJvZ19pZHMiOlsyLDMsNF0sInBvbGljeV9lbmZvcmNlZCI6dHJ1ZSwicG9saWN5X3Bhc3NlZCI6ZmFsc2UsInBvbGljeV9zaGEyNTYiOiJmYzFjYzY0NWU3ZGY3YjY1ZWM2OTg1MGNiY2NmNzBhM2ZjZjYyZmNjYTZhZWI0NGI4MmJjMWU3YzFhNzMyZGQ0IiwidmlydGF4X3ZlcnNpb24iOiI4Yzc4NDZlZTE4ZmVlNmRiIiwiYXJ0aWZhY3RzX3JlcHJvZHVjaWJsZSI6dHJ1ZSwicmVwcm9kdWNpYmxlX2FydGlmYWN0cyI6eyJkaXN0L21hbmlmZXN0LnR4dCI6ImEyODY3ZTFhYTBjNWE0ZTA0ZGIxMGEzMzBhMTQ1OTQ0ZDI4NjgzOWE3YzdiNGQyMGIyZGM3MDQyZjA0ZDQ3OGUiLCJkaXN0L3JlbGVhc2UuYmluIjoiM2RjZWNiMWVlNjc2ZTY3MTgxMjZlNGJmNTEyZGIwZmMyNDY2ZWExYzhmOTFjZDNkODAyYzliMzhiYjIzMWMxNCJ9LCJwcm92ZW5hbmNlX2NoYWluX2hlYWQiOiIyN2NiOTg0NDVlZjUzMWQ5YTEzMWMxMGZhYTE2Y2QzMDhiNzhjMDNjNzRhM2RiZWYxOTA5MzMwMjE3NWM2N2I0Iiwic2hhcmRzIjpbeyJpbmRleCI6MCwibWFjaGluZV9pZCI6Im1jaF8xNzFkMjRjMmZmOWM0ZDA4ZmQyYyIsInN0YXR1cyI6InBhc3NlZCIsInBvbGljeV9wYXNzZWQiOnRydWUsInZpb2xhdGlvbl9jb3VudCI6MCwiYXJ0aWZhY3RzIjp7ImRpc3QvbWFuaWZlc3QudHh0IjoiYTI4NjdlMWFhMGM1YTRlMDRkYjEwYTMzMGExNDU5NDRkMjg2ODM5YTdjN2I0ZDIwYjJkYzcwNDJmMDRkNDc4ZSIsImRpc3QvcmVsZWFzZS5iaW4iOiIzZGNlY2IxZWU2NzZlNjcxODEyNmU0YmY1MTJkYjBmYzI0NjZlYTFjOGY5MWNkM2Q4MDJjOWIzOGJiMjMxYzE0In0sImJwZl9wcm9nX2lkcyI6WzIsMyw0XX0seyJpbmRleCI6MSwibWFjaGluZV9pZCI6Im1jaF8wZTAxNzUwNDFmZjI5MzRlMTVhYiIsInN0YXR1cyI6InBvbGljeV92aW9sYXRpb24iLCJwb2xpY3lfcGFzc2VkIjpmYWxzZSwidmlvbGF0aW9uX2NvdW50Ijo1LCJhcnRpZmFjdHMiOnsiZGlzdC9tYW5pZmVzdC50eHQiOiJhMjg2N2UxYWEwYzVhNGUwNGRiMTBhMzMwYTE0NTk0NGQyODY4MzlhN2M3YjRkMjBiMmRjNzA0MmYwNGQ0NzhlIiwiZGlzdC9yZWxlYXNlLmJpbiI6IjNkY2VjYjFlZTY3NmU2NzE4MTI2ZTRiZjUxMmRiMGZjMjQ2NmVhMWM4ZjkxY2QzZDgwMmM5YjM4YmIyMzFjMTQifSwiYnBmX3Byb2dfaWRzIjpbMiwzLDRdfSx7ImluZGV4IjoyLCJtYWNoaW5lX2lkIjoibWNoX2QwZWM4MzJlYmZiNmVjZGUzNDI2Iiwic3RhdHVzIjoicGFzc2VkIiwicG9saWN5X3Bhc3NlZCI6dHJ1ZSwidmlvbGF0aW9uX2NvdW50IjowLCJhcnRpZmFjdHMiOnsiZGlzdC9tYW5pZmVzdC50eHQiOiJhMjg2N2UxYWEwYzVhNGUwNGRiMTBhMzMwYTE0NTk0NGQyODY4MzlhN2M3YjRkMjBiMmRjNzA0MmYwNGQ0NzhlIiwiZGlzdC9yZWxlYXNlLmJpbiI6IjNkY2VjYjFlZTY3NmU2NzE4MTI2ZTRiZjUxMmRiMGZjMjQ2NmVhMWM4ZjkxY2QzZDgwMmM5YjM4YmIyMzFjMTQifSwiYnBmX3Byb2dfaWRzIjpbMiwzLDRdfSx7ImluZGV4IjozLCJtYWNoaW5lX2lkIjoibWNoXzM0Y2UxYWU5ZjNmNDM3N2FlNjk5Iiwic3RhdHVzIjoicGFzc2VkIiwicG9saWN5X3Bhc3NlZCI6dHJ1ZSwidmlvbGF0aW9uX2NvdW50IjowLCJhcnRpZmFjdHMiOnsiZGlzdC9tYW5pZmVzdC50eHQiOiJhMjg2N2UxYWEwYzVhNGUwNGRiMTBhMzMwYTE0NTk0NGQyODY4MzlhN2M3YjRkMjBiMmRjNzA0MmYwNGQ0NzhlIiwiZGlzdC9yZWxlYXNlLmJpbiI6IjNkY2VjYjFlZTY3NmU2NzE4MTI2ZTRiZjUxMmRiMGZjMjQ2NmVhMWM4ZjkxY2QzZDgwMmM5YjM4YmIyMzFjMTQifSwiYnBmX3Byb2dfaWRzIjpbMiwzLDRdfV0sInNpZ25pbmdfYWxnIjoiZWQyNTUxOS1kc3NlIiwia2V5X2lkIjoiOWQ0ODNlZTEzN2U2Y2Y2ZiIsInB1YmxpY19rZXlfcGVtIjoiLS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS1cbk1Db3dCUVlESzJWd0F5RUEyZGl3ZjVmMHNPdm1PTmd5Ky95dXRFOGpUQzJlMkZhMnA2TzliYzV5UEpFPVxuLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tXG4ifX0=",
+      "signatures": [
+        {
+          "keyid": "9d483ee137e6cf6f",
+          "sig": "Ns9hjLBBiSP6FCtCtwDPzngz2vB1FBvxGz2kyhAJmKqqKpnC4bq5lg6pjbvhouHCG3xvFH/Npb/0JPqCM1RxCA=="
+        }
+      ]
+    },
+    "statement_sha256": "b842dd0895fe90d46f51d2fcc84da531bc0d039894697766c89a172be588c7ef"
   },
   "metadata": {
     "base_image": "docker.io/library/alpine:3.21",
+    "fork_mode": "events",
     "guest_svc": "kiln-guest",
-    "host_addr": "169.254.169.254"
+    "host_addr": "169.254.169.254",
+    "virtax_version": "8c7846ee18fee6db"
   }
 }

@@ -652,6 +652,29 @@ func TestBrokerEd25519AttestationEndpoints(t *testing.T) {
 		t.Fatalf("VerifyAttestationEd25519 failed on valid attestation: %v", err)
 	}
 
+	// Matching current provenance_chain_head (after the prior /admin/v1/attest ledger append) must succeed (201).
+	curEntries := srv.Ledger().List("run-attest-1")
+	currentHead := curEntries[len(curEntries)-1].EntryHash
+	matchPayload := []byte(`{"run_id":"run-attest-1","project":"demo","policy_enforced":true,"policy_passed":true,"artifacts_reproducible":true,"provenance_chain_head":"` + currentHead + `"}`)
+	rec = doReq(srv, http.MethodPost, "/admin/v1/attest", "127.0.0.1:44444", "Bearer admin-super-secret", matchPayload)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 for matching provenance_chain_head, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	// Mismatched provenance_chain_head must be rejected (400) without signing.
+	badPayload := []byte(`{"run_id":"run-attest-1","project":"demo","provenance_chain_head":"deadbeef"}`)
+	rec = doReq(srv, http.MethodPost, "/admin/v1/attest", "127.0.0.1:44444", "Bearer admin-super-secret", badPayload)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for mismatched provenance_chain_head, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	// Empty ledger with caller-supplied non-empty provenance_chain_head must be rejected (400).
+	forgedEmpty := []byte(`{"run_id":"run-empty-ledger","project":"demo","provenance_chain_head":"forged"}`)
+	rec = doReq(srv, http.MethodPost, "/admin/v1/attest", "127.0.0.1:44444", "Bearer admin-super-secret", forgedEmpty)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for forged provenance_chain_head on empty ledger, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
 	// Tampering must fail verification.
 	tampered := signed
 	tampered.PolicyPassed = false
