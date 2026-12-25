@@ -1,9 +1,9 @@
 {
-  "point_id": "pnt_142130d4885f82178e40",
-  "machine_id": "mch_4648c8e88bacdd3be126",
-  "fork_ms": 372,
+  "point_id": "pnt_240d739142cc321ce583",
+  "machine_id": "mch_40227249203c936bedfc",
+  "fork_ms": 762,
   "exit_code": 0,
-  "stdout": "{\"cache_size\":5000,\"dirty_note\":\"shard2_negative_stock_corruption\",\"items\":50000,\"ok\":true,\"orders\":1,\"pid\":96,\"poisoned\":true,\"uptime_ms\":1317}\n\n{\"sku\":\"SKU-000042\",\"stock\":-999,\"price_cents\":0,\"poisoned\":true}\n\n",
+  "stdout": "{\"cache_size\":5000,\"dirty_note\":\"shard2_negative_stock_corruption\",\"items\":50000,\"ok\":true,\"orders\":1,\"pid\":94,\"poisoned\":true,\"uptime_ms\":2514}\n\n{\"sku\":\"SKU-000042\",\"stock\":-999,\"price_cents\":0,\"poisoned\":true}\n\n",
   "stderr": "",
   "cleaned_up": true
 }

@@ -1,7 +1,7 @@
 {
   "passed": true,
-  "point_a": "pnt_8673571e3483713e44a1",
-  "point_b": "pnt_865e1e154e4b6e72bffc",
+  "point_a": "pnt_95541a74fb83d034a9a2",
+  "point_b": "pnt_348ae4d2486d67432bb6",
   "ebpf_active": true,
   "ebpf_error": "",
   "bpf_prog_ids": [
@@ -10,18 +10,19 @@
     4
   ],
   "kernel_release": "6.18.66",
-  "total_captured": 38,
+  "total_captured": 28,
   "dropped_events": 0,
   "execve_events": 7,
-  "file_write_events": 11,
-  "connect_events": 1,
+  "file_write_events": 12,
+  "connect_events": 2,
   "blocked_connect_errnos": 1,
-  "signal_events": 18,
+  "signal_events": 7,
   "added_execs_diff": 7,
-  "added_file_writes_diff": 2,
+  "added_file_writes_diff": 4,
   "blocked_connects_diff": 1,
-  "signals_diff": 13,
+  "signals_diff": 6,
   "corrupt_file_detected": true,
-  "forensic_html_bytes": 41693,
-  "forensic_md_bytes": 904
+  "corrupt_ebpf_write_detected": true,
+  "forensic_html_bytes": 36545,
+  "forensic_md_bytes": 918
 }

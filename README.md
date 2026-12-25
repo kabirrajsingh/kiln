@@ -21,33 +21,33 @@ Built for the **Virtax Holiday Hackathon** (December 21, 2026 – January 2, 202
 
 ## Live Results (Measured on Real Virtax `v0.1.20`, `x86_64` KVM)
 
-Every figure below is generated strictly from raw machine JSON under [`results/`](results/) by [`scripts/generate-results-table.py`](scripts/generate-results-table.py) and [`scripts/generate-charts.py`](scripts/generate-charts.py), and enforced in CI with `--check`. Measured on real `x86_64` KVM (`ubuntu-26.04`, 4 vCPU, 15 GiB RAM, kernel `7.0.0-1024-azure`) in [CI run `51779664635`](https://github.com/kabirrajsingh/kiln/actions/runs/51779664635).
+Every figure below is generated strictly from raw machine JSON under [`results/`](results/) by [`scripts/generate-results-table.py`](scripts/generate-results-table.py) and [`scripts/generate-charts.py`](scripts/generate-charts.py), and enforced in CI with `--check`. Measured on real `x86_64` KVM (`ubuntu-26.04`, 4 vCPU, 15 GiB RAM, kernel `7.0.0-1024-azure`) in [CI run `51781046104`](https://github.com/kabirrajsingh/kiln/actions/runs/51781046104).
 
 <!-- KILN_RESULTS_START -->
 **Environment:** Virtax `0.1.20` · `amd64` · kernel `7.0.0-1024-azure` · trials: `3`
 
 | Proof | Metric | Measured Result | Status |
 | :--- | :--- | :--- | :--- |
-| 1. Fork Speedup | Cold uncached run (4 parallel shards) | 9.08 s (6.31x slower than warm fork) | PASS |
-| 1. Fork Speedup | Cold sequential baseline (synthesized from 1 run) | 11.07 s (7.70x slower than warm fork) | PASS |
-| 1. Fork Speedup | Warm-deps build-only (1 run, shards skipped) | 2.61 s | PASS |
-| 1. Fork Speedup | 4-shard parallel fork from Build Point (median / p95) | 1.44 s / 1.45 s | PASS |
-| 1. Fork Latency | Per-shard fork-to-ready (median / p95) | 793 ms / 807 ms | PASS |
-| 1. CoW Memory | Sum(RSS) vs Sum(PSS) across 4 live VMMs | 197.0 MiB RSS vs 63.6 MiB PSS (**3.10x** dedup, 133.3 MiB saved) | PASS |
+| 1. Fork Speedup | Cold uncached run (4 parallel shards) | 11.04 s (7.08x slower than warm fork) | PASS |
+| 1. Fork Speedup | Cold sequential baseline (synthesized from 1 run) | 13.55 s (8.69x slower than warm fork) | PASS |
+| 1. Fork Speedup | Warm-deps build-only (1 run, shards skipped) | 3.11 s | PASS |
+| 1. Fork Speedup | 4-shard parallel fork from Build Point (median / p95) | 1.56 s / 1.63 s | PASS |
+| 1. Fork Latency | Per-shard fork-to-ready (median / p95) | 908 ms / 1042 ms | PASS |
+| 1. CoW Memory | Sum(RSS) vs Sum(PSS) across 4 live VMMs | 198.9 MiB RSS vs 64.0 MiB PSS (**3.11x** dedup, 134.9 MiB saved) | PASS |
 | 2. Zero-Secret Security | Raw egress blocked / Secret scan leaks / Build proxy / Fork replay / Admin escalation / HMAC chain | 3/3 blocked · 0 leaks · build `200` (`MISS`) → `200` (`HIT`) · fork replay `403` · admin `403` · HMAC `True` (3 entries) | PASS |
 | 3. Guest Hooks | `before-capture` / `after-start-from-point` / `after-wake` / unique nonces / SQLite integrity | `True` · `4/4` · `True` · `4/4` nonces · ephemeral scrubbed `True` · integrity `True` | PASS |
-| 4. Failure Point Debug | Freeze + time-travel `kiln attach` #1 & immutability check #2 | attach #1 `364 ms` (poisoned=`True`) · attach #2 `372 ms` (immutable=`True`) | PASS |
+| 4. Failure Point Debug | Freeze + time-travel `kiln attach` #1 & immutability check #2 | attach #1 `844 ms` (poisoned=`True`) · attach #2 `762 ms` (immutable=`True`) | PASS |
 | 5. DAG Cache & Safe GC | Code-only deps hit / Deps invalidation / Lineage-safe GC | deps hit=`True` · invalidation=`True` · removed `3` points · kept `2` keys (leaf + CoW ancestor) bootable=`True` | PASS |
-| 6. In-Guest eBPF Flight Recorder | Zero-BTF `raw_tracepoint` probes (`sys_enter`, `sys_exit`, `signal_generate`) + `kiln diff` | active=`True` · prog IDs `[2, 3, 4]` · execve `7` · writes `11` · connect `1` (neg-errno `1`) · signals `18` · corrupt file detected=`True` | PASS |
-| 7. PG16 + Valkey Scaling | 1→16-shard CoW curve (`100000` rows, `10000` warm keys) | speedup `1→13.1x, 2→13.0x, 4→7.4x, 8→5.0x, 16→3.6x` · at N=16: 11.28 s wall, 532.1 MiB RSS vs 129.8 MiB PSS (**4.10x** dedup, 402.3 MiB saved) | PASS |
-| 8. Flake-Check & Bisect | `kiln flake-check --runs 8` + binary-search `kiln bisect` (8 commits) | flake `4/8` failed (CI95 `[0.22, 0.78]`, 2.04 s, dedup `3.48x`) · bisect `c5` in `3` probes (policy diff=`True`) | PASS |
+| 6. In-Guest eBPF Flight Recorder | Zero-BTF `raw_tracepoint` probes (`sys_enter`, `sys_exit`, `signal_generate`) + `kiln diff` | active=`True` · prog IDs `[2, 3, 4]` · execve `7` · writes `12` · connect `2` (neg-errno `1`) · signals `7` · corrupt file detected=`True` | PASS |
+| 7. PG16 + Valkey Scaling | 1→16-shard CoW curve (`100000` rows, `10000` warm keys) | speedup `1→13.7x, 2→12.4x, 4→7.6x, 8→5.2x, 16→3.6x` · at N=16: 11.98 s wall, 559.2 MiB RSS vs 145.1 MiB PSS (**3.85x** dedup, 414.1 MiB saved) | PASS |
+| 8. Flake-Check & Bisect | `kiln flake-check --runs 8` + binary-search `kiln bisect` (8 commits) | flake `4/8` failed (CI95 `[0.22, 0.78]`, 2.59 s, dedup `3.29x`) · bisect `c5` in `3` probes (policy diff=`True`) | PASS |
 <!-- KILN_RESULTS_END -->
 
 ### PostgreSQL 16 + Valkey CoW Scaling Curve (Proof 7)
 
 ![PG16 + Valkey CoW Scaling Curve](docs/scaling-curve.svg)
 
-> **Reading the two speedup baselines honestly:** The chart above plots the conservative single-pipeline sequential baseline (`cold_stage + N * cold_shard`: boot and seed PG16+Valkey once, then run shards sequentially), which falls from **13.1x** (`N=1`) to **3.6x** (`N=16`) strictly because GitHub Actions `ubuntu-26.04` has **4 physical vCPUs** shared across 16 concurrent `2-vCPU` PG16+Valkey microVMs. Compared against *N* isolated CI matrix jobs that each boot and seed PostgreSQL 16 + Valkey from cold (`N * 22.88 s` — `cold_single_ms` includes `3.12 s` of per-run base-disk creation, delta push, and teardown beyond `cold_stage + cold_shard = 19.76 s`, recorded in [`results/proof7_pg_valkey_scaling.json`](results/proof7_pg_valkey_scaling.json)), warm CoW forking hits **15.2x (`N=1`) → 28.2x (`N=2`) → 28.4x (`N=4`) → 31.2x (`N=8`) → 32.5x (`N=16`)**. Meanwhile, CoW memory deduplication scales monotonically to **4.10x** (`532.1 MiB` Sum(RSS) vs `129.8 MiB` Sum(PSS), saving **402.3 MiB** across 16 live database VMs).
+> **Reading the two speedup baselines honestly:** The chart above plots the conservative single-pipeline sequential baseline (`cold_stage + N * cold_shard`: boot and seed PG16+Valkey once, then run shards sequentially), which falls from **13.7x** (`N=1`) to **3.6x** (`N=16`) strictly because GitHub Actions `ubuntu-26.04` has **4 physical vCPUs** shared across 16 concurrent `2-vCPU` PG16+Valkey microVMs. Compared against *N* isolated CI matrix jobs that each boot and seed PostgreSQL 16 + Valkey from cold (`N * 22.65 s` — `cold_single_ms` includes `2.24 s` of per-run base-disk creation, delta push, and teardown beyond `cold_stage + cold_shard = 20.41 s`, recorded in [`results/proof7_pg_valkey_scaling.json`](results/proof7_pg_valkey_scaling.json)), warm CoW forking hits **15.2x (`N=1`) → 25.7x (`N=2`) → 27.7x (`N=4`) → 30.4x (`N=8`) → 30.3x (`N=16`)**. Meanwhile, CoW memory deduplication scales monotonically to **3.85x** (`559.2 MiB` Sum(RSS) vs `145.1 MiB` Sum(PSS), saving **414.1 MiB** across 16 live database VMs).
 
 ---
 
@@ -59,7 +59,7 @@ Virtax `v0.1.20`'s guest kernel (`6.18.66`) enables `CONFIG_BPF_SYSCALL`, `CONFI
 - `kiln_sys_exit` (`raw_tracepoint/sys_exit`): joins pending connects by `pid_tgid` and emits signed kernel return codes (`CONNECT_RESULT`, e.g., `ret = -512 (ERESTARTSYS)` when silent zero-egress packet drop is interrupted by `wget -T 2`'s `SIGALRM`).
 - `kiln_sig_gen` (`raw_tracepoint/signal_generate`): records fatal signals (`SIGINT`, `SIGABRT`, `SIGBUS`, `SIGFPE`, `SIGKILL`, `SIGSEGV`, `SIGALRM`, `SIGTERM`) without dereferencing `task_struct`.
 
-On `HOOK_BEFORE_CAPTURE`, `kiln-guest` atomically checkpoints the ring buffer to `/run/kiln/flight_recorder.jsonl` so the entire kernel trace freezes inside the immutable Virtax Point. Verified live in Proof 6 on kernel `6.18.66`: BPF prog IDs `[2, 3, 4]`, `38` events, `0` dropped.
+On `HOOK_BEFORE_CAPTURE`, `kiln-guest` atomically checkpoints the ring buffer to `/run/kiln/flight_recorder.jsonl` so the entire kernel trace freezes inside the immutable Virtax Point. Verified live in Proof 6 on kernel `6.18.66`: BPF prog IDs `[2, 3, 4]`, `28` events (`7` execve + `12` file_write including `/workspace/corrupt.dat` via `SYS_open` + `2` connect + `7` signal), `0` dropped.
 
 ### 2. Real Multi-Service Stateful Workload: PostgreSQL 16 + Valkey + `ordersvc` (Proof 7)
 [`examples/pg-valkey-ci/`](examples/pg-valkey-ci/) runs real **PostgreSQL 16** (`100,000` seeded rows across accounts, products, orders, and ledger entries), **Valkey** (or Redis fallback, `10,000` warmed keys), and a pure-Go API (`ordersvc` with `lib/pq` and a zero-dependency RESP2 TCP client).
@@ -161,7 +161,7 @@ python3 scripts/generate-charts.py --check
 ## Known Limits & Design Trade-offs
 
 - **Single-worker live proofs vs. multi-worker pin spread:** GitHub Actions `ubuntu-26.04` (`x86_64`) runs a single-node Virtax cluster (`ctl-0`, `worker-0`, `ingress-0`, 4 vCPUs, 15 GiB RAM). Point pinning and 16-VM CoW scaling are verified on `worker-0`; cross-worker pin fan-out requires a multi-worker bare-metal cluster.
-- **4-vCPU contention on the 16-shard PG16+Valkey sweep:** At `N=16`, 16 live `2-vCPU` PG16+Valkey VMs compete on 4 physical cores, lifting wall-clock time from `1.51 s` (`N=1`) to `11.28 s` (`N=16`) — `3.63x` faster than single-pipeline sequential and `32.46x` faster than 16 cold matrix jobs. On a 16–32-core CI runner, warm wall-clock stays near flat while CoW dedup keeps scaling.
+- **4-vCPU contention on the 16-shard PG16+Valkey sweep:** At `N=16`, 16 live `2-vCPU` PG16+Valkey VMs compete on 4 physical cores, lifting wall-clock time from `1.49 s` (`N=1`) to `11.98 s` (`N=16`) — `3.63x` faster than single-pipeline sequential and `30.25x` faster than 16 cold matrix jobs (`30.42x` at `N=8`). On a 16–32-core CI runner, warm wall-clock stays near flat while CoW dedup keeps scaling.
 - **Zero-BTF eBPF tradeoffs:** Because Virtax `v0.1.20` kernel `6.18.66` omits `CONFIG_DEBUG_INFO_BTF`, probes use `raw_tracepoint` + explicit `pt_regs` offsets (`amd64`/`arm64`) rather than CO-RE `fentry`/`task_struct` BTF reads. User-space pathname reads (`bpf_probe_read_user_str`) are non-sleepable and capture paths already paged in.
 - **Worker-side `smaps_rollup` privilege boundary:** `kiln-host` runs unprivileged (`virtax-kiln-host`) by Virtax's design, so RSS/PSS CoW telemetry is collected host-side by `kiln` assuming a dedicated worker.
 - **Static binaries:** `kiln`, `kiln-host`, `kiln-guest`, `inventorysvc`, and `ordersvc` are compiled with `CGO_ENABLED=0`.
