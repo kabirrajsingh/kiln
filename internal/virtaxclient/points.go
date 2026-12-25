@@ -84,7 +84,7 @@ func (c *Client) WaitPointReady(ctx context.Context, id string, timeout time.Dur
 		}
 	}
 
-	backoff := pollInitialBackoff
+	backoff := readyInitialBackoff
 	for {
 		point, err = c.GetPoint(wctx, id)
 		if err != nil {
@@ -99,6 +99,6 @@ func (c *Client) WaitPointReady(ctx context.Context, id string, timeout time.Dur
 		if err := sleepWithContext(wctx, backoff); err != nil {
 			return nil, fmt.Errorf("virtaxclient: waiting for point %s ready: %w", id, err)
 		}
-		backoff = nextBackoff(backoff)
+		backoff = nextBackoffCapped(backoff, readyMaxBackoff)
 	}
 }

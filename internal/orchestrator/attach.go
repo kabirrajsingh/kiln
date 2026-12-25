@@ -64,35 +64,30 @@ func (o *Orchestrator) Attach(ctx context.Context, runID string, shardIdx int, e
 	}
 
 	t0 := time.Now()
-	net, err := o.Virtax.CreateNetwork(ctx, fmt.Sprintf("kiln-attach-%s-s%d", runID, shardIdx), map[string]string{
-		"kiln.attach": runID,
-	})
+	attachLabels := map[string]string{"kiln.attach": runID}
+	netID, copiedID, _, _, err := o.createNetAndCopyBootDisk(
+		ctx,
+		fmt.Sprintf("kiln-attach-%s-s%d", runID, shardIdx),
+		fmt.Sprintf("kiln-attach-%s-s%d-boot", runID, shardIdx),
+		bootDiskID,
+		attachLabels,
+		attachLabels,
+	)
 	if err != nil {
-		return nil, fmt.Errorf("create attach network: %w", err)
-	}
-	copied, err := o.Virtax.CopyDisk(ctx, bootDiskID, fmt.Sprintf("kiln-attach-%s-s%d-boot", runID, shardIdx), map[string]string{
-		"kiln.attach": runID,
-	})
-	if err != nil {
-		o.cleanupMachine(ctx, "", "", net.GetId())
-		return nil, fmt.Errorf("copy failure boot disk: %w", err)
-	}
-	if _, err := o.Virtax.WaitDiskReady(ctx, copied.GetId(), defaultReadyTimeout); err != nil {
-		o.cleanupMachine(ctx, "", copied.GetId(), net.GetId())
-		return nil, fmt.Errorf("wait attach boot disk: %w", err)
+		return nil, fmt.Errorf("prepare attach clone: %w", err)
 	}
 	m, err := o.Virtax.CreateMachine(ctx, virtaxclient.CreateMachineOpts{
 		FromPoint:  pointID,
-		BootDiskID: copied.GetId(),
-		Devices:    []*machinepb.Device{buildDevice(net.GetId(), "none", "")},
+		BootDiskID: copiedID,
+		Devices:    []*machinepb.Device{buildDevice(netID, "none", "")},
 		Name:       fmt.Sprintf("kiln-attach-%s-s%d", runID, shardIdx),
-		Labels:     map[string]string{"kiln.attach": runID},
+		Labels:     attachLabels,
 	})
 	if err != nil {
-		o.cleanupMachine(ctx, "", copied.GetId(), net.GetId())
+		o.cleanupMachine(ctx, "", copiedID, netID)
 		return nil, fmt.Errorf("fork attach machine from %s: %w", pointID, err)
 	}
-	defer o.cleanupMachine(ctx, m.GetId(), copied.GetId(), net.GetId())
+	defer o.cleanupMachine(ctx, m.GetId(), copiedID, netID)
 
 	if _, err := o.Virtax.WaitMachinePhase(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
 		return nil, fmt.Errorf("wait attach machine running: %w", err)
@@ -170,35 +165,30 @@ func (o *Orchestrator) AttachInteractive(ctx context.Context, runID string, shar
 	}
 
 	t0 := time.Now()
-	net, err := o.Virtax.CreateNetwork(ctx, fmt.Sprintf("kiln-pty-%s-s%d", runID, shardIdx), map[string]string{
-		"kiln.attach": runID,
-	})
+	ptyLabels := map[string]string{"kiln.attach": runID}
+	netID, copiedID, _, _, err := o.createNetAndCopyBootDisk(
+		ctx,
+		fmt.Sprintf("kiln-pty-%s-s%d", runID, shardIdx),
+		fmt.Sprintf("kiln-pty-%s-s%d-boot", runID, shardIdx),
+		bootDiskID,
+		ptyLabels,
+		ptyLabels,
+	)
 	if err != nil {
-		return nil, fmt.Errorf("create attach network: %w", err)
-	}
-	copied, err := o.Virtax.CopyDisk(ctx, bootDiskID, fmt.Sprintf("kiln-pty-%s-s%d-boot", runID, shardIdx), map[string]string{
-		"kiln.attach": runID,
-	})
-	if err != nil {
-		o.cleanupMachine(ctx, "", "", net.GetId())
-		return nil, fmt.Errorf("copy failure boot disk: %w", err)
-	}
-	if _, err := o.Virtax.WaitDiskReady(ctx, copied.GetId(), defaultReadyTimeout); err != nil {
-		o.cleanupMachine(ctx, "", copied.GetId(), net.GetId())
-		return nil, fmt.Errorf("wait attach boot disk: %w", err)
+		return nil, fmt.Errorf("prepare attach PTY clone: %w", err)
 	}
 	m, err := o.Virtax.CreateMachine(ctx, virtaxclient.CreateMachineOpts{
 		FromPoint:  pointID,
-		BootDiskID: copied.GetId(),
-		Devices:    []*machinepb.Device{buildDevice(net.GetId(), "none", "")},
+		BootDiskID: copiedID,
+		Devices:    []*machinepb.Device{buildDevice(netID, "none", "")},
 		Name:       fmt.Sprintf("kiln-pty-%s-s%d", runID, shardIdx),
-		Labels:     map[string]string{"kiln.attach": runID},
+		Labels:     ptyLabels,
 	})
 	if err != nil {
-		o.cleanupMachine(ctx, "", copied.GetId(), net.GetId())
+		o.cleanupMachine(ctx, "", copiedID, netID)
 		return nil, fmt.Errorf("fork attach machine from %s: %w", pointID, err)
 	}
-	defer o.cleanupMachine(ctx, m.GetId(), copied.GetId(), net.GetId())
+	defer o.cleanupMachine(ctx, m.GetId(), copiedID, netID)
 
 	if _, err := o.Virtax.WaitMachinePhase(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
 		return nil, fmt.Errorf("wait attach machine running: %w", err)

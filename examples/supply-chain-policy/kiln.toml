@@ -1,0 +1,47 @@
+[project]
+name = "supply-chain-policy"
+description = "Declarative in-guest eBPF runtime policy enforcement & reproducible supply-chain attestation example"
+
+[cluster]
+base_image = "docker.io/library/alpine:3.21"
+cpus = 1
+memory = "256MiB"
+workspace = "/workspace"
+scrub_paths = ["/run/kiln/ephemeral"]
+
+[[stages]]
+name = "deps"
+inputs = ["scripts/deps.sh"]
+command = "sh /workspace/scripts/deps.sh"
+lease_phase = "deps"
+network_policy = "proxy-only"
+cache = true
+pin = true
+
+[[stages]]
+name = "build"
+inputs = ["scripts/build.sh", "scripts/build_and_verify.sh"]
+command = "sh /workspace/scripts/build.sh"
+lease_phase = "build"
+network_policy = "proxy-only"
+cache = true
+pin = true
+
+[shards]
+count = 4
+split_strategy = "env"
+command_template = "sh /workspace/scripts/build_and_verify.sh {index}"
+freeze_on_failure = true
+lease_phase = "test"
+network_policy = "proxy-only"
+
+[policy]
+enabled = true
+enforce = true
+allowed_exec_prefixes = ["/bin/", "/usr/bin/", "/workspace/bin/"]
+allowed_write_prefixes = ["/workspace/", "/tmp/", "/run/kiln/", "/dev/"]
+deny_unexpected_connect = true
+allowed_connect_cidrs = ["127.0.0.0/8", "169.254.169.254/32"]
+deny_fatal_signals = true
+collect_artifacts = ["dist/**"]
+require_reproducible_artifacts = true

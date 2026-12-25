@@ -259,31 +259,29 @@ func (o *Orchestrator) inspectPointForDiff(
 		"kiln.run":  runID,
 		"kiln.diff": label,
 	}
-	net, err := o.Virtax.CreateNetwork(ctx, fmt.Sprintf("kiln-%s-%s", runID, label), labels)
+	netID, copiedID, _, _, err := o.createNetAndCopyBootDisk(
+		ctx,
+		fmt.Sprintf("kiln-%s-%s", runID, label),
+		fmt.Sprintf("kiln-%s-%s-boot", runID, label),
+		bootDiskID,
+		labels,
+		labels,
+	)
 	if err != nil {
-		return nil, fmt.Errorf("create network for %s (%s): %w", label, pointID, err)
-	}
-	copied, err := o.Virtax.CopyDisk(ctx, bootDiskID, fmt.Sprintf("kiln-%s-%s-boot", runID, label), labels)
-	if err != nil {
-		o.cleanupMachine(ctx, "", "", net.GetId())
-		return nil, fmt.Errorf("copy boot disk for %s (%s): %w", label, pointID, err)
-	}
-	if _, err := o.Virtax.WaitDiskReady(ctx, copied.GetId(), defaultReadyTimeout); err != nil {
-		o.cleanupMachine(ctx, "", copied.GetId(), net.GetId())
-		return nil, fmt.Errorf("wait boot disk for %s (%s): %w", label, pointID, err)
+		return nil, fmt.Errorf("prepare clone for %s (%s): %w", label, pointID, err)
 	}
 	m, err := o.Virtax.CreateMachine(ctx, virtaxclient.CreateMachineOpts{
 		FromPoint:  pointID,
-		BootDiskID: copied.GetId(),
-		Devices:    []*machinepb.Device{buildDevice(net.GetId(), "none", "")},
+		BootDiskID: copiedID,
+		Devices:    []*machinepb.Device{buildDevice(netID, "none", "")},
 		Name:       fmt.Sprintf("kiln-%s-%s", runID, label),
 		Labels:     labels,
 	})
 	if err != nil {
-		o.cleanupMachine(ctx, "", copied.GetId(), net.GetId())
+		o.cleanupMachine(ctx, "", copiedID, netID)
 		return nil, fmt.Errorf("fork machine for %s (%s): %w", label, pointID, err)
 	}
-	defer o.cleanupMachine(ctx, m.GetId(), copied.GetId(), net.GetId())
+	defer o.cleanupMachine(ctx, m.GetId(), copiedID, netID)
 
 	if _, err := o.Virtax.WaitMachinePhase(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
 		return nil, fmt.Errorf("wait machine running for %s (%s): %w", label, pointID, err)

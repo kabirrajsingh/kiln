@@ -25,6 +25,7 @@ type RunReport struct {
 	CoW             *CoWSummary       `json:"cow,omitempty"`
 	HookAudit       []HookAudit       `json:"hook_audit,omitempty"`
 	Provenance      []ProvenanceEntry `json:"provenance,omitempty"`
+	Attestation     any               `json:"attestation,omitempty"`
 	Metadata        map[string]string `json:"metadata,omitempty"`
 }
 
@@ -46,23 +47,51 @@ type StageResult struct {
 	Error       string    `json:"error,omitempty"`
 }
 
+// ForkBreakdown records per-phase latency measurements for spawning a shard microVM.
+type ForkBreakdown struct {
+	Mode            string  `json:"mode"`
+	NetMS           float64 `json:"net_ms"`
+	DiskCopyMS      float64 `json:"disk_copy_ms"`
+	CreateMachineMS float64 `json:"create_machine_ms"`
+	WaitRunningMS   float64 `json:"wait_running_ms"`
+	EgressMS        float64 `json:"egress_ms"`
+	GuestReadyMS    float64 `json:"guest_ready_ms"`
+	LeaseMS         float64 `json:"lease_ms"`
+	PostBootMS      float64 `json:"post_boot_ms"`
+	TotalForkMS     float64 `json:"total_fork_ms"`
+}
+
+// PolicyViolationSummary records a serializable summary of a runtime policy violation.
+type PolicyViolationSummary struct {
+	Rule     string `json:"rule"`
+	Severity string `json:"severity"`
+	EventSeq uint64 `json:"event_seq"`
+	Comm     string `json:"comm,omitempty"`
+	Target   string `json:"target,omitempty"`
+	Detail   string `json:"detail,omitempty"`
+}
+
 // ShardResult records execution, timing, and optional freeze metadata for one shard.
 type ShardResult struct {
-	Index         int     `json:"index"`
-	MachineID     string  `json:"machine_id,omitempty"`
-	PointID       string  `json:"point_id,omitempty"`
-	ParentKey     string  `json:"parent_key,omitempty"`
-	Status        string  `json:"status"`
-	ExitCode      int     `json:"exit_code"`
-	OffsetMS      float64 `json:"offset_ms"`
-	DurationMS    float64 `json:"duration_ms"`
-	ForkLatencyMS float64 `json:"fork_latency_ms,omitempty"`
-	Frozen        bool    `json:"frozen,omitempty"`
-	AttachCmd     string  `json:"attach_cmd,omitempty"`
-	Error         string  `json:"error,omitempty"`
-	RSSKB         uint64   `json:"rss_kb,omitempty"`
-	PSSKB         uint64   `json:"pss_kb,omitempty"`
-	HookMoments   []string `json:"hook_moments,omitempty"`
+	Index            int                      `json:"index"`
+	MachineID        string                   `json:"machine_id,omitempty"`
+	PointID          string                   `json:"point_id,omitempty"`
+	ParentKey        string                   `json:"parent_key,omitempty"`
+	Status           string                   `json:"status"`
+	ExitCode         int                      `json:"exit_code"`
+	OffsetMS         float64                  `json:"offset_ms"`
+	DurationMS       float64                  `json:"duration_ms"`
+	ForkLatencyMS    float64                  `json:"fork_latency_ms,omitempty"`
+	ForkBreakdown    *ForkBreakdown           `json:"fork_breakdown,omitempty"`
+	Frozen           bool                     `json:"frozen,omitempty"`
+	AttachCmd        string                   `json:"attach_cmd,omitempty"`
+	Error            string                   `json:"error,omitempty"`
+	RSSKB            uint64                   `json:"rss_kb,omitempty"`
+	PSSKB            uint64                   `json:"pss_kb,omitempty"`
+	HookMoments      []string                 `json:"hook_moments,omitempty"`
+	PolicyPassed     *bool                    `json:"policy_passed,omitempty"`
+	PolicyViolations []PolicyViolationSummary `json:"policy_violations,omitempty"`
+	ArtifactHashes   map[string]string        `json:"artifact_hashes,omitempty"`
 }
 
 // ProvenanceEntry records an egress/proxy audit event chained with HMAC digests.

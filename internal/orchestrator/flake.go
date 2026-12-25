@@ -284,31 +284,27 @@ func (o *Orchestrator) FlakeCheck(ctx context.Context, opts FlakeCheckOpts) (*Fl
 				"kiln.flake": "true",
 				"kiln.shard": strconv.Itoa(idx),
 			}
-			net, err := o.Virtax.CreateNetwork(ctx, fmt.Sprintf("kiln-%s-f%d", runID, idx), labels)
+			netID, copiedID, _, _, err := o.createNetAndCopyBootDisk(
+				ctx,
+				fmt.Sprintf("kiln-%s-f%d", runID, idx),
+				fmt.Sprintf("kiln-%s-f%d-boot", runID, idx),
+				baseBootDiskID,
+				labels,
+				labels,
+			)
 			if err != nil {
-				bootErrs[idx] = fmt.Errorf("trial %d network: %w", idx, err)
-				return
-			}
-			copied, err := o.Virtax.CopyDisk(ctx, baseBootDiskID, fmt.Sprintf("kiln-%s-f%d-boot", runID, idx), labels)
-			if err != nil {
-				o.cleanupMachine(ctx, "", "", net.GetId())
-				bootErrs[idx] = fmt.Errorf("trial %d copy disk: %w", idx, err)
-				return
-			}
-			if _, err := o.Virtax.WaitDiskReady(ctx, copied.GetId(), defaultReadyTimeout); err != nil {
-				o.cleanupMachine(ctx, "", copied.GetId(), net.GetId())
-				bootErrs[idx] = fmt.Errorf("trial %d wait disk: %w", idx, err)
+				bootErrs[idx] = fmt.Errorf("trial %d %w", idx, err)
 				return
 			}
 			m, err := o.Virtax.CreateMachine(ctx, virtaxclient.CreateMachineOpts{
 				FromPoint:  basePointID,
-				BootDiskID: copied.GetId(),
-				Devices:    []*machinepb.Device{buildDevice(net.GetId(), netPolicy, hostAddr)},
+				BootDiskID: copiedID,
+				Devices:    []*machinepb.Device{buildDevice(netID, netPolicy, hostAddr)},
 				Name:       fmt.Sprintf("kiln-%s-f%d", runID, idx),
 				Labels:     labels,
 			})
 			if err != nil {
-				o.cleanupMachine(ctx, "", copied.GetId(), net.GetId())
+				o.cleanupMachine(ctx, "", copiedID, netID)
 				bootErrs[idx] = fmt.Errorf("trial %d fork machine: %w", idx, err)
 				return
 			}
@@ -316,8 +312,8 @@ func (o *Orchestrator) FlakeCheck(ctx context.Context, opts FlakeCheckOpts) (*Fl
 			active[idx] = ActiveShard{
 				Index:      idx,
 				MachineID:  m.GetId(),
-				NetworkID:  net.GetId(),
-				BootDiskID: copied.GetId(),
+				NetworkID:  netID,
+				BootDiskID: copiedID,
 			}
 			if _, err := o.Virtax.WaitMachinePhase(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
 				bootErrs[idx] = fmt.Errorf("trial %d wait running: %w", idx, err)

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	machinepb "github.com/kabirrajsingh/kiln/gen/virtax/machine"
 	"github.com/kabirrajsingh/kiln/internal/dag"
 	"github.com/kabirrajsingh/kiln/internal/pipeline"
+	"github.com/kabirrajsingh/kiln/internal/policy"
 	"github.com/kabirrajsingh/kiln/internal/telemetry"
 	"github.com/kabirrajsingh/kiln/internal/virtaxclient"
 )
@@ -38,9 +40,12 @@ type RunOptions struct {
 	ShardCount   int // overrides cfg.Shards.Count when > 0
 	InjectEnv    map[string]string
 	ShardEnv     map[string]string
-	SkipShards   bool
-	KeepVMs      bool
-	ProcRoot     string // defaults to /proc
+	SkipShards     bool
+	KeepVMs        bool
+	LegacyFork     bool   // disables pipelined fork fan-out & fast polling (used for Proof 9 A/B benchmark)
+	SigningKey     string // optional HMAC signing key for supply-chain attestation (falls back to KILN_SIGNING_KEY)
+	AttestationOut string // optional output path for signed SupplyChainAttestation JSON
+	ProcRoot       string // defaults to /proc
 	Logf         func(format string, args ...any)
 	Broker       *BrokerAdminClient
 	OnRunCreated func(runID string)
@@ -133,7 +138,23 @@ func buildEgressSpec(policy, hostAddr string) *machinepb.Egress {
 }
 
 func (o *Orchestrator) waitGuestReady(ctx context.Context, machineID, svc string, timeout time.Duration) (*guestv1.StatusReply, error) {
+	return o.waitGuestReadyWithSchedule(ctx, machineID, svc, timeout, false)
+}
+
+func (o *Orchestrator) waitGuestReadyFast(ctx context.Context, machineID, svc string, timeout time.Duration) (*guestv1.StatusReply, error) {
+	return o.waitGuestReadyWithSchedule(ctx, machineID, svc, timeout, true)
+}
+
+func (o *Orchestrator) waitGuestReadyWithSchedule(ctx context.Context, machineID, svc string, timeout time.Duration, fast bool) (*guestv1.StatusReply, error) {
 	deadline := time.Now().Add(timeout)
+	fastSchedule := []time.Duration{
+		15 * time.Millisecond,
+		25 * time.Millisecond,
+		40 * time.Millisecond,
+		75 * time.Millisecond,
+		100 * time.Millisecond,
+	}
+	attempt := 0
 	var lastErr error
 	for time.Now().Before(deadline) {
 		if ctx.Err() != nil {
@@ -147,13 +168,75 @@ func (o *Orchestrator) waitGuestReady(ctx context.Context, machineID, svc string
 			return &st, nil
 		}
 		lastErr = err
+		delay := 150 * time.Millisecond
+		if fast {
+			if attempt < len(fastSchedule) {
+				delay = fastSchedule[attempt]
+			} else {
+				delay = fastSchedule[len(fastSchedule)-1]
+			}
+			attempt++
+		}
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(150 * time.Millisecond):
+		case <-time.After(delay):
 		}
 	}
 	return nil, fmt.Errorf("guest service %s on %s not ready after %s: %w", svc, machineID, timeout, lastErr)
+}
+
+// createNetAndCopyBootDisk concurrently creates an isolated network and clones/waits
+// the CoW boot disk, cleaning up whichever resource succeeded if the other fails.
+func (o *Orchestrator) createNetAndCopyBootDisk(
+	ctx context.Context,
+	netName, diskName, srcBootDiskID string,
+	netLabels, diskLabels map[string]string,
+) (netID, bootDiskID string, netMS, diskMS float64, err error) {
+	var (
+		netErr, diskErr error
+		wg              sync.WaitGroup
+	)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		t := time.Now()
+		n, e := o.Virtax.CreateNetwork(ctx, netName, netLabels)
+		netMS = float64(time.Since(t).Milliseconds())
+		if e != nil {
+			netErr = e
+			return
+		}
+		netID = n.GetId()
+	}()
+	go func() {
+		defer wg.Done()
+		t := time.Now()
+		d, e := o.Virtax.CopyDisk(ctx, srcBootDiskID, diskName, diskLabels)
+		if e != nil {
+			diskMS = float64(time.Since(t).Milliseconds())
+			diskErr = e
+			return
+		}
+		id := d.GetId()
+		if _, e := o.Virtax.WaitDiskReady(ctx, id, defaultReadyTimeout); e != nil {
+			diskMS = float64(time.Since(t).Milliseconds())
+			o.cleanupMachine(ctx, "", id, "")
+			diskErr = e
+			return
+		}
+		diskMS = float64(time.Since(t).Milliseconds())
+		bootDiskID = id
+	}()
+	wg.Wait()
+	if netErr != nil || diskErr != nil {
+		o.cleanupMachine(ctx, "", bootDiskID, netID)
+		if netErr != nil {
+			return "", "", netMS, diskMS, fmt.Errorf("network: %w", netErr)
+		}
+		return "", "", netMS, diskMS, fmt.Errorf("boot disk: %w", diskErr)
+	}
+	return netID, bootDiskID, netMS, diskMS, nil
 }
 
 func (o *Orchestrator) cleanupMachine(ctx context.Context, machineID, bootDiskID, netID string) {
@@ -685,71 +768,107 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 			go func(idx int, spec pipeline.ShardSpec) {
 				defer bootWG.Done()
 				t0 := time.Now()
-				net, err := o.Virtax.CreateNetwork(ctx, fmt.Sprintf("kiln-%s-s%d", runID, spec.Index), map[string]string{
+				bd := &telemetry.ForkBreakdown{Mode: "pipelined"}
+				if opts.LegacyFork {
+					bd.Mode = "legacy"
+				}
+				netLabels := map[string]string{
 					"kiln.run":   runID,
 					"kiln.shard": fmt.Sprintf("%d", spec.Index),
-				})
-				if err != nil {
-					bootErrs[idx] = fmt.Errorf("shard %d network: %w", spec.Index, err)
-					return
 				}
-				copied, err := o.Virtax.CopyDisk(ctx, currentBootDiskID, fmt.Sprintf("kiln-%s-s%d-boot", runID, spec.Index), map[string]string{"kiln.run": runID})
-				if err != nil {
-					_ = o.Virtax.RemoveNetwork(context.WithoutCancel(ctx), net.GetId())
-					bootErrs[idx] = fmt.Errorf("shard %d copy disk: %w", spec.Index, err)
-					return
+				diskLabels := map[string]string{"kiln.run": runID}
+				var (
+					netID, bootDiskID string
+					err               error
+				)
+				if opts.LegacyFork {
+					tn := time.Now()
+					net, nerr := o.Virtax.CreateNetwork(ctx, fmt.Sprintf("kiln-%s-s%d", runID, spec.Index), netLabels)
+					bd.NetMS = float64(time.Since(tn).Milliseconds())
+					if nerr != nil {
+						bootErrs[idx] = fmt.Errorf("shard %d network: %w", spec.Index, nerr)
+						return
+					}
+					netID = net.GetId()
+					td := time.Now()
+					copied, derr := o.Virtax.CopyDisk(ctx, currentBootDiskID, fmt.Sprintf("kiln-%s-s%d-boot", runID, spec.Index), diskLabels)
+					if derr != nil {
+						bd.DiskCopyMS = float64(time.Since(td).Milliseconds())
+						_ = o.Virtax.RemoveNetwork(context.WithoutCancel(ctx), netID)
+						bootErrs[idx] = fmt.Errorf("shard %d copy disk: %w", spec.Index, derr)
+						return
+					}
+					bootDiskID = copied.GetId()
+					if _, werr := o.Virtax.WaitDiskReady(ctx, bootDiskID, defaultReadyTimeout); werr != nil {
+						bd.DiskCopyMS = float64(time.Since(td).Milliseconds())
+						o.cleanupMachine(ctx, "", bootDiskID, netID)
+						bootErrs[idx] = fmt.Errorf("shard %d wait disk: %w", spec.Index, werr)
+						return
+					}
+					bd.DiskCopyMS = float64(time.Since(td).Milliseconds())
+				} else {
+					netID, bootDiskID, bd.NetMS, bd.DiskCopyMS, err = o.createNetAndCopyBootDisk(
+						ctx,
+						fmt.Sprintf("kiln-%s-s%d", runID, spec.Index),
+						fmt.Sprintf("kiln-%s-s%d-boot", runID, spec.Index),
+						currentBootDiskID,
+						netLabels,
+						diskLabels,
+					)
+					if err != nil {
+						bootErrs[idx] = fmt.Errorf("shard %d %w", spec.Index, err)
+						return
+					}
 				}
-				if _, err := o.Virtax.WaitDiskReady(ctx, copied.GetId(), defaultReadyTimeout); err != nil {
-					o.cleanupMachine(ctx, "", copied.GetId(), net.GetId())
-					bootErrs[idx] = fmt.Errorf("shard %d wait disk: %w", spec.Index, err)
-					return
-				}
+
+				tc := time.Now()
 				m, err := o.Virtax.CreateMachine(ctx, virtaxclient.CreateMachineOpts{
 					FromPoint:  currentPointID,
-					BootDiskID: copied.GetId(),
-					Devices:    []*machinepb.Device{buildDevice(net.GetId(), spec.NetworkPolicy, hostAddr)},
+					BootDiskID: bootDiskID,
+					Devices:    []*machinepb.Device{buildDevice(netID, spec.NetworkPolicy, hostAddr)},
 					Name:       fmt.Sprintf("kiln-%s-s%d", runID, spec.Index),
-					Labels: map[string]string{
-						"kiln.run":   runID,
-						"kiln.shard": fmt.Sprintf("%d", spec.Index),
-					},
+					Labels:     netLabels,
 				})
+				bd.CreateMachineMS = float64(time.Since(tc).Milliseconds())
 				if err != nil {
-					o.cleanupMachine(ctx, "", copied.GetId(), net.GetId())
+					o.cleanupMachine(ctx, "", bootDiskID, netID)
 					bootErrs[idx] = fmt.Errorf("shard %d fork machine: %w", spec.Index, err)
 					return
 				}
-				if _, err := o.Virtax.WaitMachinePhase(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
-					o.cleanupMachine(ctx, m.GetId(), copied.GetId(), net.GetId())
+
+				tw := time.Now()
+				if opts.LegacyFork {
+					_, err = o.Virtax.WaitMachinePhaseLegacy(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout)
+				} else {
+					_, err = o.Virtax.WaitMachinePhase(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout)
+				}
+				bd.WaitRunningMS = float64(time.Since(tw).Milliseconds())
+				if err != nil {
+					o.cleanupMachine(ctx, m.GetId(), bootDiskID, netID)
 					bootErrs[idx] = fmt.Errorf("shard %d wait running: %w", spec.Index, err)
 					return
 				}
-				// Re-enforce zero-egress on every forked shard (fail closed on error or missing net device)!
-				enforced := 0
-				for _, dev := range m.GetShape().GetDevices() {
-					if nd := dev.GetNet(); nd != nil {
-						if _, err := o.Virtax.SetEgress(ctx, m.GetId(), nd.GetName(), buildEgressSpec(spec.NetworkPolicy, hostAddr)); err != nil {
-							o.cleanupMachine(ctx, m.GetId(), copied.GetId(), net.GetId())
-							bootErrs[idx] = fmt.Errorf("shard %d enforce egress: %w", spec.Index, err)
-							return
+
+				enforceEgress := func() error {
+					enforced := 0
+					for _, dev := range m.GetShape().GetDevices() {
+						if nd := dev.GetNet(); nd != nil {
+							if _, eerr := o.Virtax.SetEgress(ctx, m.GetId(), nd.GetName(), buildEgressSpec(spec.NetworkPolicy, hostAddr)); eerr != nil {
+								return fmt.Errorf("shard %d enforce egress: %w", spec.Index, eerr)
+							}
+							enforced++
 						}
-						enforced++
 					}
+					if enforced == 0 && spec.NetworkPolicy != "allow-all" {
+						return fmt.Errorf("shard %d: no network device found to enforce egress policy %q", spec.Index, spec.NetworkPolicy)
+					}
+					return nil
 				}
-				if enforced == 0 && spec.NetworkPolicy != "allow-all" {
-					o.cleanupMachine(ctx, m.GetId(), copied.GetId(), net.GetId())
-					bootErrs[idx] = fmt.Errorf("shard %d: no network device found to enforce egress policy %q", spec.Index, spec.NetworkPolicy)
-					return
-				}
-				st, err := o.waitGuestReady(ctx, m.GetId(), guestSvc, 45*time.Second)
-				if err != nil {
-					o.cleanupMachine(ctx, m.GetId(), copied.GetId(), net.GetId())
-					bootErrs[idx] = fmt.Errorf("shard %d guest ready: %w", spec.Index, err)
-					return
-				}
-				// Test shards receive read-only CAS lease ONLY (no upstream secret proxy, no CAS write!)
-				if broker != nil {
-					if err := broker.GrantLease(ctx, LeaseRequest{
+				grantShardLease := func() error {
+					if broker == nil {
+						return nil
+					}
+					if lerr := broker.GrantLease(ctx, LeaseRequest{
 						MachineID:        m.GetId(),
 						Phase:            spec.LeasePhase,
 						RunID:            runID,
@@ -757,12 +876,82 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 						AllowCASRead:     true,
 						AllowCASWrite:    false,
 						TTLSeconds:       300,
-					}); err != nil {
-						o.cleanupMachine(ctx, m.GetId(), copied.GetId(), net.GetId())
-						bootErrs[idx] = fmt.Errorf("shard %d grant lease: %w", spec.Index, err)
+					}); lerr != nil {
+						return fmt.Errorf("shard %d grant lease: %w", spec.Index, lerr)
+					}
+					return nil
+				}
+
+				var st *guestv1.StatusReply
+				tp := time.Now()
+				if opts.LegacyFork {
+					te := time.Now()
+					if eerr := enforceEgress(); eerr != nil {
+						o.cleanupMachine(ctx, m.GetId(), bootDiskID, netID)
+						bootErrs[idx] = eerr
+						return
+					}
+					bd.EgressMS = float64(time.Since(te).Milliseconds())
+
+					tg := time.Now()
+					st, err = o.waitGuestReady(ctx, m.GetId(), guestSvc, 45*time.Second)
+					bd.GuestReadyMS = float64(time.Since(tg).Milliseconds())
+					if err != nil {
+						o.cleanupMachine(ctx, m.GetId(), bootDiskID, netID)
+						bootErrs[idx] = fmt.Errorf("shard %d guest ready: %w", spec.Index, err)
+						return
+					}
+
+					tl := time.Now()
+					if lerr := grantShardLease(); lerr != nil {
+						o.cleanupMachine(ctx, m.GetId(), bootDiskID, netID)
+						bootErrs[idx] = lerr
+						return
+					}
+					bd.LeaseMS = float64(time.Since(tl).Milliseconds())
+				} else {
+					var (
+						eErr, gErr, lErr error
+						pwg              sync.WaitGroup
+					)
+					pwg.Add(3)
+					go func() {
+						defer pwg.Done()
+						te := time.Now()
+						eErr = enforceEgress()
+						bd.EgressMS = float64(time.Since(te).Milliseconds())
+					}()
+					go func() {
+						defer pwg.Done()
+						tg := time.Now()
+						st, gErr = o.waitGuestReadyFast(ctx, m.GetId(), guestSvc, 45*time.Second)
+						bd.GuestReadyMS = float64(time.Since(tg).Milliseconds())
+					}()
+					go func() {
+						defer pwg.Done()
+						tl := time.Now()
+						lErr = grantShardLease()
+						bd.LeaseMS = float64(time.Since(tl).Milliseconds())
+					}()
+					pwg.Wait()
+					if eErr != nil || gErr != nil || lErr != nil {
+						if broker != nil && lErr == nil {
+							_ = broker.RevokeLease(context.WithoutCancel(ctx), m.GetId())
+						}
+						o.cleanupMachine(ctx, m.GetId(), bootDiskID, netID)
+						switch {
+						case eErr != nil:
+							bootErrs[idx] = eErr
+						case gErr != nil:
+							bootErrs[idx] = fmt.Errorf("shard %d guest ready: %w", spec.Index, gErr)
+						default:
+							bootErrs[idx] = lErr
+						}
 						return
 					}
 				}
+				bd.PostBootMS = float64(time.Since(tp).Milliseconds())
+
 				var hooks []string
 				for _, ev := range st.GetHookEvents() {
 					if ev.GetOk() {
@@ -770,11 +959,12 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 					}
 				}
 				forkMS := float64(time.Since(t0).Milliseconds())
+				bd.TotalForkMS = forkMS
 				active[idx] = ActiveShard{
 					Index:      spec.Index,
 					MachineID:  m.GetId(),
-					NetworkID:  net.GetId(),
-					BootDiskID: copied.GetId(),
+					NetworkID:  netID,
+					BootDiskID: bootDiskID,
 					Status:     st,
 				}
 				shardResults[idx] = telemetry.ShardResult{
@@ -782,6 +972,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 					MachineID:     m.GetId(),
 					OffsetMS:      float64(time.Since(forkPhaseStart).Milliseconds()),
 					ForkLatencyMS: forkMS,
+					ForkBreakdown: bd,
 					Status:        "running",
 					HookMoments:   hooks,
 				}
@@ -851,11 +1042,37 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 		var runWG sync.WaitGroup
 		anyFailed := false
 		var failMu sync.Mutex
+		var artMu sync.Mutex
+		shardArtifacts := make(map[int]map[string]string, len(specs))
+		var (
+			attKernelRel string
+			attProgIDs   []uint32
+		)
 		for idx, spec := range specs {
 			runWG.Add(1)
 			go func(idx int, spec pipeline.ShardSpec) {
 				defer runWG.Done()
 				a := active[idx]
+				var baseFlight []*guestv1.FlightEvent
+				if cfg.Policy.Enabled {
+					var baseFL guestv1.GetFlightLogReply
+					if berr := o.Virtax.CallGuestService(ctx, a.MachineID, guestSvc, "/kiln.guest.v1.Runner/GetFlightLog", &guestv1.GetFlightLogRequest{
+						MaxEvents:        2048,
+						IncludePersisted: false,
+					}, &baseFL); berr == nil {
+						baseFlight = baseFL.GetEvents()
+						artMu.Lock()
+						if attKernelRel == "" && baseFL.GetKernelRelease() != "" {
+							attKernelRel = baseFL.GetKernelRelease()
+						}
+						if len(attProgIDs) == 0 && len(baseFL.GetBpfProgIds()) > 0 {
+							attProgIDs = append([]uint32(nil), baseFL.GetBpfProgIds()...)
+						}
+						artMu.Unlock()
+					} else {
+						logf("[kiln] warn: shard %d baseline GetFlightLog failed: %v", spec.Index, berr)
+					}
+				}
 				t0 := time.Now()
 				env := make(map[string]string, len(spec.Env)+len(opts.ShardEnv)+2)
 				env["KILN_RUN_ID"] = runID
@@ -894,7 +1111,85 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 					failMu.Lock()
 					anyFailed = true
 					failMu.Unlock()
-					// Freeze live failing shard as an immutable Virtax Point!
+				}
+
+				// Post-step eBPF runtime policy check & deterministic artifact collection.
+				if cfg.Policy.Enabled {
+					var postFL guestv1.GetFlightLogReply
+					if perr := o.Virtax.CallGuestService(ctx, a.MachineID, guestSvc, "/kiln.guest.v1.Runner/GetFlightLog", &guestv1.GetFlightLogRequest{
+						MaxEvents:        2048,
+						IncludePersisted: false,
+					}, &postFL); perr != nil {
+						logf("[kiln] warn: shard %d post GetFlightLog failed: %v", spec.Index, perr)
+						if cfg.Policy.Enforce {
+							pFalse := false
+							shardResults[idx].PolicyPassed = &pFalse
+							shardResults[idx].PolicyViolations = append(shardResults[idx].PolicyViolations, telemetry.PolicyViolationSummary{
+								Rule:     "telemetry_unavailable",
+								Severity: "critical",
+								Detail:   perr.Error(),
+							})
+							shardResults[idx].Status = "policy_violation"
+							failMu.Lock()
+							anyFailed = true
+							failMu.Unlock()
+						}
+					} else {
+						artMu.Lock()
+						if attKernelRel == "" && postFL.GetKernelRelease() != "" {
+							attKernelRel = postFL.GetKernelRelease()
+						}
+						if len(attProgIDs) == 0 && len(postFL.GetBpfProgIds()) > 0 {
+							attProgIDs = append([]uint32(nil), postFL.GetBpfProgIds()...)
+						}
+						artMu.Unlock()
+						verdict := policy.EvaluateFlightLog(cfg.Policy, baseFlight, postFL.GetEvents())
+						passed := verdict.Passed
+						shardResults[idx].PolicyPassed = &passed
+						for _, v := range verdict.Violations {
+							shardResults[idx].PolicyViolations = append(shardResults[idx].PolicyViolations, telemetry.PolicyViolationSummary{
+								Rule:     v.Rule,
+								Severity: v.Severity,
+								EventSeq: v.EventSeq,
+								Comm:     v.Comm,
+								Target:   v.Target,
+								Detail:   v.Detail,
+							})
+						}
+						if cfg.Policy.Enforce && !verdict.Passed {
+							shardResults[idx].Status = "policy_violation"
+							if shardResults[idx].Error == "" {
+								shardResults[idx].Error = fmt.Sprintf("eBPF policy violation: %d rule(s) triggered", len(verdict.Violations))
+							}
+							failMu.Lock()
+							anyFailed = true
+							failMu.Unlock()
+						}
+					}
+
+					if len(cfg.Policy.CollectArtifacts) > 0 {
+						var artResp guestv1.CollectArtifactsReply
+						if aerr := o.Virtax.CallGuestService(ctx, a.MachineID, guestSvc, "/kiln.guest.v1.Runner/CollectArtifacts", &guestv1.CollectArtifactsRequest{
+							BaseDir:  workspace,
+							Globs:    cfg.Policy.CollectArtifacts,
+							MaxBytes: 16 << 20,
+						}, &artResp); aerr == nil {
+							hashes := make(map[string]string, len(artResp.GetEntries()))
+							for _, ent := range artResp.GetEntries() {
+								hashes[ent.GetPath()] = ent.GetSha256()
+							}
+							shardResults[idx].ArtifactHashes = hashes
+							artMu.Lock()
+							shardArtifacts[spec.Index] = hashes
+							artMu.Unlock()
+						} else {
+							logf("[kiln] warn: shard %d CollectArtifacts failed: %v", spec.Index, aerr)
+						}
+					}
+				}
+
+				if shardResults[idx].Status == "failed" || shardResults[idx].Status == "policy_violation" {
+					// Freeze live failing or policy-violating shard as an immutable Virtax Point!
 					if cfg.Shards.FreezeOnFailure {
 						fpCtx, fpCancel := context.WithTimeout(context.WithoutCancel(ctx), 60*time.Second)
 						fp, fpErr := o.Virtax.CaptureMachine(fpCtx, a.MachineID, fmt.Sprintf("kiln-fail-%s-s%d", runID, spec.Index), map[string]string{
@@ -967,10 +1262,84 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 		}
 		runWG.Wait()
 		report.Shards = shardResults
+
+		artifactsRepro := true
+		var sharedArtifacts map[string]string
+		if cfg.Policy.Enabled && len(cfg.Policy.CollectArtifacts) > 0 {
+			var divergences []string
+			artifactsRepro, sharedArtifacts, divergences = policy.CheckReproducibleArtifacts(shardArtifacts)
+			if cfg.Policy.RequireReproducibleArtifacts && !artifactsRepro {
+				anyFailed = true
+				report.Metadata["reproducibility_error"] = strings.Join(divergences, "; ")
+				logf("[kiln] FAIL: artifact reproducibility divergence: %s", strings.Join(divergences, "; "))
+			}
+		}
+
 		if anyFailed {
 			report.Status = "failed"
 		} else {
 			report.Status = "passed"
+		}
+
+		// Defer attestation signing until after provenance collection below by capturing local state.
+		if cfg.Policy.Enabled {
+			signingKeyStr := opts.SigningKey
+			if signingKeyStr == "" {
+				signingKeyStr = os.Getenv("KILN_SIGNING_KEY")
+			}
+			if signingKeyStr != "" {
+				stageKeys := make(map[string]string, len(report.Stages))
+				for _, sr := range report.Stages {
+					stageKeys[sr.Name] = sr.CacheKey
+				}
+				allPolicyPassed := true
+				attShards := make([]policy.ShardAttestation, 0, len(shardResults))
+				for _, sr := range shardResults {
+					sp := sr.PolicyPassed == nil || *sr.PolicyPassed
+					if !sp {
+						allPolicyPassed = false
+					}
+					attShards = append(attShards, policy.ShardAttestation{
+						Index:          sr.Index,
+						MachineID:      sr.MachineID,
+						Status:         sr.Status,
+						PolicyPassed:   sp,
+						ViolationCount: len(sr.PolicyViolations),
+						Artifacts:      sr.ArtifactHashes,
+						BPFProgIDs:     attProgIDs,
+					})
+				}
+				provHead := ""
+				if broker != nil {
+					if prov, perr := broker.GetProvenance(ctx, runID); perr == nil && prov != nil && len(prov.Entries) > 0 {
+						provHead = prov.Entries[len(prov.Entries)-1].EntryHash
+					}
+				}
+				signed, serr := policy.BuildSignedAttestation(policy.SupplyChainAttestation{
+					RunID:                 runID,
+					Project:               cfg.Project.Name,
+					StageMerkleKeys:       stageKeys,
+					BasePointID:           currentPointID,
+					KernelRelease:         attKernelRel,
+					BPFProgIDs:            attProgIDs,
+					PolicyEnforced:        cfg.Policy.Enforce,
+					PolicyPassed:          allPolicyPassed,
+					ArtifactsReproducible: artifactsRepro,
+					ReproducibleArtifacts: sharedArtifacts,
+					ProvenanceChainHead:   provHead,
+					Shards:                attShards,
+				}, []byte(signingKeyStr))
+				if serr != nil {
+					logf("[kiln] warn: build attestation failed: %v", serr)
+				} else {
+					report.Attestation = signed
+					if opts.AttestationOut != "" {
+						if werr := telemetry.WriteJSONAtomic(opts.AttestationOut, signed); werr != nil {
+							return report, fmt.Errorf("write attestation %s: %w", opts.AttestationOut, werr)
+						}
+					}
+				}
+			}
 		}
 	} else {
 		report.Status = "passed"

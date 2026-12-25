@@ -132,10 +132,11 @@ func ImportGHA(yamlPath string) (*Config, error) {
 			Description: fmt.Sprintf("Imported from GitHub Actions workflow %s", filepath.Base(yamlPath)),
 		},
 		Cluster: Cluster{
-			BaseImage: "docker.io/library/alpine:3.21",
-			CPUs:      2,
-			Memory:    "1GiB",
-			Workspace: DefaultWorkspace,
+			BaseImage:  "docker.io/library/alpine:3.21",
+			CPUs:       2,
+			Memory:     "512MiB",
+			Workspace:  DefaultWorkspace,
+			ScrubPaths: []string{"/run/kiln/ephemeral"},
 		},
 	}
 

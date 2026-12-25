@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-labelledby="fo-ph-title">
+  <title id="fo-ph-title">Fork Fan-Out Latency Optimization (Pending Proof 9)</title>
+  <rect width="1200" height="360" fill="#0a0e14"/>
+  <rect x="44" y="24" width="84" height="22" rx="6" fill="#261f12" stroke="#fbbf24" stroke-opacity="0.5" stroke-width="1"/>
+  <text x="86" y="39" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="10.5" font-weight="700" fill="#fbbf24">PROOF 9</text>
+  <text x="140" y="41" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="19" font-weight="700" fill="#f8fafc">Fork Fan-Out Optimization: Legacy Serial vs Pipelined</text>
+  <rect x="310" y="130" width="580" height="106" rx="12" fill="#0d131d" stroke="#fbbf24" stroke-opacity="0.55" stroke-width="1.4"/>
+  <text x="600" y="176" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">Pending live Proof 9 run (scripts/live-prove-v3.sh)</text>
+  <text x="600" y="204" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="12" fill="#94a3b8">Waiting for results/proof9_gha_and_fork_opt.json</text>
+</svg>

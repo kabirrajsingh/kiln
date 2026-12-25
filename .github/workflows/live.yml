@@ -64,8 +64,17 @@ jobs:
           source "$HOME/virtax-one/virtax.env"
           export KILN_RESULTS_DIR="$GITHUB_WORKSPACE/results-ci-x86_64"
           export KILN_V2_SESSION="/tmp/kiln-v2-session.env"
+          export KILN_KEEP_V2_SESSION="1"
           mkdir -p "$KILN_RESULTS_DIR"
           bash scripts/live-prove-v2.sh
+
+      - name: Run v3 live Kiln proof suites (Proofs 9-10)
+        run: |
+          source "$HOME/virtax-one/virtax.env"
+          export KILN_RESULTS_DIR="$GITHUB_WORKSPACE/results-ci-x86_64"
+          export KILN_V2_SESSION="/tmp/kiln-v2-session.env"
+          mkdir -p "$KILN_RESULTS_DIR"
+          bash scripts/live-prove-v3.sh
 
       - name: Diagnostics on failure
         if: failure()

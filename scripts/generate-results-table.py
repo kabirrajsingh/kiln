@@ -53,8 +53,10 @@ def build_table() -> str:
     p6 = load_json("proof6_ebpf_flight_recorder.json")
     p7 = load_json("proof7_pg_valkey_scaling.json")
     p8 = load_json("proof8_flake_and_bisect.json")
+    p9 = load_json("proof9_gha_and_fork_opt.json")
+    p10 = load_json("proof10_ebpf_policy_attestation.json")
 
-    if not any([p1, p2, p3, p4, p5, p6, p7, p8]):
+    if not any([p1, p2, p3, p4, p5, p6, p7, p8, p9, p10]):
         return "_Live benchmark results will be populated after running `scripts/live-prove.sh`._"
 
     lines: list[str] = []
@@ -145,6 +147,21 @@ def build_table() -> str:
             f"{fmt_s(p8.get('flake_wall_ms'))}, dedup `{float(p8.get('flake_cow_dedup_ratio', 0)):.2f}x`) · "
             f"bisect `{p8.get('bisect_first_bad_commit')}` in `{p8.get('bisect_forks_executed')}` probes "
             f"(policy diff=`{p8.get('bisect_diff_policy_changed')}`) | {'PASS' if p8.get('passed') else 'FAIL'} |"
+        )
+    if p9:
+        lines.append(
+            f"| 9. GHA Import & Fork Opt | `kiln import-gha` live run + legacy vs pipelined fork ({p9.get('trials', 3)} trials) | "
+            f"per-shard `{fmt_ms(p9.get('legacy_per_shard_median_ms'))}` → `{fmt_ms(p9.get('opt_per_shard_median_ms'))}` "
+            f"(`{float(p9.get('ms_saved', 0)):.0f} ms` / `{float(p9.get('reduction_pct', 0)):.1f}%`) · "
+            f"imported `{p9.get('gha_stages', 0)}` stages / `{p9.get('gha_shards', 0)}` shards passed=`{p9.get('gha_run_passed')}` | {'PASS' if p9.get('passed') else 'FAIL'} |"
+        )
+    if p10:
+        lines.append(
+            f"| 10. eBPF Policy & Attestation | Declarative `[policy]` enforcement + reproducible artifacts + HMAC attestation | "
+            f"clean violations=`{p10.get('clean_violation_count', 0)}` · reproducible=`{p10.get('artifacts_reproducible')}` "
+            f"(`{p10.get('reproducible_artifact_count', 0)}` files) · HMAC verify=`{p10.get('attestation_verified')}` · "
+            f"tamper rejected=`{p10.get('tamper_rejected')}` · attack blocked=`{p10.get('attack_blocked')}` "
+            f"(write=`{p10.get('attack_caught_write')}`, exec=`{p10.get('attack_caught_exec')}`, connect=`{p10.get('attack_caught_connect')}`, frozen=`{p10.get('attack_frozen')}`) | {'PASS' if p10.get('passed') else 'FAIL'} |"
         )
     return "\n".join(lines)
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"math"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"sort"
@@ -38,11 +39,26 @@ var validSplitStrategies = map[string]struct{}{
 
 // Config maps a kiln.toml pipeline configuration file.
 type Config struct {
-	Project Project `toml:"project"`
-	Cluster Cluster `toml:"cluster"`
-	Stages  []Stage `toml:"stages"`
-	Shards  Shards  `toml:"shards"`
-	Proxy   Proxy   `toml:"proxy,omitempty"`
+	Project Project      `toml:"project"`
+	Cluster Cluster      `toml:"cluster"`
+	Stages  []Stage      `toml:"stages"`
+	Shards  Shards       `toml:"shards"`
+	Proxy   Proxy        `toml:"proxy,omitempty"`
+	Policy  PolicyConfig `toml:"policy,omitempty"`
+}
+
+// PolicyConfig configures eBPF flight-log policy evaluation, artifact collection,
+// and reproducibility requirements.
+type PolicyConfig struct {
+	Enabled                      bool     `toml:"enabled,omitempty"`
+	Enforce                      bool     `toml:"enforce,omitempty"`
+	AllowedExecPrefixes          []string `toml:"allowed_exec_prefixes,omitempty"`
+	AllowedWritePrefixes         []string `toml:"allowed_write_prefixes,omitempty"`
+	DenyUnexpectedConnect        bool     `toml:"deny_unexpected_connect,omitempty"`
+	AllowedConnectCIDRs          []string `toml:"allowed_connect_cidrs,omitempty"`
+	DenyFatalSignals             bool     `toml:"deny_fatal_signals,omitempty"`
+	CollectArtifacts             []string `toml:"collect_artifacts,omitempty"`
+	RequireReproducibleArtifacts bool     `toml:"require_reproducible_artifacts,omitempty"`
 }
 
 // Project describes the pipeline identity.
@@ -304,6 +320,29 @@ func (c *Config) Validate() error {
 		}
 		if strings.TrimSpace(c.Shards.CommandTemplate) == "" && strings.TrimSpace(c.Shards.Commands[0]) == "" {
 			return fmt.Errorf("shards.commands[0] must not be empty for env strategy")
+		}
+	}
+
+	if c.Policy.Enabled {
+		for i, raw := range c.Policy.AllowedConnectCIDRs {
+			if _, err := netip.ParsePrefix(raw); err != nil {
+				return fmt.Errorf("policy.allowed_connect_cidrs[%d] %q is invalid: %w", i, raw, err)
+			}
+		}
+		for i, p := range c.Policy.AllowedExecPrefixes {
+			if strings.TrimSpace(p) == "" {
+				return fmt.Errorf("policy.allowed_exec_prefixes[%d] must not be empty", i)
+			}
+		}
+		for i, p := range c.Policy.AllowedWritePrefixes {
+			if strings.TrimSpace(p) == "" {
+				return fmt.Errorf("policy.allowed_write_prefixes[%d] must not be empty", i)
+			}
+		}
+		for i, p := range c.Policy.CollectArtifacts {
+			if strings.TrimSpace(p) == "" {
+				return fmt.Errorf("policy.collect_artifacts[%d] must not be empty", i)
+			}
 		}
 	}
 

@@ -231,6 +231,19 @@ func TestImportGHASampleWorkflow(t *testing.T) {
 	if cfg.Project.Name != "sample-stateful-service-ci" {
 		t.Fatalf("project.name = %q, want sample-stateful-service-ci", cfg.Project.Name)
 	}
+	if cfg.Cluster.Memory != "512MiB" {
+		t.Fatalf("cluster.memory = %q, want 512MiB", cfg.Cluster.Memory)
+	}
+	hasEphemeralScrub := false
+	for _, p := range cfg.Cluster.ScrubPaths {
+		if p == "/run/kiln/ephemeral" {
+			hasEphemeralScrub = true
+			break
+		}
+	}
+	if !hasEphemeralScrub {
+		t.Fatalf("cluster.scrub_paths = %v, want /run/kiln/ephemeral included", cfg.Cluster.ScrubPaths)
+	}
 	if len(cfg.Stages) != 2 {
 		t.Fatalf("len(stages) = %d, want 2 (%+v)", len(cfg.Stages), cfg.Stages)
 	}

@@ -19,7 +19,9 @@ DOCS = ROOT / "docs"
 RESULTS = ROOT / "results"
 ARCH_SVG = DOCS / "architecture.svg"
 SCALING_SVG = DOCS / "scaling-curve.svg"
+FORK_OPT_SVG = DOCS / "fork-optimization.svg"
 PROOF7_JSON = RESULTS / "proof7_pg_valkey_scaling.json"
+PROOF9_JSON = RESULTS / "proof9_gha_and_fork_opt.json"
 
 SANS = 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
 MONO = 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace'
@@ -597,6 +599,109 @@ def build_scaling_svg() -> str:
     return build_scaling_svg_from_data(data)
 
 
+def build_fork_opt_placeholder_svg() -> str:
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-labelledby="fo-ph-title">
+  <title id="fo-ph-title">Fork Fan-Out Latency Optimization (Pending Proof 9)</title>
+  <rect width="1200" height="360" fill="#0a0e14"/>
+  <rect x="44" y="24" width="84" height="22" rx="6" fill="#261f12" stroke="#fbbf24" stroke-opacity="0.5" stroke-width="1"/>
+  <text x="86" y="39" text-anchor="middle" font-family="{esc(MONO)}" font-size="10.5" font-weight="700" fill="#fbbf24">PROOF 9</text>
+  <text x="140" y="41" font-family="{esc(SANS)}" font-size="19" font-weight="700" fill="#f8fafc">Fork Fan-Out Optimization: Legacy Serial vs Pipelined</text>
+  <rect x="310" y="130" width="580" height="106" rx="12" fill="#0d131d" stroke="#fbbf24" stroke-opacity="0.55" stroke-width="1.4"/>
+  <text x="600" y="176" text-anchor="middle" font-family="{esc(SANS)}" font-size="16" font-weight="700" fill="#f8fafc">Pending live Proof 9 run (scripts/live-prove-v3.sh)</text>
+  <text x="600" y="204" text-anchor="middle" font-family="{esc(MONO)}" font-size="12" fill="#94a3b8">Waiting for results/proof9_gha_and_fork_opt.json</text>
+</svg>
+'''
+
+
+def build_fork_opt_svg_from_data(data: dict[str, Any]) -> str:
+    env = data.get("env") or {}
+    leg_med = float(data.get("legacy_per_shard_median_ms") or 0.0)
+    opt_med = float(data.get("opt_per_shard_median_ms") or 0.0)
+    leg_tot = float(data.get("legacy_total_median_ms") or 0.0)
+    opt_tot = float(data.get("opt_total_median_ms") or 0.0)
+    ms_saved = float(data.get("ms_saved") or (leg_med - opt_med))
+    pct_red = float(data.get("reduction_pct") or 0.0)
+    trials = int(data.get("trials") or 3)
+    lp = data.get("legacy_phases_median") or {}
+    op = data.get("opt_phases_median") or {}
+
+    max_ms = nice_ceil(max(leg_med, opt_med, leg_tot, opt_tot, 100.0) * 1.15)
+    bx0, bw = 240.0, 820.0
+
+    def map_w(ms: float) -> float:
+        return max(0.0, min(ms / max_ms, 1.0)) * bw
+
+    rows = [
+        ("Legacy per-shard", leg_med, "#64748b", "url(#fo-leg)"),
+        ("Pipelined per-shard", opt_med, "#34d399", "url(#fo-opt)"),
+        ("Legacy 4-shard total", leg_tot, "#64748b", "url(#fo-leg)"),
+        ("Pipelined 4-shard total", opt_tot, "#38bdf8", "url(#fo-tot)"),
+    ]
+    row_els = []
+    for i, (lbl, val, stroke, fill) in enumerate(rows):
+        y = 112.0 + i * 44.0
+        w = map_w(val)
+        row_els.append(
+            f'<text x="{bx0 - 16:.1f}" y="{y + 18:.1f}" text-anchor="end" font-family="{esc(MONO)}" font-size="11.5" font-weight="600" fill="#cbd5e1">{esc(lbl)}</text>'
+            f'<rect x="{bx0:.1f}" y="{y:.1f}" width="{bw:.1f}" height="26" rx="5" fill="#111824" stroke="#1e2a3d" stroke-width="1"/>'
+            f'<rect x="{bx0:.1f}" y="{y:.1f}" width="{w:.1f}" height="26" rx="5" fill="{fill}"/>'
+            f'<text x="{bx0 + w + 10:.1f}" y="{y + 18:.1f}" font-family="{esc(MONO)}" font-size="11.5" font-weight="700" fill="#f8fafc">{val:.0f} ms</text>'
+        )
+
+    phase_chips = []
+    phase_defs = [
+        ("net", "net_ms"),
+        ("disk", "disk_copy_ms"),
+        ("create", "create_machine_ms"),
+        ("wait", "wait_running_ms"),
+        ("post-boot", "post_boot_ms"),
+    ]
+    px = 44.0
+    for name, key in phase_defs:
+        lv = float(lp.get(key) or 0.0)
+        ov = float(op.get(key) or 0.0)
+        txt = f"{name}: {lv:.0f}→{ov:.0f} ms"
+        cw = max(140.0, len(txt) * 7.2 + 24.0)
+        phase_chips.append(
+            f'<rect x="{px:.1f}" y="302" width="{cw:.1f}" height="26" rx="6" fill="#111824" stroke="#243349" stroke-width="1"/>'
+            f'<text x="{px + cw / 2:.1f}" y="319" text-anchor="middle" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">{esc(txt)}</text>'
+        )
+        px += cw + 12.0
+
+    badge_txt = f"{ms_saved:+.0f} ms ({pct_red:+.1f}%)" if ms_saved < 0 else f"-{ms_saved:.0f} ms (-{pct_red:.1f}%)"
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 370" width="1200" height="370" role="img" aria-labelledby="fo-title">
+  <title id="fo-title">Fork Fan-Out Latency Optimization</title>
+  <defs>
+    <linearGradient id="fo-leg" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#475569"/><stop offset="100%" stop-color="#64748b"/></linearGradient>
+    <linearGradient id="fo-opt" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#059669"/><stop offset="100%" stop-color="#34d399"/></linearGradient>
+    <linearGradient id="fo-tot" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#0284c7"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient>
+  </defs>
+  <rect width="1200" height="370" fill="#0a0e14"/>
+  <rect x="44" y="24" width="84" height="22" rx="6" fill="#0d241c" stroke="#34d399" stroke-opacity="0.5" stroke-width="1"/>
+  <text x="86" y="39" text-anchor="middle" font-family="{esc(MONO)}" font-size="10.5" font-weight="700" fill="#34d399">PROOF 9</text>
+  <text x="140" y="41" font-family="{esc(SANS)}" font-size="19" font-weight="700" fill="#f8fafc">Fork Fan-Out Optimization: Legacy Serial vs Pipelined</text>
+  <text x="44" y="63" font-family="{esc(MONO)}" font-size="11" fill="#94a3b8">Virtax {esc(env.get("virtax_version", "0.1.20"))} · {esc(env.get("arch", "amd64"))} · {trials} trials each · CreateNetwork || CopyDisk + SetEgress || GuestReady || GrantLease</text>
+  <rect x="972" y="24" width="184" height="26" rx="13" fill="#0d241c" stroke="#34d399" stroke-opacity="0.55" stroke-width="1"/>
+  <text x="1064" y="41" text-anchor="middle" font-family="{esc(MONO)}" font-size="11" font-weight="700" fill="#6ee7b7">{esc(badge_txt)}</text>
+  <line x1="44" y1="78" x2="1156" y2="78" stroke="#1e2a3d" stroke-width="1"/>
+  {"".join(row_els)}
+  <text x="44" y="293" font-family="{esc(MONO)}" font-size="9.5" letter-spacing="1" fill="#64748b">PER-PHASE MEDIAN (LEGACY → PIPELINED)</text>
+  {"".join(phase_chips)}
+  <text x="44" y="352" font-family="{esc(MONO)}" font-size="10" fill="#475569">Strictly generated from results/proof9_gha_and_fork_opt.json · zero hand-edited values</text>
+  <text x="1156" y="352" text-anchor="end" font-family="{esc(MONO)}" font-size="10" fill="#475569">scripts/generate-charts.py</text>
+</svg>
+'''
+
+
+def build_fork_opt_svg() -> str:
+    if not PROOF9_JSON.exists():
+        return build_fork_opt_placeholder_svg()
+    data = json.loads(PROOF9_JSON.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not data.get("legacy_per_shard_median_ms"):
+        return build_fork_opt_placeholder_svg()
+    return build_fork_opt_svg_from_data(data)
+
+
 def main() -> int:
     write_mode = "--write" in sys.argv
     check_mode = "--check" in sys.argv
@@ -607,6 +712,7 @@ def main() -> int:
     outputs = {
         ARCH_SVG: build_architecture_svg(),
         SCALING_SVG: build_scaling_svg(),
+        FORK_OPT_SVG: build_fork_opt_svg(),
     }
 
     if write_mode:
@@ -628,7 +734,7 @@ def main() -> int:
             print(f"ERROR: out-of-date SVG chart(s): {', '.join(stale)}", file=sys.stderr)
             print("Run: python3 scripts/generate-charts.py --write", file=sys.stderr)
             return 1
-        print("OK: docs/architecture.svg and docs/scaling-curve.svg are up to date")
+        print("OK: docs/architecture.svg, docs/scaling-curve.svg, and docs/fork-optimization.svg are up to date")
 
     return 0
 

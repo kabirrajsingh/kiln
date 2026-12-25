@@ -14,7 +14,21 @@ import (
 const (
 	pollInitialBackoff = 50 * time.Millisecond
 	pollMaxBackoff     = 500 * time.Millisecond
+
+	fastPollBurstWindow = 3 * time.Second
+	fastPollMaxBackoff  = 250 * time.Millisecond
+
+	readyInitialBackoff = 15 * time.Millisecond
+	readyMaxBackoff     = 250 * time.Millisecond
 )
+
+var fastPollSchedule = [...]time.Duration{
+	15 * time.Millisecond,
+	25 * time.Millisecond,
+	40 * time.Millisecond,
+	60 * time.Millisecond,
+	100 * time.Millisecond,
+}
 
 // ServiceRef attaches a named Virtax guest service and optional JSON config to a machine.
 type ServiceRef struct {
@@ -306,14 +320,38 @@ func (c *Client) SetEgress(ctx context.Context, machineID, netName string, egres
 	})
 }
 
-// WaitMachinePhase polls GetMachine with backoff until the machine reaches target.
-// If Virtax records a CalledOff failure (e.g. aborted start/move/hibernate),
-// WaitMachinePhase immediately returns a *MachineCalledOffError.
+// WaitMachinePhase polls GetMachine with a low-latency backoff schedule
+// (15ms -> 25ms -> 40ms -> 60ms -> 100ms during the first 3s, then capped at 250ms)
+// until the machine reaches target. If Virtax records a CalledOff failure (e.g.
+// aborted start/move/hibernate), WaitMachinePhase immediately returns a
+// *MachineCalledOffError.
 func (c *Client) WaitMachinePhase(ctx context.Context, id string, target machinemodelpb.Phase, timeout time.Duration) (*clusterpb.Placed, error) {
+	return c.waitMachinePhaseWithBackoff(ctx, id, target, timeout, fastMachinePollBackoff)
+}
+
+// WaitMachinePhaseLegacy preserves the original exponential polling schedule
+// (50ms initial, doubling up to 500ms) for back-to-back latency comparisons.
+func (c *Client) WaitMachinePhaseLegacy(ctx context.Context, id string, target machinemodelpb.Phase, timeout time.Duration) (*clusterpb.Placed, error) {
+	backoff := pollInitialBackoff
+	return c.waitMachinePhaseWithBackoff(ctx, id, target, timeout, func(_ int, _ time.Duration) time.Duration {
+		d := backoff
+		backoff = nextBackoff(backoff)
+		return d
+	})
+}
+
+func (c *Client) waitMachinePhaseWithBackoff(
+	ctx context.Context,
+	id string,
+	target machinemodelpb.Phase,
+	timeout time.Duration,
+	backoffFn func(step int, elapsed time.Duration) time.Duration,
+) (*clusterpb.Placed, error) {
 	wctx, cancel := withOptionalTimeout(ctx, timeout)
 	defer cancel()
 
-	backoff := pollInitialBackoff
+	start := time.Now()
+	step := 0
 	var (
 		hasBaseline bool
 		baseDoing   clusterpb.Doing
@@ -355,10 +393,10 @@ func (c *Client) WaitMachinePhase(ctx context.Context, id string, target machine
 			hasBaseline = true
 		}
 
-		if err := sleepWithContext(wctx, backoff); err != nil {
+		if err := sleepWithContext(wctx, backoffFn(step, time.Since(start))); err != nil {
 			return nil, fmt.Errorf("virtaxclient: waiting for machine %s phase %s: %w", id, target.String(), err)
 		}
-		backoff = nextBackoff(backoff)
+		step++
 	}
 }
 
@@ -385,10 +423,24 @@ func sleepWithContext(ctx context.Context, d time.Duration) error {
 	}
 }
 
+func fastMachinePollBackoff(step int, elapsed time.Duration) time.Duration {
+	if elapsed >= fastPollBurstWindow {
+		return fastPollMaxBackoff
+	}
+	if step < len(fastPollSchedule) {
+		return fastPollSchedule[step]
+	}
+	return fastPollSchedule[len(fastPollSchedule)-1]
+}
+
 func nextBackoff(cur time.Duration) time.Duration {
+	return nextBackoffCapped(cur, pollMaxBackoff)
+}
+
+func nextBackoffCapped(cur, max time.Duration) time.Duration {
 	next := cur * 2
-	if next > pollMaxBackoff {
-		return pollMaxBackoff
+	if next > max {
+		return max
 	}
 	return next
 }

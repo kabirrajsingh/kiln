@@ -133,7 +133,7 @@ func (c *Client) WaitDiskReady(ctx context.Context, id string, timeout time.Dura
 		}
 	}
 
-	backoff := pollInitialBackoff
+	backoff := readyInitialBackoff
 	for {
 		disk, err = c.GetDisk(wctx, id)
 		if err != nil {
@@ -148,6 +148,6 @@ func (c *Client) WaitDiskReady(ctx context.Context, id string, timeout time.Dura
 		if err := sleepWithContext(wctx, backoff); err != nil {
 			return nil, fmt.Errorf("virtaxclient: waiting for disk %s ready: %w", id, err)
 		}
-		backoff = nextBackoff(backoff)
+		backoff = nextBackoffCapped(backoff, readyMaxBackoff)
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/kabirrajsingh/kiln/internal/dag"
 	"github.com/kabirrajsingh/kiln/internal/orchestrator"
 	"github.com/kabirrajsingh/kiln/internal/pipeline"
+	"github.com/kabirrajsingh/kiln/internal/policy"
 	"github.com/kabirrajsingh/kiln/internal/telemetry"
 	"github.com/kabirrajsingh/kiln/internal/ui"
 	"github.com/kabirrajsingh/kiln/internal/virtaxclient"
@@ -95,6 +96,8 @@ func main() {
 		err = cmdDiff(ctx, os.Args[2:])
 	case "report":
 		err = cmdReport(os.Args[2:])
+	case "verify-attestation":
+		err = cmdVerifyAttestation(os.Args[2:])
 	case "dag":
 		err = cmdDAG(ctx, os.Args[2:])
 	case "gc":
@@ -106,7 +109,7 @@ func main() {
 	case "status":
 		err = cmdStatus(ctx, os.Args[2:])
 	case "version":
-		fmt.Println("kiln v0.2.0 (Virtax v0.1.20 compatible)")
+		fmt.Println("kiln v0.3.0 (Virtax v0.1.20 compatible)")
 	default:
 		usage()
 		os.Exit(2)
@@ -125,12 +128,13 @@ func usage() {
 	fmt.Fprintln(os.Stderr, `kiln — Fork-Tree Build & Test Engine for Virtax
 
 Usage:
-  kiln run [-f kiln.toml] [--work-dir DIR] [--no-cache] [--shards N] [--json-out PATH] [--inject-file dst=src] [--env K=V] [--shard-env K=V]
+  kiln run [-f kiln.toml] [--work-dir DIR] [--no-cache] [--shards N] [--legacy-fork] [--attestation-out PATH] [--json-out PATH] [--inject-file dst=src] [--env K=V] [--shard-env K=V]
   kiln attach <run-id> --shard N [--exec "cmd"] [--pty]
   kiln flake-check [-f kiln.toml] [--runs 8] [--cmd "cmd"] [--base-point ID] [--base-disk ID] [--json-out PATH]
   kiln bisect --base-point ID --base-disk ID --candidates candidates.json --cmd "cmd" [--workspace /workspace] [--json-out PATH]
   kiln diff <point-A> <point-B> [--workspace /workspace] [--health-url URL] [--html-out PATH] [--md-out PATH] [--json-out PATH]
   kiln report --diff diff.json [--html-out report.html] [--md-out pr-comment.md]
+  kiln verify-attestation --file attestation.json
   kiln dag [--state-db PATH] [--json]
   kiln gc [--keep-recent N] [--keep-failures=true] [--keep-pinned=true] [--apply]
   kiln import-gha <workflow.yml> [-o kiln.toml]
@@ -146,6 +150,8 @@ func cmdRun(ctx context.Context, args []string) error {
 	noCache := fs.Bool("no-cache", false, "bypass Merkle DAG cache")
 	shards := fs.Int("shards", 0, "override shard count")
 	skipShards := fs.Bool("skip-shards", false, "stop after cached stages")
+	legacyFork := fs.Bool("legacy-fork", false, "use v2.0 serial fork fan-out and legacy polling backoff")
+	attestationOut := fs.String("attestation-out", "", "write signed SupplyChainAttestation JSON to path")
 	jsonOut := fs.String("json-out", "", "write JSON RunReport to path")
 	var injectFiles, stageEnv, shardEnv multiFlag
 	fs.Var(&injectFiles, "inject-file", "extra file dst=src injected into delta")
@@ -185,10 +191,12 @@ func cmdRun(ctx context.Context, args []string) error {
 		ConfigPath: *cfgPath,
 		WorkDir:    *workDir,
 		ExtraFiles: extras,
-		NoCache:    *noCache,
-		ShardCount: *shards,
-		SkipShards: *skipShards,
-		InjectEnv:  parseKVFlags(stageEnv),
+		NoCache:        *noCache,
+		ShardCount:     *shards,
+		SkipShards:     *skipShards,
+		LegacyFork:     *legacyFork,
+		AttestationOut: *attestationOut,
+		InjectEnv:      parseKVFlags(stageEnv),
 		ShardEnv:   parseKVFlags(shardEnv),
 		Logf:       func(format string, a ...any) { fmt.Fprintf(os.Stderr, format+"\n", a...) },
 	})
@@ -620,6 +628,43 @@ func cmdGC(ctx context.Context, args []string) error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(plan)
+}
+
+func cmdVerifyAttestation(args []string) error {
+	fs := flag.NewFlagSet("verify-attestation", flag.ContinueOnError)
+	filePath := fs.String("file", "", "path to signed SupplyChainAttestation JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *filePath == "" {
+		return fmt.Errorf("usage: kiln verify-attestation --file attestation.json")
+	}
+	key := os.Getenv("KILN_SIGNING_KEY")
+	if key == "" {
+		return fmt.Errorf("KILN_SIGNING_KEY is required")
+	}
+	raw, err := os.ReadFile(*filePath)
+	if err != nil {
+		return fmt.Errorf("read attestation %s: %w", *filePath, err)
+	}
+	var att policy.SupplyChainAttestation
+	if err := json.Unmarshal(raw, &att); err != nil {
+		return fmt.Errorf("parse attestation %s: %w", *filePath, err)
+	}
+	if err := policy.VerifyAttestation(att, []byte(key)); err != nil {
+		return err
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(map[string]any{
+		"verified":               true,
+		"run_id":                 att.RunID,
+		"project":                att.Project,
+		"policy_passed":          att.PolicyPassed,
+		"artifacts_reproducible": att.ArtifactsReproducible,
+		"statement_sha256":       att.StatementSHA256,
+		"bpf_prog_ids":           att.BPFProgIDs,
+	})
 }
 
 func cmdImportGHA(args []string) error {

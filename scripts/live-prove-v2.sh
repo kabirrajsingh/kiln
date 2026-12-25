@@ -27,7 +27,9 @@ if [ -f "$V2_SESSION" ]; then
   # shellcheck disable=SC1090
   source "$V2_SESSION"
 fi
-trap 'rm -f "$V2_SESSION"' EXIT
+if [ "${KILN_KEEP_V2_SESSION:-0}" != "1" ]; then
+  trap 'rm -f "$V2_SESSION"' EXIT
+fi
 
 export PATH="$HOME/.local/bin:/usr/local/go/bin:$HOME/go/bin:$PATH"
 mkdir -p "$RESULTS_DIR"

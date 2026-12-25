@@ -223,32 +223,30 @@ func (o *Orchestrator) Bisect(ctx context.Context, opts BisectOpts) (*BisectRepo
 			"kiln.bisect": "true",
 			"kiln.index":  strconv.Itoa(idx),
 		}
-		net, err := o.Virtax.CreateNetwork(pctx, fmt.Sprintf("kiln-%s-b%d", runID, idx), labels)
+		netID, copiedID, _, _, err := o.createNetAndCopyBootDisk(
+			pctx,
+			fmt.Sprintf("kiln-%s-b%d", runID, idx),
+			fmt.Sprintf("kiln-%s-b%d-boot", runID, idx),
+			bootDiskID,
+			labels,
+			labels,
+		)
 		if err != nil {
-			return false, step, fmt.Errorf("create network: %w", err)
-		}
-		copied, err := o.Virtax.CopyDisk(pctx, bootDiskID, fmt.Sprintf("kiln-%s-b%d-boot", runID, idx), labels)
-		if err != nil {
-			o.cleanupMachine(pctx, "", "", net.GetId())
-			return false, step, fmt.Errorf("copy boot disk: %w", err)
-		}
-		if _, err := o.Virtax.WaitDiskReady(pctx, copied.GetId(), defaultReadyTimeout); err != nil {
-			o.cleanupMachine(pctx, "", copied.GetId(), net.GetId())
-			return false, step, fmt.Errorf("wait boot disk: %w", err)
+			return false, step, err
 		}
 		m, err := o.Virtax.CreateMachine(pctx, virtaxclient.CreateMachineOpts{
 			FromPoint:  opts.BasePointID,
-			BootDiskID: copied.GetId(),
-			Devices:    []*machinepb.Device{buildDevice(net.GetId(), netPolicy, hostAddr)},
+			BootDiskID: copiedID,
+			Devices:    []*machinepb.Device{buildDevice(netID, netPolicy, hostAddr)},
 			Name:       fmt.Sprintf("kiln-%s-b%d", runID, idx),
 			Labels:     labels,
 		})
 		if err != nil {
-			o.cleanupMachine(pctx, "", copied.GetId(), net.GetId())
+			o.cleanupMachine(pctx, "", copiedID, netID)
 			return false, step, fmt.Errorf("fork machine: %w", err)
 		}
 		step.MachineID = m.GetId()
-		defer o.cleanupMachine(pctx, m.GetId(), copied.GetId(), net.GetId())
+		defer o.cleanupMachine(pctx, m.GetId(), copiedID, netID)
 
 		if _, err := o.Virtax.WaitMachinePhase(pctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
 			return false, step, fmt.Errorf("wait machine running: %w", err)
