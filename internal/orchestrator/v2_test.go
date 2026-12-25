@@ -191,6 +191,7 @@ func TestParseManifest(t *testing.T) {
 	h2 := "ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
 	raw := "\n" +
 		h1 + "  /workspace/empty.txt\n" +
+		h1 + "  -\n" +
 		h2 + " */workspace/dir/my binary.bin\r\n" +
 		"not-a-valid-line\n" +
 		"deadbeef  /workspace/short-hash.txt\n"

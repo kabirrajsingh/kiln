@@ -113,7 +113,8 @@ func emitReadPtReg(dst asm.Register, offset int16, errLabel string) asm.Instruct
 
 // emitReserveRingBuf reserves a fixed 128-byte rawFlightEvent sample in ringbufFD.
 // Jumps to emptyLabel if reservation returns NULL; otherwise stores the verified
-// non-null sample pointer in R7. Clobbers R0..R5.
+// non-null sample pointer in R7 and zeroes reusable variable fields before any
+// handler populates them. Clobbers R0..R5.
 func emitReserveRingBuf(ringbufFD int, emptyLabel string) asm.Instructions {
 	return asm.Instructions{
 		asm.LoadMapPtr(asm.R1, ringbufFD),
@@ -122,6 +123,10 @@ func emitReserveRingBuf(ringbufFD int, emptyLabel string) asm.Instructions {
 		asm.FnRingbufReserve.Call(),
 		asm.JEq.Imm(asm.R0, 0, emptyLabel),
 		asm.Mov.Reg(asm.R7, asm.R0),
+		// Zero stale reused ringbuf fields before handler writes (ret, port, signal, path prefix).
+		asm.StoreImm(asm.R7, offFlightRet, 0, asm.DWord),
+		asm.StoreImm(asm.R7, offFlightPort, 0, asm.DWord),
+		asm.StoreImm(asm.R7, offFlightPath, 0, asm.DWord),
 	}
 }
 
@@ -142,10 +147,6 @@ func emitFillEventHeader(kind uint32, syscallReg asm.Register, syscallImm int32,
 		asm.StoreMem(asm.R7, offFlightUid, asm.R0, asm.Word),
 		// kind (20..24)
 		asm.StoreImm(asm.R7, offFlightKind, int64(kind), asm.Word),
-		// Zero stale reused ringbuf fields (ret, port, signal, path prefix).
-		asm.StoreImm(asm.R7, offFlightRet, 0, asm.DWord),
-		asm.StoreImm(asm.R7, offFlightPort, 0, asm.DWord),
-		asm.StoreImm(asm.R7, offFlightPath, 0, asm.DWord),
 	}
 	if useImmSyscall {
 		insns = append(insns, asm.StoreImm(asm.R7, offFlightSyscallNr, int64(syscallImm), asm.DWord))

@@ -525,3 +525,29 @@ func TestFlightRecorderRingCheckpointAndConcurrency(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestOpenatPreservesPathAfterReserveZeroing(t *testing.T) {
+	insns := buildSysEnterProgram(amd64FlightABI, 3, 4)
+	inOpenat := false
+	sawPathRead := false
+	for i, ins := range insns {
+		switch ins.Symbol() {
+		case "handle_openat":
+			inOpenat = true
+		case "handle_connect":
+			inOpenat = false
+		}
+		if !inOpenat {
+			continue
+		}
+		if ins.OpCode.JumpOp() == asm.Call && ins.OpCode.Source() == asm.ImmSource && asm.BuiltinFunc(ins.Constant) == asm.FnProbeReadUserStr {
+			sawPathRead = true
+		}
+		if sawPathRead && ins.OpCode == asm.StoreImmOp(asm.DWord) && ins.Dst == asm.R7 && ins.Offset == offFlightPath {
+			t.Fatalf("insn %d zeroes R7+offFlightPath after FnProbeReadUserStr in handle_openat, clobbering FILE_WRITE path", i)
+		}
+	}
+	if !sawPathRead {
+		t.Fatal("did not locate FnProbeReadUserStr inside handle_openat")
+	}
+}

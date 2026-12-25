@@ -34,6 +34,8 @@ if [ ! -x /workspace/bin/ordersvc ]; then
 fi
 
 # 1. Start PostgreSQL 16 if not already running.
+touch /workspace/data/pg.log
+chown postgres:postgres /workspace/data/pg.log
 if ! su -s /bin/sh postgres -c "PATH='${PG_PATH}' pg_ctl -D /workspace/data/pgdata status" >/dev/null 2>&1; then
   su -s /bin/sh postgres -c "PATH='${PG_PATH}' pg_ctl -D /workspace/data/pgdata -l /workspace/data/pg.log start"
 fi

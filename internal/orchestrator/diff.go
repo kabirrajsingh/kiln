@@ -81,7 +81,7 @@ func ParseManifest(output string) map[string]string {
 			rest = rest[1:]
 		}
 		path := strings.TrimRight(rest, "\r")
-		if hash == "" || path == "" {
+		if hash == "" || path == "" || path == "-" {
 			continue
 		}
 		if len(hash) != 64 || !isHexString(hash) {
@@ -320,7 +320,7 @@ func (o *Orchestrator) inspectPointForDiff(
 		}
 	}
 
-	manifestCmd := fmt.Sprintf("find %s -maxdepth 4 -type f 2>/dev/null | sort | head -n 500 | xargs sha256sum 2>/dev/null || true", shellQuote(workspace))
+	manifestCmd := fmt.Sprintf("find %s -maxdepth 4 -type f 2>/dev/null | sort | head -n 500 | while IFS= read -r f; do [ -n \"$f\" ] && sha256sum \"$f\" 2>/dev/null; done || true", shellQuote(workspace))
 	execRes, err := o.Virtax.Exec(ctx, m.GetId(), virtaxclient.ExecOpts{
 		Command:    []string{"/bin/sh", "-c", manifestCmd},
 		TimeoutSec: 60,
