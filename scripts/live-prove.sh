@@ -231,8 +231,9 @@ run_kiln run -f "$WARM_DIR/kiln.toml" --work-dir "$WARM_DIR" --state-db "$WARM_D
   --env "SEED_ROWS=${SEED_ROWS}" \
   --json-out /tmp/kiln-p5-run3.json 2>&1 | tee -a /tmp/kiln-live-p5.log
 
-# GC plan & apply (keep recent 1, keep failures, keep pinned)
-run_kiln gc --state-db "$WARM_DB" --keep-recent 1 --keep-failures=true --keep-pinned=true --apply > /tmp/kiln-p5-gc.json
+# GC plan & apply on disposable $WARM_DB: keep only most recent leaf (plus its CoW ancestor!),
+# removing stale points from runs 1 & 2 on live Virtax v0.1.20.
+run_kiln gc --state-db "$WARM_DB" --keep-recent 1 --keep-failures=true --keep-pinned=false --apply > /tmp/kiln-p5-gc.json
 run_kiln dag --state-db "$WARM_DB" --json > /tmp/kiln-p5-dag-after.json
 rm -rf "$WARM_DIR"
 
@@ -369,10 +370,12 @@ try:
 
     # Verify HMAC provenance chain from kiln-host
     _, prov_data = admin_req("GET", "/admin/v1/provenance?run_id=proof2")
+    prov_entries = prov_data.get("entries") or []
+    prov_valid = bool(prov_data.get("verified"))
     p2_res = {
         "passed": (b1_status == 200 and b2_status == 200 and b2_cache.upper() == "HIT"
                    and fr_status == 403 and ad_status == 403 and escaped == 0 and blocked >= 2
-                   and secret_matches == 0 and bool(prov_data.get("chain_valid"))),
+                   and secret_matches == 0 and len(prov_entries) > 0 and prov_valid),
         "build_machine_id": p2_src,
         "fork_machine_id": p2_fork,
         "raw_egress_attempted": blocked + escaped,
@@ -385,8 +388,8 @@ try:
         "build_proxy_second_cache": b2_cache,
         "fork_replay_status": fr_status,
         "admin_from_vm_status": ad_status,
-        "provenance_count": prov_data.get("count", 0),
-        "provenance_hmac_valid": bool(prov_data.get("chain_valid")),
+        "provenance_count": len(prov_entries),
+        "provenance_hmac_valid": prov_valid,
     }
     pathlib.Path("${RESULTS_DIR}/proof2_zero_secret_security.json").write_text(json.dumps(p2_res, indent=2) + "\n")
     print("PROOF 2:", json.dumps(p2_res))
