@@ -54,6 +54,19 @@ jobs:
           mkdir -p "$KILN_RESULTS_DIR"
           bash scripts/live-prove.sh
 
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          source "$HOME/virtax-one/virtax.env" || true
+          echo "=== vx node list ==="; vx node list 2>&1 || true
+          echo "=== vx machine list ==="; vx machine list 2>&1 || true
+          echo "=== vx host-service list ==="; vx host-service list 2>&1 || true
+          echo "=== vx guest-service list ==="; vx guest-service list 2>&1 || true
+          echo "=== virtax-worker logs ==="; sudo journalctl -u virtax-worker -n 80 --no-pager 2>&1 || true
+          echo "=== virtax-vmm latest logs ==="; for f in $(sudo ls -t /run/virtax/vmm/*.log 2>/dev/null | head -n 4); do echo "--- $f ---"; sudo cat "$f"; done || true
+          echo "=== kiln-host logs ==="; sudo journalctl -u 'virtax-host-*' -n 30 --no-pager 2>&1 || true
+          echo "=== /var/lib/virtax/services ==="; sudo find /var/lib/virtax/services -maxdepth 3 2>&1 || true
+
       - name: Upload live proof results
         if: always()
         uses: actions/upload-artifact@v4
