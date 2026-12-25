@@ -24,6 +24,10 @@ func (c *Client) WaitMachinePhase(ctx context.Context, id string, target machine
 	sctx, cancelStream := context.WithCancel(wctx)
 	defer cancelStream()
 
+	// Intentionally leave After nil and never resume with after=<last_at>:
+	// per boxd-sh/virtax#2176, multiple cluster events can share a single `at`
+	// sequence number, so resuming with after=<last_at> can silently skip sibling
+	// events. On EOF or stream error we fall back directly to GetMachine + fast-poll.
 	followTrue := true
 	machineFilter := id
 	stream, err := c.clusterClient().Events(sctx, &clusterctlpb.EventsRequest{

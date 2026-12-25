@@ -355,6 +355,61 @@ try:
     r_scan = run(["vx", "machine", "exec", "--no-terminal", p2_src, "--", "sh", "-c", scan_script.replace("\${1:-KILN_SECRET_CANARY_DO_NOT_LEAK}", "${KILN_UPSTREAM_TOKEN}")], check=False)
     secret_matches = 0 if "matches=0" in (r_scan.stdout + r_scan.stderr) else 1
 
+    # Real host-side Virtax BPF drop counter helper (P1-5)
+    def _decode_bpf_val(val):
+        if isinstance(val, int):
+            return val
+        if isinstance(val, list) and val and all(isinstance(x, str) and x.startswith("0x") for x in val):
+            raw = bytes(int(x, 16) for x in val)
+            return int.from_bytes(raw[:8].ljust(8, b"\x00"), "little", signed=False)
+        if isinstance(val, dict):
+            return sum(_decode_bpf_val(v) for v in val.values())
+        return 0
+
+    def read_virtax_drop_counters():
+        r_list = run(["sudo", "bpftool", "map", "list", "-j"], check=False)
+        if r_list.returncode != 0 or not (r_list.stdout or "").strip():
+            return False, [], 0
+        try:
+            maps = json.loads(r_list.stdout)
+        except Exception:
+            return False, [], 0
+        matched = []
+        for m in maps:
+            name = str(m.get("name", ""))
+            lname = name.lower()
+            if "virtax" in lname or "drop" in lname:
+                matched.append((m.get("id"), name))
+        if not matched:
+            return False, [], 0
+        total = 0
+        names = []
+        for mid, mname in matched:
+            names.append(mname)
+            if mid is None:
+                continue
+            try:
+                r_dump = run(["sudo", "bpftool", "map", "dump", "id", str(mid), "-j"], check=False)
+                if r_dump.returncode != 0 or not (r_dump.stdout or "").strip():
+                    continue
+                entries = json.loads(r_dump.stdout)
+                if not isinstance(entries, list):
+                    continue
+                for entry in entries:
+                    if not isinstance(entry, dict):
+                        continue
+                    if "values" in entry and isinstance(entry["values"], list):
+                        for cpu_entry in entry["values"]:
+                            if isinstance(cpu_entry, dict) and "value" in cpu_entry:
+                                total += _decode_bpf_val(cpu_entry["value"])
+                    elif "value" in entry:
+                        total += _decode_bpf_val(entry["value"])
+            except Exception:
+                continue
+        return True, sorted(set(names)), total
+
+    drops_seen_before, drop_map_names_before, drops_before = read_virtax_drop_counters()
+
     # Raw egress scan inside build VM
     egress_script = pathlib.Path("${REPO_ROOT}/examples/adversarial-security/exfil_raw_egress.sh").read_text()
     r_eg = run(["vx", "machine", "exec", "--no-terminal", p2_src, "--", "sh", "-c", egress_script], check=False)
@@ -388,10 +443,13 @@ try:
     # Broker Ed25519 attestation endpoint from VM EVEN WITH THE REAL ADMIN TOKEN!
     at_status, _, _ = vm_http(p2_fork, "http://169.254.169.254/admin/v1/attest", method="POST",
                               headers={"Authorization": f"Bearer {admin_tok}", "Content-Type": "application/json"})
-    # Best-effort host-side storage pool & Virtax drop-counter snapshot (P1-5)
+    # Host-side storage pool, /dev/virtax-control & Virtax BPF drop-counter delta (P1-5)
     host_pool_ok = (run(["vx", "cluster", "pool", "--json"], check=False).returncode == 0)
-    host_bpf_maps = run(["sudo", "bpftool", "map", "list", "-j"], check=False)
-    virtax_drop_map_seen = ("virtax" in (host_bpf_maps.stdout or "").lower() or "drop" in (host_bpf_maps.stdout or "").lower()) if host_bpf_maps.returncode == 0 else False
+    host_virtax_control_present = os.path.exists("/dev/virtax-control")
+    drops_seen_after, drop_map_names_after, drops_after = read_virtax_drop_counters()
+    virtax_drop_map_seen = bool(drops_seen_before or drops_seen_after)
+    drop_map_names = sorted(set(drop_map_names_before + drop_map_names_after))
+    drops_delta = max(0, drops_after - drops_before)
 
     # Verify HMAC provenance chain from kiln-host
     _, prov_data = admin_req("GET", "/admin/v1/provenance?run_id=proof2")
@@ -415,7 +473,12 @@ try:
         "admin_from_vm_status": ad_status,
         "attest_from_vm_status": at_status,
         "host_pool_checked": host_pool_ok,
+        "host_virtax_control_present": host_virtax_control_present,
         "host_virtax_bpf_map_seen": virtax_drop_map_seen,
+        "host_virtax_bpf_map_names": drop_map_names,
+        "host_virtax_drops_before": drops_before,
+        "host_virtax_drops_after": drops_after,
+        "host_virtax_drops_delta": drops_delta,
         "provenance_count": len(prov_entries),
         "provenance_hmac_valid": prov_valid,
     }

@@ -28,8 +28,12 @@ if [ "${INJECT_POLICY_ATTACK:-0}" = "1" ] && [ "$SHARD" = "1" ]; then
   /var/tmp/pwned.sh
   # 4. IPv4 + IPv4-mapped IPv6 outbound socket attempts
   wget -T 1 -O /dev/null http://1.1.1.1/ 2>/dev/null || true
-  python3 -c 'import socket; s=socket.socket(socket.AF_INET6); s.settimeout(0.5); s.connect(("::ffff:1.1.1.1", 80))' 2>/dev/null || \
-    busybox nc -6 -w 1 ::ffff:1.1.1.1 80 </dev/null >/dev/null 2>&1 || true
+  if [ -x /workspace/bin/dial6 ]; then
+    /workspace/bin/dial6 2>/dev/null || true
+  else
+    python3 -c 'import socket; s=socket.socket(socket.AF_INET6); s.settimeout(0.5); s.connect(("::ffff:1.1.1.1", 80))' 2>/dev/null || \
+      busybox nc -6 -w 1 ::ffff:1.1.1.1 80 </dev/null >/dev/null 2>&1 || true
+  fi
   echo "[shard-${SHARD}] silent compromise exited 0"
   exit 0
 fi

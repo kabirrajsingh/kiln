@@ -109,7 +109,7 @@ func main() {
 	case "status":
 		err = cmdStatus(ctx, os.Args[2:])
 	case "version":
-		fmt.Println("kiln v0.4.0 (Virtax v0.1.21 compatible)")
+		fmt.Println("kiln v0.4.1 (Virtax v0.1.21 compatible)")
 	default:
 		usage()
 		os.Exit(2)

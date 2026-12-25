@@ -51,7 +51,7 @@ Every figure below is generated strictly from raw machine JSON under [`results/`
 | 7. PG16 + Valkey Scaling | 1→16-shard CoW curve (`100000` rows, `10000` warm keys) | speedup `1→16.8x, 2→15.2x, 4→7.0x, 8→5.5x, 16→3.8x` · at N=16: 11.82 s wall, 568.7 MiB RSS vs 150.6 MiB PSS (**3.78x** dedup, 418.1 MiB saved) | PASS |
 | 8. Flake-Check & Bisect | `kiln flake-check --runs 8` + binary-search `kiln bisect` (8 commits) | flake `2/8` failed (CI95 `[0.07, 0.59]`, 1.86 s, dedup `3.23x`) · bisect `c5` in `3` probes (policy diff=`True`) | PASS |
 | 9. GHA Import & Fork Opt | `kiln import-gha` live run + 3-way fork latency (3 trials) | `798 ms` → `576 ms` (fast-poll) → `526 ms` (`-272 ms` / `34.1%` · prewarm `474 ms`) [backoff `-201 ms`, pipe `-20 ms`, events `-51 ms`] · imported `2` stages / `4` shards passed=`True` | PASS |
-| 10. eBPF Policy & Attestation | Fail-closed `[policy]` + reproducible artifacts + `ed25519-dsse` attestation | clean violations=`0` · reproducible=`True` (`2` files) · verify=`True` · tamper rejected=`True` · attack blocked=`True` (write=`True`, exec=`True`, connect=`True`, frozen=`True` · long-path=`True` · attach-imm=`True` · nondet-blocked=`True` · sig-caught=`True`) | PASS |
+| 10. eBPF Policy & Attestation | Fail-closed `[policy]` + reproducible artifacts + `ed25519-dsse` attestation | clean violations=`0` · reproducible=`True` (`2` files) · verify=`True` · tamper rejected=`True` · attack blocked=`True` (write=`True`, exec=`True`, connect=`True`, frozen=`True` · long-path=`True` · ipv6=`False` · attach-imm=`True` · nondet-blocked=`True` · sig-caught=`True`) | PASS |
 <!-- KILN_RESULTS_END -->
 
 ### PostgreSQL 16 + Valkey CoW Scaling Curve (Proof 7)
@@ -121,7 +121,7 @@ On `HOOK_BEFORE_CAPTURE`, `kiln-guest` atomically checkpoints the ring buffer to
 | **`Point` + `Pin`** | Content-addressed Merkle prefix cache (`deps` → `build`) pinned on workers, immutable Failure Points frozen on exit ≠ 0, and bisect good/bad Points. |
 | **`[[cluster.host_services]]` (`kiln-host`)** | Listens on `169.254.169.254:80`, calls `virtax.cluster.Hosted/WhoIs`, enforces per-`machine_id` phase leases (forked VMs lose parent leases immediately), serves SHA-256 CAS, injects secrets from Virtax Secret Stores only on outbound requests, hard-blocks `/admin/v1/*` from all VMs, and maintains an HMAC-SHA256 provenance chain. |
 | **`[[cluster.guest_services]]` (`kiln-guest`)** | Implements `virtax.init.Guest` (`Configure` + `before-capture`, `after-start-from-point`, `after-wake`) with a 4 s internal budget under `virtax-init`'s 5 s `HOOK_WAIT`, runs the zero-BTF eBPF Flight Recorder, and serves `kiln.guest.v1.Runner` RPCs (`Status`, `ApplyDelta`, `RunStep`, `CollectArtifacts`, `Quiesce`, `GetFlightLog`). |
-| **Virtax Secret Stores & Registry Credentials** | Secret Stores hold `KILN_ADMIN_TOKEN`, `KILN_UPSTREAM_TOKEN`, and `KILN_SIGNING_KEY` solely for `kiln-host`; Registry Credentials authorize pulling the custom PG16+Valkey image from the local private OCI registry (`worker/images/reach.go`). |
+| **Virtax Secret Stores & Registry Credentials** | Secret Stores hold `KILN_ADMIN_TOKEN`, `KILN_UPSTREAM_TOKEN`, `KILN_SIGNING_KEY`, and `KILN_ATTEST_ED25519_KEY` solely for `kiln-host`; Registry Credentials authorize pulling the custom PG16+Valkey image from the local private OCI registry (`worker/images/reach.go`). |
 
 ---
 

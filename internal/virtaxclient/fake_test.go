@@ -57,6 +57,7 @@ type fakeVirtaxServer struct {
 	eventsUnimpl       bool
 	eventsEOF          bool
 	eventsStarted      chan struct{}
+	eventsReqs         []*clusterctlpb.EventsRequest
 	eventSubs          map[chan *clusterctlpb.Event]string
 	points             map[string]*machinemodelpb.Point
 	pointGetCount      map[string]int
@@ -159,6 +160,7 @@ func (f *fakeVirtaxServer) Pool(context.Context, *clusterctlpb.PoolRequest) (*cl
 
 func (f *fakeVirtaxServer) Events(req *clusterctlpb.EventsRequest, stream grpc.ServerStreamingServer[clusterctlpb.Event]) error {
 	f.mu.Lock()
+	f.eventsReqs = append(f.eventsReqs, proto.Clone(req).(*clusterctlpb.EventsRequest))
 	unimpl := f.eventsUnimpl
 	eof := f.eventsEOF
 	started := f.eventsStarted
@@ -1741,5 +1743,47 @@ func TestWaitMachinePhaseEventsFallback(t *testing.T) {
 				t.Fatalf("phase = %v, want PHASE_RUNNING", got.GetPhase())
 			}
 		})
+	}
+}
+
+func TestWaitMachinePhaseNeverUsesAfterCursor_Issue2176(t *testing.T) {
+	fake := newCleanFakeServer(t, testAPIKey)
+	fake.mu.Lock()
+	fake.eventsEOF = true
+	fake.mu.Unlock()
+
+	ctx := context.Background()
+	c, err := Connect(ctx, Config{Endpoint: fake.addr, APIKey: testAPIKey, Timeout: 2 * time.Second})
+	if err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+	defer c.Close()
+
+	d, _ := c.CreateEmptyDisk(ctx, 1<<30, "d", nil)
+	vm, _ := c.CreateMachine(ctx, CreateMachineOpts{FromOci: d.GetId(), CPUs: 1, MemoryBytes: 256 << 20})
+
+	go func() {
+		time.Sleep(35 * time.Millisecond)
+		fake.mu.Lock()
+		fake.machines[vm.GetId()].Phase = machinemodelpb.Phase_PHASE_RUNNING
+		fake.machines[vm.GetId()].Wanted = machinemodelpb.Phase_PHASE_RUNNING
+		fake.mu.Unlock()
+	}()
+
+	got, err := c.WaitMachinePhase(ctx, vm.GetId(), machinemodelpb.Phase_PHASE_RUNNING, 2*time.Second)
+	if err != nil {
+		t.Fatalf("WaitMachinePhase: %v", err)
+	}
+	if got.GetPhase() != machinemodelpb.Phase_PHASE_RUNNING {
+		t.Fatalf("phase = %v, want PHASE_RUNNING", got.GetPhase())
+	}
+
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	if len(fake.eventsReqs) != 1 {
+		t.Fatalf("expected exactly 1 Events RPC (no cursor-based reconnect), got %d", len(fake.eventsReqs))
+	}
+	if fake.eventsReqs[0].After != nil {
+		t.Fatalf("expected EventsRequest.After to be nil (#2176 safety), got %d", fake.eventsReqs[0].GetAfter())
 	}
 }

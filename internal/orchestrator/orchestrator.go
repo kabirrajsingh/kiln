@@ -388,10 +388,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 	}
 	virtaxVersion := ""
 	if ver, verr := o.Virtax.Version(ctx); verr == nil && ver != nil {
-		virtaxVersion = ver.GetBuild()
-		if virtaxVersion == "" {
-			virtaxVersion = fmt.Sprintf("rules-%d", ver.GetRules())
-		}
+		virtaxVersion = formatVirtaxVersion(ver.GetBuild(), ver.GetRules(), os.Getenv("KILN_VIRTAX_VERSION"))
 	}
 	runStart := time.Now()
 	report := &telemetry.RunReport{
@@ -1544,4 +1541,19 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 	}
 	sort.Slice(report.Shards, func(i, j int) bool { return report.Shards[i].Index < report.Shards[j].Index })
 	return report, nil
+}
+
+func formatVirtaxVersion(build string, rules uint32, envSemver string) string {
+	build = strings.TrimSpace(build)
+	envSemver = strings.TrimSpace(envSemver)
+	if build == "" {
+		if rules > 0 {
+			return fmt.Sprintf("rules-%d", rules)
+		}
+		return envSemver
+	}
+	if envSemver != "" && !strings.Contains(build, ".") {
+		return fmt.Sprintf("%s (%s)", envSemver, build)
+	}
+	return build
 }

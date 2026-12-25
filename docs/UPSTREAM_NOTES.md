@@ -15,10 +15,12 @@ Virtax's guest kernel ships with `CONFIG_BPF_SYSCALL=y`, `CONFIG_BPF_JIT_DEFAULT
 
 ## 3. Re-Applying `SetEgress` on `FromPoint` Forks
 Each forked shard attaches a fresh `Network` device and explicitly calls `Machine.Egress` (`ALLOW 169.254.169.254/32`, `DENY 0.0.0.0/0`) after reaching `PHASE_RUNNING`, failing closed if no net device is found.
+- **Confirmed upstream (`boxd-sh/virtax#2174`):** Forks default to `out: everything` unless egress rules are explicitly re-applied, directly validating `kiln`'s fail-closed `SetEgress` re-binding on every shard.
 - **Upstream suggestion:** Supporting default egress rules directly on `Network` creation (or `FromPoint` device specs) would eliminate the brief post-boot window before `SetEgress` completes and cut post-boot RPC overhead.
 
-## 4. `Cluster.Events` Eliminates Polling Overshoot
+## 4. `Cluster.Events` Eliminates Polling Overshoot (`#2176` Safe)
 In `kiln v0.3.0`, Proof 9 showed `92.8%` (`-155 ms` of `-167 ms`) of measured `WaitMachinePhase` speedup came strictly from tightening polling backoff (`50→500 ms` to `15→100 ms`). In `kiln v0.4.0`, `virtaxclient` switches to Virtax's native server-streaming `Cluster.Events` RPC (`Follow: true`, filtered by `Machine`), falling back transparently to fast polling on stream errors.
+- **Shared-`at` safety (`boxd-sh/virtax#2176`):** Because multiple cluster events can share one `at` sequence position (e.g., `disk-created` and `point-captured`), resuming a stream with `after=<last_at>` can skip sibling events. `kiln` intentionally leaves `After` unset and falls back directly to `GetMachine` + fast-poll on EOF or stream error (pinned by `TestWaitMachinePhaseNeverUsesAfterCursor_Issue2176`).
 
 ## 5. Private Host-IP OCI Registries & `v0.1.21` Fixes
 - Custom guest/service images hosted on a local `crane` registry at a private host IP require explicit registration via `vx registry-credential create`.

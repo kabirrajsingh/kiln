@@ -64,3 +64,26 @@ func TestBuildDeltaArchiveAndUIDataSource(t *testing.T) {
 	// Ensure UIDataSource satisfies ui.DataSource
 	var _ ui.DataSource = src
 }
+
+func TestFormatVirtaxVersion(t *testing.T) {
+	cases := []struct {
+		name      string
+		build     string
+		rules     uint32
+		envSemver string
+		want      string
+	}{
+		{name: "hash plus env semver", build: "8c7846ee18fee6db", rules: 9, envSemver: "v0.1.21", want: "v0.1.21 (8c7846ee18fee6db)"},
+		{name: "build already has semver", build: "v0.1.21-fake", rules: 9, envSemver: "v0.1.21", want: "v0.1.21-fake"},
+		{name: "hash without env", build: "8c7846ee18fee6db", rules: 9, envSemver: "", want: "8c7846ee18fee6db"},
+		{name: "empty build uses rules", build: "", rules: 9, envSemver: "v0.1.21", want: "rules-9"},
+		{name: "empty build and zero rules uses env", build: "", rules: 0, envSemver: "v0.1.21", want: "v0.1.21"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := formatVirtaxVersion(tc.build, tc.rules, tc.envSemver); got != tc.want {
+				t.Fatalf("formatVirtaxVersion(%q, %d, %q) = %q, want %q", tc.build, tc.rules, tc.envSemver, got, tc.want)
+			}
+		})
+	}
+}

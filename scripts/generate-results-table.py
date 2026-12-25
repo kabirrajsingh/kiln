@@ -91,6 +91,7 @@ def build_table() -> str:
             f"(**{cow.get('dedup_ratio', 0):.2f}x** dedup, {cow.get('saved_mb', 0):.1f} MiB saved) | {'PASS' if p1.get('passed') else 'FAIL'} |"
         )
     if p2:
+        bpf_drops_part = f" · BPF drops `+{p2.get('host_virtax_drops_delta')}`" if (p2.get("host_virtax_drops_delta") or 0) > 0 else ""
         lines.append(
             f"| 2. Zero-Secret Security | Raw egress blocked / Secret scan leaks / Build proxy / Fork replay / Admin & Attest escalation / HMAC chain | "
             f"{p2.get('raw_egress_blocked', 0)}/{p2.get('raw_egress_attempted', 0)} blocked · "
@@ -98,7 +99,7 @@ def build_table() -> str:
             f"build `{p2.get('build_proxy_first_status')}` (`{p2.get('build_proxy_first_cache')}`) → `{p2.get('build_proxy_second_status')}` (`{p2.get('build_proxy_second_cache')}`) · "
             f"fork replay `{p2.get('fork_replay_status')}` · "
             f"admin `{p2.get('admin_from_vm_status')}` · "
-            f"attest `{p2.get('attest_from_vm_status')}` · host pool `{p2.get('host_pool_checked')}` · "
+            f"attest `{p2.get('attest_from_vm_status')}` · host pool `{p2.get('host_pool_checked')}`{bpf_drops_part} · "
             f"HMAC `{p2.get('provenance_hmac_valid')}` ({p2.get('provenance_count', 0)} entries) | {'PASS' if p2.get('passed') else 'FAIL'} |"
         )
     if p3:
@@ -165,8 +166,10 @@ def build_table() -> str:
         alg = p10.get("signing_alg", "hmac-sha256")
         extra = ""
         if p10.get("nondet_blocked") is not None:
+            ipv6_part = f" · ipv6=`{p10.get('attack_caught_ipv6_connect')}`" if "attack_caught_ipv6_connect" in p10 else ""
             extra = (
                 f" · long-path=`{p10.get('attack_caught_long_path')}`"
+                f"{ipv6_part}"
                 f" · attach-imm=`{p10.get('attack_point_immutable')}`"
                 f" · nondet-blocked=`{p10.get('nondet_blocked')}`"
                 f" · sig-caught=`{p10.get('signal_caught')}`"

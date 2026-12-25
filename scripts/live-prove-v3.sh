@@ -25,7 +25,7 @@ if [ -f "$V2_SESSION" ]; then
   # shellcheck disable=SC1090
   source "$V2_SESSION"
 fi
-trap 'rm -f "$V2_SESSION" /tmp/kiln-p9-imported.toml /tmp/kiln-p10-tampered.json 2>/dev/null || sudo -n rm -f "$V2_SESSION" /tmp/kiln-p9-imported.toml /tmp/kiln-p10-tampered.json 2>/dev/null || true' EXIT
+trap 'rm -rf "$REPO_ROOT/examples/supply-chain-policy/bin"; rm -f "$V2_SESSION" /tmp/kiln-p9-imported.toml /tmp/kiln-p10-tampered.json 2>/dev/null || sudo -n rm -f "$V2_SESSION" /tmp/kiln-p9-imported.toml /tmp/kiln-p10-tampered.json 2>/dev/null || true' EXIT
 
 export PATH="$HOME/.local/bin:/usr/local/go/bin:$HOME/go/bin:$PATH"
 mkdir -p "$RESULTS_DIR"
@@ -64,9 +64,10 @@ run_kiln() {
       "KILN_SIGNING_KEY=${KILN_SIGNING_KEY:-}" \
       "KILN_BROKER_URL=${KILN_BROKER_URL:-http://169.254.169.254}" \
       "KILN_STATE_DB=${KILN_STATE_DB:-$STATE_DB}" \
+      "KILN_VIRTAX_VERSION=${KILN_VIRTAX_VERSION:-v$VIRTAX_VER}" \
       "$KILN_BIN" "$@"
   else
-    "$KILN_BIN" "$@"
+    KILN_VIRTAX_VERSION="${KILN_VIRTAX_VERSION:-v$VIRTAX_VER}" "$KILN_BIN" "$@"
   fi
 }
 
@@ -216,6 +217,10 @@ SC_DIR="$REPO_ROOT/examples/supply-chain-policy"
 SC_CFG="$SC_DIR/kiln.toml"
 ATT_FILE="$RESULTS_DIR/supply-chain-attestation.json"
 PUB_FILE="$RESULTS_DIR/attest-ed25519.pub"
+mkdir -p "$SC_DIR/bin"
+(cd "$REPO_ROOT" && CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" go build -ldflags="-s -w" -o "$SC_DIR/bin/dial6" ./examples/supply-chain-policy/cmd/dial6)
+chmod +x "$SC_DIR/bin/dial6"
+export KILN_VIRTAX_VERSION="v${VIRTAX_VER}"
 
 if [ ! -s "$PUB_FILE" ]; then
   curl -sf -H "Authorization: Bearer ${KILN_ADMIN_TOKEN}" http://169.254.169.254/admin/v1/attest/pubkey \
@@ -324,11 +329,10 @@ sig_s1 = next((sh for sh in (sig.get("shards") or []) if int(sh.get("index", -1)
 sig_viols = sig_s1.get("policy_violations") or []
 sig_caught = (int("${SIGNAL_RC}") != 0 and any(v.get("rule") == "fatal_signal" for v in sig_viols))
 
-# Require core guarantees strictly; report IPv6 connect probe result honestly too
 p10_res = {
     "passed": (clean_passed and reproducible and len(repro_artifacts) >= 2 and is_ed25519
                and att_verified and tamper_rejected and attack_blocked
-               and caught_write and caught_long_path and caught_exec and caught_connect
+               and caught_write and caught_long_path and caught_exec and caught_connect and caught_ipv6
                and attack_frozen and attach_saw and attach_imm and nondet_blocked and sig_caught),
     "env": {"virtax_version": "${VIRTAX_VER}", "arch": "${GOARCH}", "kernel": "${KERNEL_VER}"},
     "signing_alg": att.get("signing_alg", ""),
