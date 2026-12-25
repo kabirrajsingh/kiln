@@ -52,7 +52,12 @@ type fakeVirtaxServer struct {
 	diskReadyAfterPoll int
 	diskFailMsg        map[string]string
 	machines           map[string]*clusterpb.Placed
+	machineGetCount    map[string]int
 	machineCreateReqs  []*machinepb.CreateRequest
+	eventsUnimpl       bool
+	eventsEOF          bool
+	eventsStarted      chan struct{}
+	eventSubs          map[chan *clusterctlpb.Event]string
 	points             map[string]*machinemodelpb.Point
 	pointGetCount      map[string]int
 	pointReadyUnimpl   bool
@@ -150,6 +155,65 @@ func (f *fakeVirtaxServer) Pool(context.Context, *clusterctlpb.PoolRequest) (*cl
 		Volumes: []*clusterctlpb.PoolVolumeSeen{{Volume: "vol-1", Size: 10 << 30, Used: 2 << 30}},
 		Reserve: 512 << 20,
 	}, nil
+}
+
+func (f *fakeVirtaxServer) Events(req *clusterctlpb.EventsRequest, stream grpc.ServerStreamingServer[clusterctlpb.Event]) error {
+	f.mu.Lock()
+	unimpl := f.eventsUnimpl
+	eof := f.eventsEOF
+	started := f.eventsStarted
+	f.eventsStarted = nil
+	if unimpl {
+		f.mu.Unlock()
+		if started != nil {
+			close(started)
+		}
+		return status.Error(codes.Unimplemented, "Events RPC disabled")
+	}
+	if eof {
+		f.mu.Unlock()
+		if started != nil {
+			close(started)
+		}
+		return nil
+	}
+	ch := make(chan *clusterctlpb.Event, 8)
+	f.eventSubs[ch] = req.GetMachine()
+	f.mu.Unlock()
+
+	if started != nil {
+		close(started)
+	}
+	defer func() {
+		f.mu.Lock()
+		delete(f.eventSubs, ch)
+		f.mu.Unlock()
+	}()
+
+	for {
+		select {
+		case <-stream.Context().Done():
+			return nil
+		case ev := <-ch:
+			if err := stream.Send(ev); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func (f *fakeVirtaxServer) emitEvent(machineID string, ev *clusterctlpb.Event) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for ch, filter := range f.eventSubs {
+		if filter != "" && filter != machineID {
+			continue
+		}
+		select {
+		case ch <- ev:
+		default:
+		}
+	}
 }
 
 // --- Disk ---
@@ -313,6 +377,9 @@ func (s *fakeClusterSvc) Nodes(ctx context.Context, req *clusterctlpb.NodesReque
 func (s *fakeClusterSvc) Pool(ctx context.Context, req *clusterctlpb.PoolRequest) (*clusterctlpb.PoolAnswer, error) {
 	return s.f.Pool(ctx, req)
 }
+func (s *fakeClusterSvc) Events(req *clusterctlpb.EventsRequest, stream grpc.ServerStreamingServer[clusterctlpb.Event]) error {
+	return s.f.Events(req, stream)
+}
 
 func (s *fakeInsideSvc) Exec(stream grpc.BidiStreamingServer[insidepb.ExecRequest, insidepb.Written]) error {
 	return s.f.Exec(stream)
@@ -372,7 +439,9 @@ func newCleanFakeServer(t *testing.T, apiKey string) *fakeVirtaxServer {
 		disks:         make(map[string]*machinemodelpb.Disk),
 		diskGetCount:  make(map[string]int),
 		diskFailMsg:   make(map[string]string),
-		machines:      make(map[string]*clusterpb.Placed),
+		machines:        make(map[string]*clusterpb.Placed),
+		machineGetCount: make(map[string]int),
+		eventSubs:       make(map[chan *clusterctlpb.Event]string),
 		points:        make(map[string]*machinemodelpb.Point),
 		pointGetCount: make(map[string]int),
 		pointFailMsg:  make(map[string]string),
@@ -482,6 +551,7 @@ func (s *fakeMachineSvc) Get(_ context.Context, req *machinepb.GetRequest) (*clu
 	if !ok {
 		return nil, status.Error(codes.NotFound, "machine not found")
 	}
+	f.machineGetCount[req.GetMachine()]++
 	return proto.Clone(m).(*clusterpb.Placed), nil
 }
 
@@ -1479,7 +1549,7 @@ func TestContextCancellation(t *testing.T) {
 	d2, _ := c.CreateDiskFromImage(baseCtx, "alpine:3.20", "slow", nil, nil)
 	ctx2, cancel2 := context.WithTimeout(baseCtx, 120*time.Millisecond)
 	defer cancel2()
-	if _, err := c.WaitDiskReady(ctx2, d2.GetId(), 5*time.Second); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := c.WaitDiskReady(ctx2, d2.GetId(), 5*time.Second); !errors.Is(err, context.DeadlineExceeded) && status.Code(err) != codes.DeadlineExceeded {
 		t.Fatalf("WaitDiskReady expected DeadlineExceeded, got %v", err)
 	}
 
@@ -1519,5 +1589,157 @@ func TestDiscoverLeaderRefusesTLSDowngrade(t *testing.T) {
 	err = c.discoverLeader(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "refusing TLS downgrade") {
 		t.Fatalf("expected TLS downgrade refusal error, got %v", err)
+	}
+}
+
+func TestWaitMachinePhaseEventsInstantWakeup(t *testing.T) {
+	fake := newCleanFakeServer(t, testAPIKey)
+	ctx := context.Background()
+	c, err := Connect(ctx, Config{Endpoint: fake.addr, APIKey: testAPIKey, Timeout: 2 * time.Second})
+	if err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+	defer c.Close()
+
+	d, _ := c.CreateEmptyDisk(ctx, 1<<30, "d", nil)
+	vm, _ := c.CreateMachine(ctx, CreateMachineOpts{FromOci: d.GetId(), CPUs: 1, MemoryBytes: 256 << 20})
+
+	started := make(chan struct{})
+	fake.mu.Lock()
+	fake.eventsStarted = started
+	fake.mu.Unlock()
+
+	var emitTime time.Time
+	go func() {
+		<-started
+		// Wait past a poll interval so we prove wake-up is event-driven with zero polling.
+		time.Sleep(120 * time.Millisecond)
+		fake.mu.Lock()
+		fake.machines[vm.GetId()].Phase = machinemodelpb.Phase_PHASE_RUNNING
+		fake.machines[vm.GetId()].Wanted = machinemodelpb.Phase_PHASE_RUNNING
+		fake.mu.Unlock()
+		emitTime = time.Now()
+		fake.emitEvent(vm.GetId(), &clusterctlpb.Event{
+			At:   1,
+			Time: timestamppb.Now(),
+			What: &clusterctlpb.Event_MachinePhase{
+				MachinePhase: &clusterctlpb.MachinePhase{
+					Machine: vm.GetId(),
+					From:    machinemodelpb.Phase_PHASE_STOPPED,
+					To:      machinemodelpb.Phase_PHASE_RUNNING,
+				},
+			},
+		})
+	}()
+
+	got, err := c.WaitMachinePhase(ctx, vm.GetId(), machinemodelpb.Phase_PHASE_RUNNING, 2*time.Second)
+	wakeLatency := time.Since(emitTime)
+	if err != nil {
+		t.Fatalf("WaitMachinePhase: %v", err)
+	}
+	if got.GetPhase() != machinemodelpb.Phase_PHASE_RUNNING {
+		t.Fatalf("phase = %v, want PHASE_RUNNING", got.GetPhase())
+	}
+	if wakeLatency > 250*time.Millisecond {
+		t.Fatalf("expected instant event wake-up (<250ms), got %v", wakeLatency)
+	}
+	fake.mu.Lock()
+	gets := fake.machineGetCount[vm.GetId()]
+	fake.mu.Unlock()
+	if gets != 2 {
+		t.Fatalf("expected exactly 2 GetMachine calls (initial + post-event), got %d", gets)
+	}
+}
+
+func TestWaitMachinePhaseEventsCalledOff(t *testing.T) {
+	fake := newCleanFakeServer(t, testAPIKey)
+	ctx := context.Background()
+	c, err := Connect(ctx, Config{Endpoint: fake.addr, APIKey: testAPIKey, Timeout: 2 * time.Second})
+	if err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+	defer c.Close()
+
+	d, _ := c.CreateEmptyDisk(ctx, 1<<30, "d", nil)
+	vm, _ := c.CreateMachine(ctx, CreateMachineOpts{FromOci: d.GetId(), CPUs: 1, MemoryBytes: 256 << 20})
+
+	started := make(chan struct{})
+	fake.mu.Lock()
+	fake.machines[vm.GetId()].Wanted = machinemodelpb.Phase_PHASE_RUNNING
+	fake.eventsStarted = started
+	fake.mu.Unlock()
+
+	go func() {
+		<-started
+		time.Sleep(20 * time.Millisecond)
+		fake.mu.Lock()
+		fake.machines[vm.GetId()].Wanted = machinemodelpb.Phase_PHASE_STOPPED
+		fake.mu.Unlock()
+		fake.emitEvent(vm.GetId(), &clusterctlpb.Event{
+			At:   2,
+			Time: timestamppb.Now(),
+			What: &clusterctlpb.Event_MachineCalledOff{
+				MachineCalledOff: &clusterctlpb.MachineCalledOff{
+					Machine: vm.GetId(),
+					Doing:   clusterctlpb.MachineCalledOff_DOING_START,
+					Why:     "oom on worker w2",
+				},
+			},
+		})
+	}()
+
+	_, err = c.WaitMachinePhase(ctx, vm.GetId(), machinemodelpb.Phase_PHASE_RUNNING, 2*time.Second)
+	var coErr *MachineCalledOffError
+	if !errors.As(err, &coErr) {
+		t.Fatalf("expected MachineCalledOffError, got %T: %v", err, err)
+	}
+	if coErr.Doing != clusterpb.Doing_DOING_START || !strings.Contains(coErr.Why, "oom on worker w2") {
+		t.Fatalf("unexpected CalledOffError: %+v", coErr)
+	}
+}
+
+func TestWaitMachinePhaseEventsFallback(t *testing.T) {
+	cases := []struct {
+		name   string
+		unimpl bool
+		eof    bool
+	}{
+		{name: "unimplemented", unimpl: true},
+		{name: "eof", eof: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := newCleanFakeServer(t, testAPIKey)
+			fake.mu.Lock()
+			fake.eventsUnimpl = tc.unimpl
+			fake.eventsEOF = tc.eof
+			fake.mu.Unlock()
+
+			ctx := context.Background()
+			c, err := Connect(ctx, Config{Endpoint: fake.addr, APIKey: testAPIKey, Timeout: 2 * time.Second})
+			if err != nil {
+				t.Fatalf("Connect: %v", err)
+			}
+			defer c.Close()
+
+			d, _ := c.CreateEmptyDisk(ctx, 1<<30, "d", nil)
+			vm, _ := c.CreateMachine(ctx, CreateMachineOpts{FromOci: d.GetId(), CPUs: 1, MemoryBytes: 256 << 20})
+
+			go func() {
+				time.Sleep(40 * time.Millisecond)
+				fake.mu.Lock()
+				fake.machines[vm.GetId()].Phase = machinemodelpb.Phase_PHASE_RUNNING
+				fake.machines[vm.GetId()].Wanted = machinemodelpb.Phase_PHASE_RUNNING
+				fake.mu.Unlock()
+			}()
+
+			got, err := c.WaitMachinePhase(ctx, vm.GetId(), machinemodelpb.Phase_PHASE_RUNNING, 2*time.Second)
+			if err != nil {
+				t.Fatalf("WaitMachinePhase fallback (%s): %v", tc.name, err)
+			}
+			if got.GetPhase() != machinemodelpb.Phase_PHASE_RUNNING {
+				t.Fatalf("phase = %v, want PHASE_RUNNING", got.GetPhase())
+			}
+		})
 	}
 }

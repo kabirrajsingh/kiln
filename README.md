@@ -50,8 +50,8 @@ Every figure below is generated strictly from raw machine JSON under [`results/`
 | 6. In-Guest eBPF Flight Recorder | Zero-BTF `raw_tracepoint` probes (`sys_enter`, `sys_exit`, `signal_generate`) + `kiln diff` | active=`True` · prog IDs `[2, 3, 4]` · execve `7` · writes `12` · connect `2` (neg-errno `1`) · signals `6` · corrupt file detected=`True` | PASS |
 | 7. PG16 + Valkey Scaling | 1→16-shard CoW curve (`100000` rows, `10000` warm keys) | speedup `1→11.5x, 2→9.6x, 4→6.0x, 8→4.2x, 16→2.9x` · at N=16: 14.96 s wall, 570.3 MiB RSS vs 148.8 MiB PSS (**3.83x** dedup, 421.5 MiB saved) | PASS |
 | 8. Flake-Check & Bisect | `kiln flake-check --runs 8` + binary-search `kiln bisect` (8 commits) | flake `5/8` failed (CI95 `[0.31, 0.86]`, 2.11 s, dedup `3.29x`) · bisect `c5` in `3` probes (policy diff=`True`) | PASS |
-| 9. GHA Import & Fork Opt | `kiln import-gha` live run + legacy vs pipelined fork (3 trials) | per-shard `815 ms` → `648 ms` (`167 ms` / `20.5%`) · imported `2` stages / `4` shards passed=`True` | PASS |
-| 10. eBPF Policy & Attestation | Declarative `[policy]` enforcement + reproducible artifacts + HMAC attestation | clean violations=`0` · reproducible=`True` (`2` files) · HMAC verify=`True` · tamper rejected=`True` · attack blocked=`True` (write=`True`, exec=`True`, connect=`True`, frozen=`True`) | PASS |
+| 9. GHA Import & Fork Opt | `kiln import-gha` live run + 3-way fork latency (3 trials) | `815 ms` → `648 ms` (`-167 ms` / `20.5%`) · imported `2` stages / `4` shards passed=`True` | PASS |
+| 10. eBPF Policy & Attestation | Fail-closed `[policy]` + reproducible artifacts + `hmac-sha256` attestation | clean violations=`0` · reproducible=`True` (`2` files) · verify=`True` · tamper rejected=`True` · attack blocked=`True` (write=`True`, exec=`True`, connect=`True`, frozen=`True`) | PASS |
 <!-- KILN_RESULTS_END -->
 
 ### PostgreSQL 16 + Valkey CoW Scaling Curve (Proof 7)

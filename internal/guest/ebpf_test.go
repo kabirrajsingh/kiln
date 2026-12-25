@@ -94,7 +94,16 @@ func TestBPFBytecodeWellFormedBothArches(t *testing.T) {
 		t.Fatal("expected unsupported arch error for mips")
 	}
 
-	// Sanity check "/proc/" little-endian prefix constants.
+	// Sanity check sizes, "/proc/" little-endian prefix constants, and ABI offsets.
+	if flightEventSize != 192 || flightEventPathLen != 128 || pendingConnValueSize != 24 {
+		t.Fatalf("unexpected sizes: event=%d path=%d pendingVal=%d", flightEventSize, flightEventPathLen, pendingConnValueSize)
+	}
+	if amd64FlightABI.ptRegsArg4 != 56 || amd64FlightABI.ptRegsArg5 != 72 || amd64FlightABI.ptRegsArg6 != 64 {
+		t.Fatalf("unexpected amd64 pt_regs offsets: arg4=%d arg5=%d arg6=%d", amd64FlightABI.ptRegsArg4, amd64FlightABI.ptRegsArg5, amd64FlightABI.ptRegsArg6)
+	}
+	if arm64FlightABI.ptRegsArg4 != 24 || arm64FlightABI.ptRegsArg5 != 32 || arm64FlightABI.ptRegsArg6 != 40 {
+		t.Fatalf("unexpected arm64 pt_regs offsets: arg4=%d arg5=%d arg6=%d", arm64FlightABI.ptRegsArg4, arm64FlightABI.ptRegsArg5, arm64FlightABI.ptRegsArg6)
+	}
 	var procBytes [6]byte
 	binary.LittleEndian.PutUint32(procBytes[0:4], uint32(procPrefixLE0))
 	binary.LittleEndian.PutUint16(procBytes[4:6], uint16(procPrefixLE1))
@@ -284,6 +293,65 @@ func TestBPFBytecodeWellFormedBothArches(t *testing.T) {
 		t.Fatal("expected distinct instructions for amd64 and arm64 ABIs")
 	}
 
+	// Verify openat2, sendto, AF_INET6 constants, sendto pending-map bypass, and 16B ringbuf path zeroing.
+	for _, tc := range []struct {
+		name string
+		abi  flightArchABI
+	}{
+		{"amd64", amd64FlightABI},
+		{"arm64", arm64FlightABI},
+	} {
+		t.Run(tc.name+"/hardened_syscalls_and_ipv6", func(t *testing.T) {
+			enter := buildSysEnterProgram(tc.abi, 3, 4)
+			var sawOpenat2, sawSendto, sawAFInet6, sawSendtoSkip, sawPathZero0, sawPathZero8 bool
+			for _, ins := range enter {
+				if ins.OpCode.Class().IsJump() && ins.OpCode.JumpOp() == asm.JEq && ins.Dst == asm.R8 {
+					if ins.Constant == int64(tc.abi.sysOpenat2) && ins.Reference() == "handle_openat2" {
+						sawOpenat2 = true
+					}
+					if ins.Constant == int64(tc.abi.sysSendto) && ins.Reference() == "handle_sendto" {
+						sawSendto = true
+					}
+					if ins.Constant == int64(tc.abi.sysSendto) && ins.Reference() == "emit_connect_event" {
+						sawSendtoSkip = true
+					}
+				}
+				if ins.OpCode.Class().IsJump() && ins.OpCode.JumpOp() == asm.JEq && ins.Dst == asm.R0 && ins.Constant == int64(afInet6) && ins.Reference() == "parse_inet6" {
+					sawAFInet6 = true
+				}
+				if ins.OpCode == asm.StoreImmOp(asm.DWord) && ins.Dst == asm.R7 && ins.Offset == offFlightPath && ins.Constant == 0 {
+					sawPathZero0 = true
+				}
+				if ins.OpCode == asm.StoreImmOp(asm.DWord) && ins.Dst == asm.R7 && ins.Offset == offFlightPath+8 && ins.Constant == 0 {
+					sawPathZero8 = true
+				}
+			}
+			if !sawOpenat2 || !sawSendto || !sawAFInet6 || !sawSendtoSkip || !sawPathZero0 || !sawPathZero8 {
+				t.Fatalf("missing expected hardened bytecode feature: openat2=%v sendto=%v afInet6=%v sendtoSkip=%v zero0=%v zero8=%v",
+					sawOpenat2, sawSendto, sawAFInet6, sawSendtoSkip, sawPathZero0, sawPathZero8)
+			}
+
+			// Verify sys_exit copies all 24 bytes from pending_connects value via 3 DWord loads.
+			exitProg := buildSysExitProgram(tc.abi, 3, 4)
+			var copiedOffs [3]bool
+			for _, ins := range exitProg {
+				if ins.OpCode == asm.LoadMemOp(asm.DWord) && ins.Src == asm.R0 && ins.Dst == asm.R9 {
+					switch ins.Offset {
+					case 0:
+						copiedOffs[0] = true
+					case 8:
+						copiedOffs[1] = true
+					case 16:
+						copiedOffs[2] = true
+					}
+				}
+			}
+			if !copiedOffs[0] || !copiedOffs[1] || !copiedOffs[2] {
+				t.Fatalf("sys_exit did not copy full 24B pending_connects value: %v", copiedOffs)
+			}
+		})
+	}
+
 	// Verify fd=0 map loads remain valid.
 	resolveJumpOffsetsForTest(t, buildSysExitProgram(arm64FlightABI, 0, 1))
 }
@@ -311,14 +379,21 @@ func TestDecodeRawFlightEventAllKinds(t *testing.T) {
 			wantComm: "sh",
 		},
 		{
-			name:     "file_write_full_len",
-			raw:      buildRawFlightBytes(1002, 13, 10, 1000, flightKindFileWrite, 257, 0, 0, 0, "python3", bytes.Repeat([]byte("a"), 64)),
+			name:     "file_write_full_len_128",
+			raw:      buildRawFlightBytes(1002, 13, 10, 1000, flightKindFileWrite, 257, 0, 0, 0, "python3", bytes.Repeat([]byte("a"), 128)),
 			wantKind: "FILE_WRITE",
-			wantPath: string(bytes.Repeat([]byte("a"), 64)),
+			wantPath: string(bytes.Repeat([]byte("a"), 128)),
 			wantComm: "python3",
 		},
 		{
-			name:     "connect_attempt",
+			name:     "execve_long_path_110",
+			raw:      buildRawFlightBytes(1008, 13, 10, 1000, flightKindExecve, 59, 0, 0, 0, "runner", append([]byte("/opt/kiln/"), bytes.Repeat([]byte("x"), 100)...)),
+			wantKind: "EXECVE",
+			wantPath: "/opt/kiln/" + string(bytes.Repeat([]byte("x"), 100)),
+			wantComm: "runner",
+		},
+		{
+			name:     "connect_attempt_legacy_family_0",
 			raw:      buildRawFlightBytes(1003, 14, 10, 1000, flightKindConnectAttempt, 42, 0, 5432, 0, "psql", []byte{10, 42, 0, 7}),
 			wantKind: "CONNECT_ATTEMPT",
 			wantPath: "10.42.0.7",
@@ -326,8 +401,43 @@ func TestDecodeRawFlightEventAllKinds(t *testing.T) {
 			wantComm: "psql",
 		},
 		{
+			name:     "connect_attempt_af_inet",
+			raw:      buildRawFlightBytes(1009, 14, 10, 1000, flightKindConnectAttempt, 42, 0, (uint32(afInet)<<16)|443, 0, "curl", []byte{1, 1, 1, 1}),
+			wantKind: "CONNECT_ATTEMPT",
+			wantPath: "1.1.1.1",
+			wantPort: 443,
+			wantComm: "curl",
+		},
+		{
+			name: "connect_attempt_af_inet6",
+			raw: buildRawFlightBytes(1010, 14, 10, 1000, flightKindConnectAttempt, 42, 0, (uint32(afInet6)<<16)|8443, 0, "curl",
+				[]byte{0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}),
+			wantKind: "CONNECT_ATTEMPT",
+			wantPath: "2001:db8::1",
+			wantPort: 8443,
+			wantComm: "curl",
+		},
+		{
+			name: "connect_result_af_inet6_v4mapped",
+			raw: buildRawFlightBytes(1011, 14, 10, 1000, flightKindConnectResult, 42, -111, (uint32(afInet6)<<16)|443, 0, "curl",
+				[]byte{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 1, 1, 1, 1}),
+			wantKind: "CONNECT_RESULT",
+			wantPath: "::ffff:1.1.1.1",
+			wantPort: 443,
+			wantRet:  -111,
+			wantComm: "curl",
+		},
+		{
+			name:     "connect_attempt_unknown_family",
+			raw:      buildRawFlightBytes(1012, 14, 10, 1000, flightKindConnectAttempt, 42, 0, (uint32(99)<<16)|1234, 0, "weird", []byte{1, 2, 3, 4}),
+			wantKind: "CONNECT_ATTEMPT",
+			wantPath: "",
+			wantPort: 1234,
+			wantComm: "weird",
+		},
+		{
 			name:     "connect_result_econnrefused",
-			raw:      buildRawFlightBytes(1004, 14, 10, 1000, flightKindConnectResult, 42, -111, 6379, 0, "redis-cli", []byte{127, 0, 0, 1}),
+			raw:      buildRawFlightBytes(1004, 14, 10, 1000, flightKindConnectResult, 42, -111, (uint32(afInet)<<16)|6379, 0, "redis-cli", []byte{127, 0, 0, 1}),
 			wantKind: "CONNECT_RESULT",
 			wantPath: "127.0.0.1",
 			wantPort: 6379,
@@ -543,8 +653,8 @@ func TestOpenatPreservesPathAfterReserveZeroing(t *testing.T) {
 		if ins.OpCode.JumpOp() == asm.Call && ins.OpCode.Source() == asm.ImmSource && asm.BuiltinFunc(ins.Constant) == asm.FnProbeReadUserStr {
 			sawPathRead = true
 		}
-		if sawPathRead && ins.OpCode == asm.StoreImmOp(asm.DWord) && ins.Dst == asm.R7 && ins.Offset == offFlightPath {
-			t.Fatalf("insn %d zeroes R7+offFlightPath after FnProbeReadUserStr in handle_openat, clobbering FILE_WRITE path", i)
+		if sawPathRead && ins.OpCode == asm.StoreImmOp(asm.DWord) && ins.Dst == asm.R7 && (ins.Offset == offFlightPath || ins.Offset == offFlightPath+8) {
+			t.Fatalf("insn %d zeroes R7+%d after FnProbeReadUserStr in handle_openat/handle_openat2, clobbering FILE_WRITE path", i, ins.Offset)
 		}
 	}
 	if !sawPathRead {

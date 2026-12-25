@@ -94,7 +94,18 @@ type forensicReportView struct {
 	HealthAClass    string
 	HealthB         string
 	HealthBClass    string
+	HasHealth       bool
+	TopAnomalies    []forensicAnomalyView
 	Notes           []string
+}
+
+type forensicAnomalyView struct {
+	Badge      string
+	BadgeClass string
+	Seq        string
+	Comm       string
+	Summary    string
+	Detail     string
 }
 
 type forensicFileView struct {
@@ -167,9 +178,9 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
     -webkit-font-smoothing: antialiased;
   }
   .shell {
-    max-width: 1320px;
+    max-width: 1400px;
     margin: 0 auto;
-    padding: 28px 24px 48px;
+    padding: 14px 20px 28px;
   }
   .mono { font-family: var(--mono); }
   .header {
@@ -177,29 +188,29 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 16px;
-    padding-bottom: 20px;
+    gap: 12px;
+    padding-bottom: 10px;
     border-bottom: 1px solid var(--border);
   }
   .brand-row {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 8px;
+    gap: 8px;
+    margin-bottom: 4px;
   }
   .brand-mark {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--cyan);
     background: var(--cyan-soft);
     border: 1px solid rgba(56, 189, 248, 0.35);
-    padding: 3px 9px;
+    padding: 2px 8px;
     border-radius: 6px;
   }
   .brand-dot {
@@ -210,7 +221,7 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
   }
   h1 {
     margin: 0;
-    font-size: 22px;
+    font-size: 18px;
     font-weight: 650;
     letter-spacing: -0.02em;
     color: #f8fafc;
@@ -218,9 +229,9 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
   .meta-line {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 16px;
-    margin-top: 8px;
-    font-size: 12px;
+    gap: 6px 14px;
+    margin-top: 4px;
+    font-size: 11.5px;
     color: var(--text-dim);
     font-family: var(--mono);
   }
@@ -277,27 +288,27 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
     border-radius: 8px;
   }
   .attach-bar {
-    margin-top: 18px;
+    margin-top: 10px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     background: var(--card);
     border: 1px solid rgba(56, 189, 248, 0.3);
-    border-radius: 10px;
-    padding: 12px 16px;
+    border-radius: 9px;
+    padding: 8px 14px;
   }
   .attach-label {
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--cyan);
-    margin-bottom: 2px;
+    margin-bottom: 1px;
   }
   .attach-cmd {
     font-family: var(--mono);
-    font-size: 13px;
+    font-size: 12.5px;
     color: #f8fafc;
     overflow-wrap: anywhere;
   }
@@ -306,10 +317,10 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
     background: var(--cyan-soft);
     color: var(--cyan);
     border: 1px solid rgba(56, 189, 248, 0.4);
-    border-radius: 7px;
-    padding: 7px 13px;
+    border-radius: 6px;
+    padding: 5px 11px;
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -324,8 +335,8 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
   .grid-2 {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-    margin-top: 18px;
+    gap: 12px;
+    margin-top: 10px;
   }
   @media (max-width: 860px) {
     .grid-2 { grid-template-columns: 1fr; }
@@ -334,9 +345,9 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
   .card {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 18px 20px;
-    margin-top: 18px;
+    border-radius: 9px;
+    padding: 12px 14px;
+    margin-top: 10px;
   }
   .grid-2 .card { margin-top: 0; }
   .card-head {
@@ -344,12 +355,12 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 14px;
+    gap: 8px;
+    margin-bottom: 8px;
   }
   .card-title {
     margin: 0;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 650;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -358,28 +369,42 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
   }
   .kpi-row {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    gap: 8px;
   }
   .kpi {
     background: var(--bg-inset);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 12px;
+    border-radius: 7px;
+    padding: 7px 10px;
   }
   .kpi-label {
-    font-size: 11px;
+    font-size: 10px;
     color: var(--text-muted);
     font-family: var(--mono);
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }
   .kpi-val {
-    margin-top: 3px;
-    font-size: 18px;
+    margin-top: 2px;
+    font-size: 17px;
     font-weight: 650;
     font-family: var(--mono);
     color: #f8fafc;
+    line-height: 1.2;
+  }
+  .kpi-sub {
+    margin-top: 2px;
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text-muted);
+    line-height: 1.2;
+  }
+  .kpi-note {
+    margin-top: 6px;
+    font-size: 10.5px;
+    color: var(--text-muted);
+    line-height: 1.35;
   }
   .val-emerald { color: var(--emerald); }
   .val-rose { color: var(--rose); }
@@ -389,9 +414,19 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
   .chip-list {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 12px;
+    gap: 5px;
+    margin-top: 7px;
     align-items: center;
+  }
+  .chip-label {
+    font-size: 10.5px;
+  }
+  .chip-label-gap {
+    font-size: 10.5px;
+    margin-left: 6px;
+  }
+  .chip-list-inline {
+    margin-top: 0;
   }
   .chip {
     font-family: var(--mono);
@@ -477,25 +512,71 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
   }
   .health-text {
     font-family: var(--mono);
-    font-size: 13px;
+    font-size: 12px;
     color: #f8fafc;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
   }
+  .anomaly-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .anomaly-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 9px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    min-width: 0;
+  }
+  .anomaly-item.bad { border-color: rgba(248, 113, 113, 0.35); }
+  .anomaly-item.warn { border-color: rgba(251, 191, 36, 0.32); }
+  .anomaly-item.ok { border-color: rgba(52, 211, 153, 0.3); }
+  .anomaly-copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    min-width: 0;
+    flex: 1;
+  }
+  .anomaly-main {
+    color: #f8fafc;
+    overflow-wrap: anywhere;
+  }
+  .anomaly-meta {
+    color: var(--text-muted);
+    font-size: 10.5px;
+    overflow-wrap: anywhere;
+  }
+  .anomaly-clean {
+    padding: 10px 12px;
+    border-radius: 7px;
+    background: var(--emerald-soft);
+    border: 1px solid rgba(52, 211, 153, 0.3);
+    color: var(--emerald);
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
   .notes-list {
-    margin: 12px 0 0;
+    margin: 8px 0 0;
     padding-left: 18px;
     color: var(--text-dim);
-    font-size: 13px;
+    font-size: 12px;
   }
-  .notes-list li { margin-bottom: 4px; }
+  .notes-list li { margin-bottom: 3px; }
   .toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 12px;
+    gap: 10px;
+    margin-bottom: 8px;
   }
   .pill-group {
     display: flex;
@@ -563,31 +644,36 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
     width: 100%;
     overflow-x: auto;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 7px;
     background: var(--bg-inset);
+  }
+  .table-wrap-compact {
+    max-height: 150px;
+    overflow-y: auto;
   }
   table {
     width: 100%;
     border-collapse: collapse;
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: 11.5px;
   }
   thead th {
     text-align: left;
-    font-size: 10.5px;
+    font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--text-muted);
-    padding: 9px 11px;
-    background: rgba(17, 24, 36, 0.9);
+    padding: 6px 10px;
+    background: rgba(17, 24, 36, 0.94);
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
   }
   tbody td {
-    padding: 7px 11px;
+    padding: 4.5px 10px;
     border-bottom: 1px solid rgba(30, 42, 61, 0.65);
     vertical-align: top;
     color: var(--text);
+    line-height: 1.35;
   }
   tbody tr:last-child td { border-bottom: none; }
   tbody tr:hover { background: var(--card-hover); }
@@ -680,17 +766,19 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
         <div class="kpi">
           <div class="kpi-label">Fatal Signals</div>
           <div class="kpi-val {{if gt .FatalSignals 0}}val-rose{{else}}val-muted{{end}}">{{.FatalSignals}}</div>
+          <div class="kpi-sub">of {{.SignalCount}} SIG/KILL</div>
         </div>
       </div>
+      <div class="kpi-note">Fatal counts terminating signals (e.g. SIGABRT, SIGSEGV, SIGKILL, SIGINT); the SIGNAL pill below includes non-fatal SIGURG/SIGALRM events.</div>
       <div class="chip-list">
-        <span class="meta-key mono" style="font-size:11px;">BPF Prog IDs:</span>
+        <span class="meta-key mono chip-label">BPF Prog IDs:</span>
         {{if .BPFProgIDs}}
           {{range .BPFProgIDs}}<span class="chip">#{{.}}</span>{{end}}
         {{else}}
-          <span class="meta-key mono" style="font-size:11px;">none</span>
+          <span class="meta-key mono chip-label">none</span>
         {{end}}
         {{if .KernelRelease}}
-          <span class="meta-key mono" style="font-size:11px; margin-left:8px;">Kernel:</span>
+          <span class="meta-key mono chip-label-gap">Kernel:</span>
           <span class="chip">{{.KernelRelease}}</span>
         {{end}}
       </div>
@@ -700,6 +788,7 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
     </div>
 
     <div class="card">
+      {{if .HasHealth}}
       <div class="card-head">
         <h2 class="card-title">Health Comparison · Point A vs Point B</h2>
         <span class="badge">{{.AddedCount}}+ / {{.ModifiedCount}}~ / {{.RemovedCount}}- files</span>
@@ -714,6 +803,27 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
           <div class="health-text">{{if .HealthB}}{{.HealthB}}{{else}}—{{end}}</div>
         </div>
       </div>
+      {{else}}
+      <div class="card-head">
+        <h2 class="card-title">Top Kernel Anomalies</h2>
+        <span class="badge {{if or (gt .BlockedConnects 0) (gt .FatalSignals 0)}}badge-rose{{else if or (gt .AddedCount 0) (gt .ModifiedCount 0)}}badge-amber{{else}}badge-emerald{{end}}">{{.AddedCount}}+ / {{.ModifiedCount}}~ / {{.RemovedCount}}- files</span>
+      </div>
+      {{if .TopAnomalies}}
+      <div class="anomaly-list">
+        {{range .TopAnomalies}}
+        <div class="anomaly-item {{.BadgeClass}}">
+          <span class="badge {{if eq .BadgeClass "bad"}}badge-rose{{else if eq .BadgeClass "warn"}}badge-amber{{else}}badge-emerald{{end}}">{{.Badge}}</span>
+          <div class="anomaly-copy">
+            <span class="anomaly-main">{{.Summary}}</span>
+            <span class="anomaly-meta">{{if .Seq}}{{.Seq}} · {{end}}{{if .Comm}}{{.Comm}} · {{end}}{{.Detail}}</span>
+          </div>
+        </div>
+        {{end}}
+      </div>
+      {{else}}
+      <div class="anomaly-clean">No blocked connects, fatal signals, or file diffs detected.</div>
+      {{end}}
+      {{end}}
       {{if .Notes}}
       <ul class="notes-list">
         {{range .Notes}}<li>{{.}}</li>{{end}}
@@ -762,14 +872,14 @@ var forensicHTMLTemplate = template.Must(template.New("forensic_report").Parse(`
   <section class="card">
     <div class="card-head">
       <h2 class="card-title">Point-to-Point File Diff</h2>
-      <div class="chip-list" style="margin-top:0;">
+      <div class="chip-list chip-list-inline">
         <span class="badge badge-emerald">ADDED {{.AddedCount}}</span>
         <span class="badge badge-amber">MODIFIED {{.ModifiedCount}}</span>
         <span class="badge badge-rose">REMOVED {{.RemovedCount}}</span>
       </div>
     </div>
     {{if .FileChanges}}
-    <div class="table-wrap">
+    <div class="table-wrap table-wrap-compact">
       <table>
         <thead>
           <tr>
@@ -1067,7 +1177,11 @@ func buildForensicView(in ForensicReportInput) forensicReportView {
 		HealthB:        strings.TrimSpace(in.HealthB),
 		HealthAClass:   classifyHealth(in.HealthA),
 		HealthBClass:   classifyHealth(in.HealthB),
+		HasHealth:      strings.TrimSpace(in.HealthA) != "" || strings.TrimSpace(in.HealthB) != "",
 		Notes:          append([]string(nil), in.Notes...),
+	}
+	if !view.HasHealth {
+		view.TopAnomalies = collectForensicAnomalyViews(in, 3)
 	}
 	if view.TotalEvents == 0 && len(in.Events) > 0 {
 		view.TotalEvents = uint64(len(in.Events))
@@ -1265,6 +1379,106 @@ type rankedAnomaly struct {
 	priority int
 	seq      uint64
 	text     string
+}
+
+func collectForensicAnomalyViews(in ForensicReportInput, limit int) []forensicAnomalyView {
+	if limit <= 0 {
+		return nil
+	}
+	var blocked []forensicAnomalyView
+	var fatals []forensicAnomalyView
+	var negOther []forensicAnomalyView
+	var files []forensicAnomalyView
+
+	for _, ev := range in.Events {
+		cat := eventCategory(ev.Kind)
+		switch {
+		case cat == "CONNECT" && ev.ReturnCode < 0:
+			target := defaultDash(ev.Target)
+			if ev.Port > 0 {
+				target = fmt.Sprintf("%s:%d", target, ev.Port)
+			}
+			blocked = append(blocked, forensicAnomalyView{
+				Badge:      "BLOCKED",
+				BadgeClass: "bad",
+				Seq:        fmt.Sprintf("seq %d", ev.Seq),
+				Comm:       defaultDash(ev.Comm),
+				Summary:    fmt.Sprintf("%s -> %s", ev.Kind, target),
+				Detail:     formatReturnCode(ev.ReturnCode),
+			})
+		case cat == "SIGNAL" && isFatalSignal(ev.Signal):
+			target := strings.TrimSpace(ev.Target)
+			if target == "" {
+				target = fmt.Sprintf("pid %d", ev.PID)
+			}
+			fatals = append(fatals, forensicAnomalyView{
+				Badge:      signalName(ev.Signal),
+				BadgeClass: "bad",
+				Seq:        fmt.Sprintf("seq %d", ev.Seq),
+				Comm:       defaultDash(ev.Comm),
+				Summary:    fmt.Sprintf("%s fatal signal (%s)", ev.Kind, target),
+				Detail:     fmt.Sprintf("pid %d/%d", ev.PID, ev.TGID),
+			})
+		case ev.ReturnCode < 0:
+			negOther = append(negOther, forensicAnomalyView{
+				Badge:      "ERROR",
+				BadgeClass: "warn",
+				Seq:        fmt.Sprintf("seq %d", ev.Seq),
+				Comm:       defaultDash(ev.Comm),
+				Summary:    fmt.Sprintf("%s %s", ev.Kind, defaultDash(ev.Target)),
+				Detail:     formatReturnCode(ev.ReturnCode),
+			})
+		}
+	}
+
+	for _, fc := range in.FileChanges {
+		status := strings.ToUpper(strings.TrimSpace(fc.Status))
+		if status == "" {
+			status = "MODIFIED"
+		}
+		if status != "ADDED" && status != "MODIFIED" && status != "REMOVED" {
+			continue
+		}
+		cls := "warn"
+		if status == "ADDED" {
+			cls = "ok"
+		} else if status == "REMOVED" {
+			cls = "bad"
+		}
+		hash := shortHash(fc.HashB)
+		if status == "REMOVED" {
+			hash = shortHash(fc.HashA)
+		}
+		files = append(files, forensicAnomalyView{
+			Badge:      status,
+			BadgeClass: cls,
+			Summary:    defaultDash(fc.Path),
+			Detail:     "sha256 " + hash,
+		})
+	}
+
+	// Pick one representative from each primary anomaly class first so the
+	// compact card surfaces root-cause diversity (connect + signal + file diff),
+	// then backfill remaining slots up to limit.
+	var out []forensicAnomalyView
+	pick := func(src *[]forensicAnomalyView) {
+		if len(out) >= limit || len(*src) == 0 {
+			return
+		}
+		out = append(out, (*src)[0])
+		*src = (*src)[1:]
+	}
+	pick(&blocked)
+	pick(&fatals)
+	pick(&files)
+	pick(&negOther)
+
+	for _, bucket := range []*[]forensicAnomalyView{&blocked, &fatals, &files, &negOther} {
+		for len(out) < limit && len(*bucket) > 0 {
+			pick(bucket)
+		}
+	}
+	return out
 }
 
 func collectTopAnomalies(in ForensicReportInput, limit int) []string {

@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/kabirrajsingh/kiln/internal/policy"
 )
 
 // BrokerAdminClient speaks to kiln-host's host-only /admin/v1/* HTTP API.
@@ -128,6 +130,37 @@ func (b *BrokerAdminClient) GetProvenance(ctx context.Context, runID string) (*P
 	}
 	var out ProvenanceResponse
 	if err := b.do(ctx, http.MethodGet, "/admin/v1/provenance"+q, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// AttestPubKeyResponse mirrors GET /admin/v1/attest/pubkey.
+type AttestPubKeyResponse struct {
+	Algorithm    string `json:"algorithm"`
+	KeyID        string `json:"key_id"`
+	PublicKeyPEM string `json:"public_key_pem"`
+}
+
+// GetAttestPubKey fetches the broker's public Ed25519 attestation key (safe to publish).
+func (b *BrokerAdminClient) GetAttestPubKey(ctx context.Context) (*AttestPubKeyResponse, error) {
+	if b == nil || b.BaseURL == "" {
+		return nil, fmt.Errorf("broker client not configured")
+	}
+	var out AttestPubKeyResponse
+	if err := b.do(ctx, http.MethodGet, "/admin/v1/attest/pubkey", nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SignAttestation requests kiln-host to sign att using its host-held Ed25519 key (DSSE / in-toto v1).
+func (b *BrokerAdminClient) SignAttestation(ctx context.Context, att policy.SupplyChainAttestation) (*policy.SupplyChainAttestation, error) {
+	if b == nil || b.BaseURL == "" {
+		return nil, fmt.Errorf("broker client not configured")
+	}
+	var out policy.SupplyChainAttestation
+	if err := b.do(ctx, http.MethodPost, "/admin/v1/attest", att, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

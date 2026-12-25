@@ -111,9 +111,56 @@ func sampleFakeSource() *fakeDataSource {
 				BaselineColdMS:  7600,
 				BuildDurationMS: 400,
 				HMACValid:       boolPtr(true),
+				ForkMode:        "pipelined",
+				Source:          "results",
+				Attestation:     json.RawMessage(`{"version":"kiln.attestation/v1","signing_alg":"ed25519-dsse","key_id":"k1","policy_passed":false,"artifacts_reproducible":true,"kernel_release":"6.18.66","bpf_prog_ids":[2,3,4],"statement_sha256":"abc123","policy_sha256":"def456","provenance_chain_head":"deadbeef"}`),
 				Shards: []ShardView{
-					{Index: 0, MachineID: "mch_aa01", Status: "PASS", ExitCode: 0, OffsetMS: 400, DurationMS: 1200, ForkLatencyMS: 38},
-					{Index: 2, MachineID: "mch_cc03", PointID: "pt_sh2fail", Status: "FAILED", ExitCode: 1, OffsetMS: 400, DurationMS: 1450, ForkLatencyMS: 41, Frozen: true, Error: "<img src=x onerror=alert(1)>"},
+					{
+						Index:          0,
+						MachineID:      "mch_aa01",
+						Status:         "PASS",
+						ExitCode:       0,
+						OffsetMS:       400,
+						DurationMS:     1200,
+						ForkLatencyMS:  38,
+						PolicyPassed:   boolPtr(true),
+						BPFProgIDs:     []uint32{2, 3, 4},
+						ArtifactHashes: map[string]string{"dist/release.bin": "af3f3cbf"},
+						ForkBreakdown: &telemetry.ForkBreakdown{
+							Mode:            "pipelined",
+							NetMS:           2,
+							DiskCopyMS:      3,
+							CreateMachineMS: 4,
+							WaitRunningMS:   20,
+							PostBootMS:      9,
+							TotalForkMS:     38,
+						},
+					},
+					{
+						Index:         2,
+						MachineID:     "mch_cc03",
+						PointID:       "pt_sh2fail",
+						Status:        "POLICY_VIOLATION",
+						ExitCode:      1,
+						OffsetMS:      400,
+						DurationMS:    1450,
+						ForkLatencyMS: 41,
+						Frozen:        true,
+						Error:         "<img src=x onerror=alert(1)>",
+						PolicyPassed:  boolPtr(false),
+						BPFProgIDs:    []uint32{2, 3, 4},
+						PolicyViolations: []telemetry.PolicyViolationSummary{
+							{
+								Rule:     "unauthorized_connect",
+								Severity: "critical",
+								EventSeq: 57,
+								Comm:     "wget<script>alert(9)</script>",
+								Target:   "1.1.1.1",
+								Detail:   `blocked <img src=x onerror=alert(2)>`,
+							},
+						},
+						ArtifactHashes: map[string]string{"dist/release.bin": "af3f3cbf"},
+					},
 				},
 				CoW: &telemetry.CoWSummary{
 					ShardCount:     4,
@@ -187,7 +234,22 @@ func TestIndexAndStaticEmbeddingAndSecurity(t *testing.T) {
 	}
 
 	html := rec.Body.String()
-	for _, want := range []string{"dag-svg", "waterfall-svg", "cow-svg", "debugger-body", "prov-tbody", "/static/app.js", "/static/style.css"} {
+	for _, want := range []string{
+		"dag-svg",
+		"waterfall-svg",
+		"cow-svg",
+		"policy-shard-pills",
+		"policy-viol-tbody",
+		"policy-art-tbody",
+		"attestation-grid",
+		"fork-svg",
+		"scaling-svg",
+		"scaling-tbody",
+		"debugger-body",
+		"prov-tbody",
+		"/static/app.js",
+		"/static/style.css",
+	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html missing expected marker %q", want)
 		}
@@ -209,7 +271,7 @@ func TestIndexAndStaticEmbeddingAndSecurity(t *testing.T) {
 		t.Errorf("app.js Content-Type = %q, want javascript", ct)
 	}
 	js := jsRec.Body.String()
-	for _, sink := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"} {
+	for _, sink := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("} {
 		if strings.Contains(js, sink) {
 			t.Errorf("app.js contains unsafe DOM sink %q", sink)
 		}
@@ -302,6 +364,27 @@ func TestAPIEndpointsAndXSSEscaping(t *testing.T) {
 	}
 	if _, ok := ov.Results["bench.json"]; !ok {
 		t.Errorf("missing bench.json in overview results")
+	}
+	if len(ov.Runs) == 1 {
+		r := ov.Runs[0]
+		if r.ForkMode != "pipelined" || r.Source != "results" {
+			t.Errorf("unexpected run v4 fields: fork_mode=%q source=%q", r.ForkMode, r.Source)
+		}
+		if len(r.Attestation) == 0 || !strings.Contains(string(r.Attestation), "ed25519-dsse") {
+			t.Errorf("expected attestation JSON on run, got %s", string(r.Attestation))
+		}
+		if len(r.Shards) != 2 || r.Shards[0].ForkBreakdown == nil || r.Shards[0].ForkBreakdown.WaitRunningMS != 20 {
+			t.Errorf("expected fork_breakdown on shard 0, got %+v", r.Shards)
+		}
+		if r.Shards[1].PolicyPassed == nil || *r.Shards[1].PolicyPassed {
+			t.Errorf("expected policy_passed=false on shard 1")
+		}
+		if len(r.Shards[1].PolicyViolations) != 1 || r.Shards[1].PolicyViolations[0].Rule != "unauthorized_connect" {
+			t.Errorf("unexpected policy_violations: %+v", r.Shards[1].PolicyViolations)
+		}
+		if len(r.Shards[1].BPFProgIDs) != 3 || r.Shards[1].ArtifactHashes["dist/release.bin"] != "af3f3cbf" {
+			t.Errorf("unexpected bpf_prog_ids/artifact_hashes on shard 1: %+v", r.Shards[1])
+		}
 	}
 
 	// /api/dag

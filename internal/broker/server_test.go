@@ -22,6 +22,7 @@ import (
 
 	clusterpb "github.com/kabirrajsingh/kiln/gen/virtax/cluster"
 	machinepb "github.com/kabirrajsingh/kiln/gen/virtax/machine"
+	"github.com/kabirrajsingh/kiln/internal/policy"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -572,5 +573,105 @@ func TestBrokerStrictJSONNegativeTTLAndPrefixBoundary(t *testing.T) {
 		[]byte(`{"machine_id":"m-1","phase":"build","ttl_sec":-10}`))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for negative ttl_sec, got %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestBrokerEd25519AttestationEndpoints(t *testing.T) {
+	res := newFakeResolver()
+	res.byIP["10.0.0.10"] = &CallerIdentity{MachineID: "vm-guest-1", Name: "guest-1"}
+	srv := newTestBroker(t, res, nil, nil, nil)
+
+	// 1. Guest VM denied /admin/v1/attest/pubkey and /admin/v1/attest even with valid Bearer token -> 403.
+	rec := doReq(srv, http.MethodGet, "/admin/v1/attest/pubkey", "10.0.0.10:55555", "Bearer admin-super-secret", nil)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected HARD 403 for VM calling pubkey, got %d", rec.Code)
+	}
+	rec = doReq(srv, http.MethodPost, "/admin/v1/attest", "10.0.0.10:55555", "Bearer admin-super-secret", []byte(`{"run_id":"run-attest-1","project":"demo"}`))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected HARD 403 for VM calling attest, got %d", rec.Code)
+	}
+
+	// 2. Host caller without Bearer token -> 401.
+	rec = doReq(srv, http.MethodGet, "/admin/v1/attest/pubkey", "127.0.0.1:44444", "", nil)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for pubkey without token, got %d", rec.Code)
+	}
+	rec = doReq(srv, http.MethodPost, "/admin/v1/attest", "127.0.0.1:44444", "", []byte(`{"run_id":"run-attest-1","project":"demo"}`))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for attest without token, got %d", rec.Code)
+	}
+
+	// 3. Host caller with Bearer token fetches Ed25519 public key PEM.
+	rec = doReq(srv, http.MethodGet, "/admin/v1/attest/pubkey", "127.0.0.1:44444", "Bearer admin-super-secret", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 pubkey, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	var pubResp struct {
+		Algorithm    string `json:"algorithm"`
+		KeyID        string `json:"key_id"`
+		PublicKeyPEM string `json:"public_key_pem"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &pubResp); err != nil {
+		t.Fatalf("decode pubkey json: %v", err)
+	}
+	if pubResp.Algorithm != "ed25519-dsse" || pubResp.KeyID == "" {
+		t.Fatalf("unexpected pubkey metadata: %+v", pubResp)
+	}
+	pub, err := policy.ParseEd25519PublicKeyPEM([]byte(pubResp.PublicKeyPEM))
+	if err != nil {
+		t.Fatalf("ParseEd25519PublicKeyPEM: %v", err)
+	}
+	if gotID := policy.Ed25519KeyID(pub); gotID != pubResp.KeyID {
+		t.Fatalf("key_id mismatch: got %q, want %q", pubResp.KeyID, gotID)
+	}
+
+	// 4. Seed a ledger entry for run-attest-1 and sign an attestation with empty ProvenanceChainHead.
+	seeded := srv.Ledger().Append(ProvenanceEntry{
+		RunID:     "run-attest-1",
+		MachineID: "vm-guest-1",
+		Method:    http.MethodGet,
+		Path:      "/v1/whoami",
+		Status:    http.StatusOK,
+	})
+	reqPayload := []byte(`{"run_id":"run-attest-1","project":"demo","policy_enforced":true,"policy_passed":true,"artifacts_reproducible":true}`)
+	rec = doReq(srv, http.MethodPost, "/admin/v1/attest", "127.0.0.1:44444", "Bearer admin-super-secret", reqPayload)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 attest, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	var signed policy.SupplyChainAttestation
+	if err := json.Unmarshal(rec.Body.Bytes(), &signed); err != nil {
+		t.Fatalf("decode signed attestation: %v", err)
+	}
+	if signed.ProvenanceChainHead != seeded.EntryHash {
+		t.Fatalf("provenance_chain_head = %q, want %q", signed.ProvenanceChainHead, seeded.EntryHash)
+	}
+
+	// 5. Verify offline using ONLY the returned public key PEM (no secret).
+	if err := policy.VerifyAttestationEd25519(signed, pub); err != nil {
+		t.Fatalf("VerifyAttestationEd25519 failed on valid attestation: %v", err)
+	}
+
+	// Tampering must fail verification.
+	tampered := signed
+	tampered.PolicyPassed = false
+	if err := policy.VerifyAttestationEd25519(tampered, pub); err == nil {
+		t.Fatal("expected VerifyAttestationEd25519 to reject tampered attestation")
+	}
+
+	// Ledger must record POST /admin/v1/attest with status 201 and remain valid.
+	entries := srv.Ledger().List("run-attest-1")
+	foundAttest := false
+	for _, e := range entries {
+		if e.Method == http.MethodPost && e.Path == "/admin/v1/attest" && e.Status == http.StatusCreated {
+			foundAttest = true
+			break
+		}
+	}
+	if !foundAttest {
+		t.Fatalf("expected provenance entry for POST /admin/v1/attest 201, got %+v", entries)
+	}
+	if ok, badIdx, err := srv.Ledger().VerifyFull(); !ok {
+		t.Fatalf("ledger VerifyFull failed: idx=%d err=%v", badIdx, err)
 	}
 }

@@ -109,7 +109,7 @@ func main() {
 	case "status":
 		err = cmdStatus(ctx, os.Args[2:])
 	case "version":
-		fmt.Println("kiln v0.3.0 (Virtax v0.1.20 compatible)")
+		fmt.Println("kiln v0.4.0 (Virtax v0.1.21 compatible)")
 	default:
 		usage()
 		os.Exit(2)
@@ -128,13 +128,13 @@ func usage() {
 	fmt.Fprintln(os.Stderr, `kiln — Fork-Tree Build & Test Engine for Virtax
 
 Usage:
-  kiln run [-f kiln.toml] [--work-dir DIR] [--no-cache] [--shards N] [--legacy-fork] [--attestation-out PATH] [--json-out PATH] [--inject-file dst=src] [--env K=V] [--shard-env K=V]
+  kiln run [-f kiln.toml] [--work-dir DIR] [--no-cache] [--shards N] [--fork-mode events|fast-poll|legacy] [--prewarm-disks] [--legacy-fork] [--attestation-out PATH] [--json-out PATH] [--inject-file dst=src] [--env K=V] [--shard-env K=V]
   kiln attach <run-id> --shard N [--exec "cmd"] [--pty]
   kiln flake-check [-f kiln.toml] [--runs 8] [--cmd "cmd"] [--base-point ID] [--base-disk ID] [--json-out PATH]
   kiln bisect --base-point ID --base-disk ID --candidates candidates.json --cmd "cmd" [--workspace /workspace] [--json-out PATH]
   kiln diff <point-A> <point-B> [--workspace /workspace] [--health-url URL] [--html-out PATH] [--md-out PATH] [--json-out PATH]
   kiln report --diff diff.json [--html-out report.html] [--md-out pr-comment.md]
-  kiln verify-attestation --file attestation.json
+  kiln verify-attestation --file attestation.json [--pub-key ed25519.pub]
   kiln dag [--state-db PATH] [--json]
   kiln gc [--keep-recent N] [--keep-failures=true] [--keep-pinned=true] [--apply]
   kiln import-gha <workflow.yml> [-o kiln.toml]
@@ -160,7 +160,9 @@ func cmdRun(ctx context.Context, args []string) error {
 	noCache := fs.Bool("no-cache", false, "bypass Merkle DAG cache")
 	shards := fs.Int("shards", 0, "override shard count")
 	skipShards := fs.Bool("skip-shards", false, "stop after cached stages")
-	legacyFork := fs.Bool("legacy-fork", false, "use v2.0 serial fork fan-out and legacy polling backoff")
+	legacyFork := fs.Bool("legacy-fork", false, "alias for --fork-mode=legacy (v2.0 serial fork fan-out and legacy polling backoff)")
+	forkMode := fs.String("fork-mode", "", "fork phase wait strategy: events (default Cluster.Events stream), fast-poll, or legacy")
+	prewarmDisks := fs.Bool("prewarm-disks", false, "pre-copy shard boot disks before timing fork-to-ready")
 	attestationOut := fs.String("attestation-out", "", "write signed SupplyChainAttestation JSON to path")
 	jsonOut := fs.String("json-out", "", "write JSON RunReport to path")
 	var injectFiles, stageEnv, shardEnv multiFlag
@@ -205,6 +207,8 @@ func cmdRun(ctx context.Context, args []string) error {
 		ShardCount:     *shards,
 		SkipShards:     *skipShards,
 		LegacyFork:     *legacyFork,
+		ForkMode:       *forkMode,
+		PrewarmDisks:   *prewarmDisks,
 		AttestationOut: *attestationOut,
 		InjectEnv:      parseKVFlags(stageEnv),
 		ShardEnv:   parseKVFlags(shardEnv),
@@ -643,15 +647,12 @@ func cmdGC(ctx context.Context, args []string) error {
 func cmdVerifyAttestation(args []string) error {
 	fs := flag.NewFlagSet("verify-attestation", flag.ContinueOnError)
 	filePath := fs.String("file", "", "path to signed SupplyChainAttestation JSON")
+	pubKeyPath := fs.String("pub-key", "", "path to Ed25519 public key PEM (zero-secret offline DSSE verification)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if *filePath == "" {
-		return fmt.Errorf("usage: kiln verify-attestation --file attestation.json")
-	}
-	key := os.Getenv("KILN_SIGNING_KEY")
-	if key == "" {
-		return fmt.Errorf("KILN_SIGNING_KEY is required")
+		return fmt.Errorf("usage: kiln verify-attestation --file attestation.json [--pub-key ed25519.pub]")
 	}
 	raw, err := os.ReadFile(*filePath)
 	if err != nil {
@@ -661,15 +662,55 @@ func cmdVerifyAttestation(args []string) error {
 	if err := json.Unmarshal(raw, &att); err != nil {
 		return fmt.Errorf("parse attestation %s: %w", *filePath, err)
 	}
-	if err := policy.VerifyAttestation(att, []byte(key)); err != nil {
-		return err
+	alg := att.SigningAlg
+	if alg == "" {
+		if att.DSSE != nil {
+			alg = "ed25519-dsse"
+		} else {
+			alg = "hmac-sha256"
+		}
+	}
+	switch alg {
+	case "ed25519-dsse":
+		var pubPEM []byte
+		if *pubKeyPath != "" {
+			pubPEM, err = os.ReadFile(*pubKeyPath)
+			if err != nil {
+				return fmt.Errorf("read public key %s: %w", *pubKeyPath, err)
+			}
+		} else if att.PublicKeyPEM != "" {
+			pubPEM = []byte(att.PublicKeyPEM)
+		} else {
+			return fmt.Errorf("--pub-key is required to verify ed25519-dsse attestation")
+		}
+		pub, err := policy.ParseEd25519PublicKeyPEM(pubPEM)
+		if err != nil {
+			return fmt.Errorf("parse ed25519 public key: %w", err)
+		}
+		if err := policy.VerifyAttestationEd25519(att, pub); err != nil {
+			return err
+		}
+	case "hmac-sha256":
+		key := os.Getenv("KILN_SIGNING_KEY")
+		if key == "" {
+			return fmt.Errorf("KILN_SIGNING_KEY is required for hmac-sha256 attestation")
+		}
+		if err := policy.VerifyAttestation(att, []byte(key)); err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("unsupported attestation signing_alg %q", alg)
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(map[string]any{
 		"verified":               true,
+		"signing_alg":            alg,
+		"key_id":                 att.KeyID,
 		"run_id":                 att.RunID,
 		"project":                att.Project,
+		"virtax_version":         att.VirtaxVersion,
+		"policy_sha256":          att.PolicySHA256,
 		"policy_passed":          att.PolicyPassed,
 		"artifacts_reproducible": att.ArtifactsReproducible,
 		"statement_sha256":       att.StatementSHA256,
@@ -687,14 +728,14 @@ func cmdImportGHA(args []string) error {
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
-	cfg, err := pipeline.ImportGHA(src)
+	rep, err := pipeline.ImportGHAReport(src)
 	if err != nil {
 		return err
 	}
-	if err := cfg.WriteTOML(*out); err != nil {
+	if err := rep.WriteTOML(*out); err != nil {
 		return err
 	}
-	fmt.Printf("wrote %s (%d stages, %d shards)\n", *out, len(cfg.Stages), cfg.Shards.Count)
+	fmt.Printf("wrote %s (%d stages, %d shards, %d services)\n", *out, len(rep.Config.Stages), rep.Config.Shards.Count, len(rep.Services))
 	return nil
 }
 

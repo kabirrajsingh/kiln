@@ -2,6 +2,11 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/pem"
 	"errors"
 	"flag"
 	"fmt"
@@ -73,12 +78,24 @@ func main() {
 	}
 	defer conn.Close()
 
+	attestKeyRaw := os.Getenv("KILN_ATTEST_ED25519_KEY")
+	attestPriv, err := loadAttestEd25519Key(attestKeyRaw)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "kiln-host: load KILN_ATTEST_ED25519_KEY: %v\n", err)
+		os.Exit(1)
+	}
+	attestMode := "ephemeral"
+	if attestPriv != nil {
+		attestMode = "configured"
+	}
+
 	resolver := broker.NewHostedClientResolver(clusterpb.NewHostedClient(conn))
 	srv, err := broker.NewServer(broker.ServerOptions{
-		Config:     cfg,
-		Resolver:   resolver,
-		AdminToken: adminToken,
-		SigningKey: signingKey,
+		Config:           cfg,
+		Resolver:         resolver,
+		AdminToken:       adminToken,
+		SigningKey:       signingKey,
+		AttestPrivateKey: attestPriv,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "kiln-host: init broker server: %v\n", err)
@@ -112,9 +129,58 @@ func main() {
 		_ = httpServer.Shutdown(shutdownCtx)
 	}()
 
-	log.Printf("kiln-host listening on %s (worker=%s, cas_dir=%s)", ln.Addr().String(), target, cfg.CASDir)
+	log.Printf("kiln-host listening on %s (worker=%s, cas_dir=%s, attest_key_id=%s, attest_key_mode=%s)",
+		ln.Addr().String(), target, cfg.CASDir, srv.AttestKeyID(), attestMode)
 	if err := httpServer.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		fmt.Fprintf(os.Stderr, "kiln-host: serve: %v\n", err)
 		os.Exit(1)
+	}
+}
+
+func loadAttestEd25519Key(raw string) (ed25519.PrivateKey, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return nil, nil
+	}
+	if strings.Contains(s, "-----BEGIN ") {
+		if !strings.Contains(s, "\n") && strings.Contains(s, `\n`) {
+			s = strings.ReplaceAll(s, `\n`, "\n")
+		}
+		block, _ := pem.Decode([]byte(s))
+		if block == nil {
+			return nil, errors.New("invalid PEM block")
+		}
+		parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+		if err != nil {
+			return nil, fmt.Errorf("parse PKCS#8 private key: %w", err)
+		}
+		priv, ok := parsed.(ed25519.PrivateKey)
+		if !ok {
+			return nil, errors.New("PKCS#8 private key is not Ed25519")
+		}
+		return priv, nil
+	}
+	if b, err := hex.DecodeString(s); err == nil {
+		return ed25519KeyFromBytes(b, "hex")
+	}
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding} {
+		if b, err := enc.DecodeString(s); err == nil {
+			return ed25519KeyFromBytes(b, "base64")
+		}
+	}
+	return nil, errors.New("expected PKCS#8 PEM, hex (32/64 bytes), or base64 (32/64 bytes)")
+}
+
+func ed25519KeyFromBytes(b []byte, format string) (ed25519.PrivateKey, error) {
+	switch len(b) {
+	case ed25519.SeedSize:
+		return ed25519.NewKeyFromSeed(b), nil
+	case ed25519.PrivateKeySize:
+		priv := make(ed25519.PrivateKey, ed25519.PrivateKeySize)
+		copy(priv, b)
+		return priv, nil
+	default:
+		return nil, fmt.Errorf("invalid %s Ed25519 key length %d (want %d-byte seed or %d-byte private key)",
+			format, len(b), ed25519.SeedSize, ed25519.PrivateKeySize)
 	}
 }

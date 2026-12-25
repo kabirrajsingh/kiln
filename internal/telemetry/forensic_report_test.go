@@ -213,14 +213,70 @@ func TestRenderForensicHTML_EmptyAndInactiveEBPF(t *testing.T) {
 		"CAP_BPF unavailable in nested container",
 		"No file differences recorded",
 		"No eBPF events captured",
+		"Top Kernel Anomalies",
+		"No blocked connects, fatal signals, or file diffs detected.",
 		"CLEAN",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("expected %q in empty/inactive report", want)
 		}
 	}
+	if strings.Contains(out, "Health Comparison · Point A vs Point B") {
+		t.Errorf("empty health boxes should be replaced by Top Kernel Anomalies card")
+	}
 	if strings.Contains(out, "ZgotmplZ") {
 		t.Errorf("unexpected ZgotmplZ in output")
+	}
+}
+
+func TestRenderForensicHTML_EmptyHealthShowsTopAnomaliesAndEscapes(t *testing.T) {
+	xss := `<script>alert("anom")</script>`
+	out, err := RenderForensicHTML(ForensicReportInput{
+		Title:         "Empty Health Fallback",
+		PointA:        "pnt_a",
+		PointB:        "pnt_b",
+		EBPFActive:    true,
+		BPFProgIDs:    []uint32{2, 3, 4},
+		KernelRelease: "6.18.66",
+		Events: []ForensicEvent{
+			{Seq: 10, TimestampNS: 1_000_000, PID: 65, TGID: 63, Kind: "KILL", Comm: "kiln-guest", Signal: 23},
+			{Seq: 11, TimestampNS: 2_000_000, PID: 0, TGID: 0, Kind: "SIGNAL", Comm: "swapper/0", Signal: 14},
+			{Seq: 12, TimestampNS: 3_000_000, PID: 78, TGID: 78, Kind: "CONNECT_RESULT", Comm: "wget", Target: "1.1.1.1", Port: 80, ReturnCode: -512},
+			{Seq: 15, TimestampNS: 4_000_000, PID: 81, TGID: 81, Kind: "KILL", Comm: "sh-" + xss, Signal: 6},
+			{Seq: 16, TimestampNS: 5_000_000, PID: 81, TGID: 81, Kind: "SIGNAL", Comm: "sh", Signal: 6},
+		},
+		FileChanges: []ForensicFileChange{
+			{Status: "ADDED", Path: "/workspace/corrupt.dat", HashB: "a42f7603516be1198a23a82cb8448bb13559703525e218155c72f09bd81a237f"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("RenderForensicHTML failed: %v", err)
+	}
+
+	if strings.Contains(out, "Health Comparison · Point A vs Point B") {
+		t.Errorf("expected Health Comparison to be hidden when HealthA and HealthB are empty")
+	}
+	if strings.Contains(out, xss) {
+		t.Errorf("unescaped XSS payload leaked into anomaly card")
+	}
+	for _, want := range []string{
+		"Top Kernel Anomalies",
+		"BLOCKED",
+		"1.1.1.1:80",
+		"-512 (ERESTARTSYS)",
+		"SIGABRT",
+		"/workspace/corrupt.dat",
+		"a42f7603516b",
+		"of 4 SIG/KILL",
+		"SIGURG/SIGALRM",
+		"&lt;script&gt;alert(&#34;anom&#34;)&lt;/script&gt;",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("expected %q in rendered empty-health forensic HTML", want)
+		}
+	}
+	if strings.Contains(out, "http://") || strings.Contains(out, "https://") {
+		t.Errorf("unexpected external URL in rendered HTML")
 	}
 }
 

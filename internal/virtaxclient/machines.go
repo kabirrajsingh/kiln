@@ -320,12 +320,12 @@ func (c *Client) SetEgress(ctx context.Context, machineID, netName string, egres
 	})
 }
 
-// WaitMachinePhase polls GetMachine with a low-latency backoff schedule
+// WaitMachinePhaseFastPoll polls GetMachine with a low-latency backoff schedule
 // (15ms -> 25ms -> 40ms -> 60ms -> 100ms during the first 3s, then capped at 250ms)
 // until the machine reaches target. If Virtax records a CalledOff failure (e.g.
-// aborted start/move/hibernate), WaitMachinePhase immediately returns a
+// aborted start/move/hibernate), WaitMachinePhaseFastPoll immediately returns a
 // *MachineCalledOffError.
-func (c *Client) WaitMachinePhase(ctx context.Context, id string, target machinemodelpb.Phase, timeout time.Duration) (*clusterpb.Placed, error) {
+func (c *Client) WaitMachinePhaseFastPoll(ctx context.Context, id string, target machinemodelpb.Phase, timeout time.Duration) (*clusterpb.Placed, error) {
 	return c.waitMachinePhaseWithBackoff(ctx, id, target, timeout, fastMachinePollBackoff)
 }
 
@@ -340,6 +340,50 @@ func (c *Client) WaitMachinePhaseLegacy(ctx context.Context, id string, target m
 	})
 }
 
+type calledOffBaseline struct {
+	has   bool
+	doing clusterpb.Doing
+	why   string
+	at    time.Time
+}
+
+func (b *calledOffBaseline) check(id string, m *clusterpb.Placed) *MachineCalledOffError {
+	if co := m.GetCalledOff(); co != nil {
+		var at time.Time
+		if co.GetAt() != nil {
+			at = co.GetAt().AsTime()
+		}
+		isNew := b.has && (co.GetDoing() != b.doing || co.GetWhy() != b.why || !at.Equal(b.at))
+		settled := m.GetWanted() == m.GetPhase()
+		if isNew || settled {
+			return &MachineCalledOffError{
+				MachineID: id,
+				Doing:     co.GetDoing(),
+				Why:       co.GetWhy(),
+				At:        at,
+			}
+		}
+		if !b.has {
+			b.has = true
+			b.doing = co.GetDoing()
+			b.why = co.GetWhy()
+			b.at = at
+		}
+	} else if !b.has {
+		b.has = true
+	}
+	return nil
+}
+
+func (c *Client) waitMachinePhaseFastPollFromBaseline(
+	ctx context.Context,
+	id string,
+	target machinemodelpb.Phase,
+	base calledOffBaseline,
+) (*clusterpb.Placed, error) {
+	return c.waitMachinePhaseWithBackoffAndBaseline(ctx, id, target, fastMachinePollBackoff, base)
+}
+
 func (c *Client) waitMachinePhaseWithBackoff(
 	ctx context.Context,
 	id string,
@@ -349,15 +393,18 @@ func (c *Client) waitMachinePhaseWithBackoff(
 ) (*clusterpb.Placed, error) {
 	wctx, cancel := withOptionalTimeout(ctx, timeout)
 	defer cancel()
+	return c.waitMachinePhaseWithBackoffAndBaseline(wctx, id, target, backoffFn, calledOffBaseline{})
+}
 
+func (c *Client) waitMachinePhaseWithBackoffAndBaseline(
+	wctx context.Context,
+	id string,
+	target machinemodelpb.Phase,
+	backoffFn func(step int, elapsed time.Duration) time.Duration,
+	base calledOffBaseline,
+) (*clusterpb.Placed, error) {
 	start := time.Now()
 	step := 0
-	var (
-		hasBaseline bool
-		baseDoing   clusterpb.Doing
-		baseWhy     string
-		baseAt      time.Time
-	)
 
 	for {
 		m, err := c.GetMachine(wctx, id)
@@ -368,29 +415,8 @@ func (c *Client) waitMachinePhaseWithBackoff(
 			return m, nil
 		}
 
-		if co := m.GetCalledOff(); co != nil {
-			var at time.Time
-			if co.GetAt() != nil {
-				at = co.GetAt().AsTime()
-			}
-			isNew := hasBaseline && (co.GetDoing() != baseDoing || co.GetWhy() != baseWhy || !at.Equal(baseAt))
-			settled := m.GetWanted() == m.GetPhase()
-			if isNew || settled {
-				return m, &MachineCalledOffError{
-					MachineID: id,
-					Doing:     co.GetDoing(),
-					Why:       co.GetWhy(),
-					At:        at,
-				}
-			}
-			if !hasBaseline {
-				hasBaseline = true
-				baseDoing = co.GetDoing()
-				baseWhy = co.GetWhy()
-				baseAt = at
-			}
-		} else if !hasBaseline {
-			hasBaseline = true
+		if coErr := base.check(id, m); coErr != nil {
+			return m, coErr
 		}
 
 		if err := sleepWithContext(wctx, backoffFn(step, time.Since(start))); err != nil {

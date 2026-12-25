@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Bootstraps a single-node Virtax cluster (pinned to v0.1.20) on Ubuntu 24.04/26.04
+# Bootstraps a single-node Virtax cluster (pinned to v0.1.21) on Ubuntu 24.04/26.04
 # Works identically on arm64 (local Apple M5 Lima nested-virt) and x86_64 (GitHub Actions ubuntu-26.04).
 set -euo pipefail
 
-VIRTAX_VERSION="${VIRTAX_VERSION:-0.1.20}"
+VIRTAX_VERSION="${VIRTAX_VERSION:-0.1.21}"
 WORK_DIR="${VIRTAX_WORK_DIR:-$HOME/virtax-one}"
 POOL_GIB="${VIRTAX_POOL_GIB:-}"
 REGISTRY_PORT="${VIRTAX_REGISTRY_PORT:-5000}"

@@ -92,6 +92,7 @@ type ShardResult struct {
 	PolicyPassed     *bool                    `json:"policy_passed,omitempty"`
 	PolicyViolations []PolicyViolationSummary `json:"policy_violations,omitempty"`
 	ArtifactHashes   map[string]string        `json:"artifact_hashes,omitempty"`
+	BPFProgIDs       []uint32                 `json:"bpf_prog_ids,omitempty"`
 }
 
 // ProvenanceEntry records an egress/proxy audit event chained with HMAC digests.

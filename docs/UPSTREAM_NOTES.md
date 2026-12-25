@@ -1,0 +1,31 @@
+# Upstream Virtax Engineering Notes (`v0.1.20` → `v0.1.21`)
+
+Concrete, reproducible observations encountered while building `kiln` natively on stock `boxd-sh/virtax` with zero patches.
+
+## 1. Guest Kernel `6.18.66` Enables eBPF Ringbuf Without BTF
+Virtax's guest kernel ships with `CONFIG_BPF_SYSCALL=y`, `CONFIG_BPF_JIT_DEFAULT_ON=y`, `CONFIG_TRACEPOINTS=y`, `CONFIG_BPF_EVENTS=y`, and `BPF_MAP_TYPE_RINGBUF`, but sets **`CONFIG_DEBUG_INFO_NONE=y`** (no `/sys/kernel/btf/vmlinux` and no `CONFIG_FTRACE_SYSCALLS`).
+- **Impact:** Standard libbpf CO-RE (`fentry`/`tp_btf`) binaries fail to load inside guest microVMs.
+- **How `kiln-guest` handles it:** Pure-Go, zero-CGO `cilium/ebpf/asm` `raw_tracepoint` programs (`sys_enter`, `sys_exit`, `signal_generate`) using verified `pt_regs` ABI offsets for `amd64` and `arm64`, including `openat2`, `open`/`creat` (musl/BusyBox), `AF_INET`/`AF_INET6`, and `sendto`.
+- **Upstream suggestion:** Optional minimal BTF (`CONFIG_DEBUG_INFO_BTF=y` with trimmed symbols) or documented guest ABI headers would unlock CO-RE tooling across guest services.
+
+## 2. `5 s` Guest Lifecycle Hook Budget (`HOOK_WAIT`)
+`virtax-init` enforces a strict 5-second timeout across `before-capture`, `after-start-from-point`, and `after-wake`.
+- **Impact:** Heavy stateful workloads (e.g., PostgreSQL 16 `CHECKPOINT;` + Valkey `SAVE` + scrubbing + eBPF JSONL flush) must budget strictly under 5 s (`kiln-guest` enforces a 4 s internal context deadline).
+- **Upstream suggestion:** Allowing per-service hook timeout hints in `[[cluster.guest_services]]` would simplify larger database quiescing without losing fail-closed bounds.
+
+## 3. Re-Applying `SetEgress` on `FromPoint` Forks
+Each forked shard attaches a fresh `Network` device and explicitly calls `Machine.Egress` (`ALLOW 169.254.169.254/32`, `DENY 0.0.0.0/0`) after reaching `PHASE_RUNNING`, failing closed if no net device is found.
+- **Upstream suggestion:** Supporting default egress rules directly on `Network` creation (or `FromPoint` device specs) would eliminate the brief post-boot window before `SetEgress` completes and cut post-boot RPC overhead.
+
+## 4. `Cluster.Events` Eliminates Polling Overshoot
+In `kiln v0.3.0`, Proof 9 showed `92.8%` (`-155 ms` of `-167 ms`) of measured `WaitMachinePhase` speedup came strictly from tightening polling backoff (`50→500 ms` to `15→100 ms`). In `kiln v0.4.0`, `virtaxclient` switches to Virtax's native server-streaming `Cluster.Events` RPC (`Follow: true`, filtered by `Machine`), falling back transparently to fast polling on stream errors.
+
+## 5. Private Host-IP OCI Registries & `v0.1.21` Fixes
+- Custom guest/service images hosted on a local `crane` registry at a private host IP require explicit registration via `vx registry-credential create`.
+- `kiln v0.4.0` upgrades from `v0.1.20` to **`v0.1.21`** specifically to pick up:
+  - `#1936`: skip freezing unchanged 64 MiB capture layers across chained DAG snapshots (`deps` → `build` → failure Points).
+  - `#2008`: clear `wrong-phase` response during machine startup.
+  - `#2024`: write ordering under tight storage pool pressure.
+  - `#2057`: preserving flushed writes across storage server restarts.
+  - `#2058`: strict device-list consistency on ready Points.
+  - `#2059`: 1 MiB write chunking in client SDKs.

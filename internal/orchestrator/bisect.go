@@ -264,7 +264,7 @@ func (o *Orchestrator) Bisect(ctx context.Context, opts BisectOpts) (*BisectRepo
 		if enforced == 0 && netPolicy != "allow-all" {
 			return false, step, fmt.Errorf("no network device found to enforce egress policy %q", netPolicy)
 		}
-		if _, err := o.waitGuestReady(pctx, m.GetId(), guestSvc, 45*time.Second); err != nil {
+		if _, err := o.waitGuestReadyFast(pctx, m.GetId(), guestSvc, 45*time.Second); err != nil {
 			return false, step, err
 		}
 		step.ForkMS = float64(time.Since(t0).Milliseconds())

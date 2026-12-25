@@ -334,7 +334,7 @@ func (o *Orchestrator) FlakeCheck(ctx context.Context, opts FlakeCheckOpts) (*Fl
 				bootErrs[idx] = fmt.Errorf("trial %d: no network device found to enforce egress policy %q", idx, netPolicy)
 				return
 			}
-			st, err := o.waitGuestReady(ctx, m.GetId(), guestSvc, 45*time.Second)
+			st, err := o.waitGuestReadyFast(ctx, m.GetId(), guestSvc, 45*time.Second)
 			if err != nil {
 				bootErrs[idx] = fmt.Errorf("trial %d guest ready: %w", idx, err)
 				return

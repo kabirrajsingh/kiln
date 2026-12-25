@@ -56,19 +56,24 @@ type RunStageView struct {
 
 // ShardView describes one forked parallel shard inside a run waterfall.
 type ShardView struct {
-	Index         int     `json:"index"`
-	MachineID     string  `json:"machine_id,omitempty"`
-	PointID       string  `json:"point_id,omitempty"`
-	Status        string  `json:"status"`
-	ExitCode      int     `json:"exit_code"`
-	OffsetMS      float64 `json:"offset_ms"`
-	DurationMS    float64 `json:"duration_ms"`
-	ForkLatencyMS float64 `json:"fork_latency_ms,omitempty"`
-	Frozen        bool    `json:"frozen,omitempty"`
-	AttachCmd     string  `json:"attach_cmd,omitempty"`
-	Error         string  `json:"error,omitempty"`
-	RSSKB         uint64  `json:"rss_kb,omitempty"`
-	PSSKB         uint64  `json:"pss_kb,omitempty"`
+	Index            int                                `json:"index"`
+	MachineID        string                             `json:"machine_id,omitempty"`
+	PointID          string                             `json:"point_id,omitempty"`
+	Status           string                             `json:"status"`
+	ExitCode         int                                `json:"exit_code"`
+	OffsetMS         float64                            `json:"offset_ms"`
+	DurationMS       float64                            `json:"duration_ms"`
+	ForkLatencyMS    float64                            `json:"fork_latency_ms,omitempty"`
+	ForkBreakdown    *telemetry.ForkBreakdown           `json:"fork_breakdown,omitempty"`
+	Frozen           bool                               `json:"frozen,omitempty"`
+	AttachCmd        string                             `json:"attach_cmd,omitempty"`
+	Error            string                             `json:"error,omitempty"`
+	RSSKB            uint64                             `json:"rss_kb,omitempty"`
+	PSSKB            uint64                             `json:"pss_kb,omitempty"`
+	PolicyPassed     *bool                              `json:"policy_passed,omitempty"`
+	PolicyViolations []telemetry.PolicyViolationSummary `json:"policy_violations,omitempty"`
+	ArtifactHashes   map[string]string                  `json:"artifact_hashes,omitempty"`
+	BPFProgIDs       []uint32                           `json:"bpf_prog_ids,omitempty"`
 }
 
 // RunView describes a kiln execution with optional waterfall and CoW telemetry.
@@ -87,6 +92,9 @@ type RunView struct {
 	Shards          []ShardView           `json:"shards,omitempty"`
 	CoW             *telemetry.CoWSummary `json:"cow,omitempty"`
 	HMACValid       *bool                 `json:"hmac_valid,omitempty"`
+	Attestation     json.RawMessage       `json:"attestation,omitempty"`
+	ForkMode        string                `json:"fork_mode,omitempty"`
+	Source          string                `json:"source,omitempty"`
 }
 
 // ProvenanceView describes a single egress/proxy audit record for a run.

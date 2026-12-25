@@ -42,8 +42,10 @@ type RunOptions struct {
 	ShardEnv     map[string]string
 	SkipShards     bool
 	KeepVMs        bool
-	LegacyFork     bool   // disables pipelined fork fan-out & fast polling (used for Proof 9 A/B benchmark)
-	SigningKey     string // optional HMAC signing key for supply-chain attestation (falls back to KILN_SIGNING_KEY)
+	LegacyFork     bool   // deprecated alias for ForkMode="legacy"
+	ForkMode       string // "events" (default: Cluster.Events stream), "fast-poll", or "legacy"
+	PrewarmDisks   bool   // pre-copy shard boot disks concurrently before timing fork-to-ready
+	SigningKey     string // optional HMAC fallback signing key (falls back to KILN_SIGNING_KEY)
 	AttestationOut string // optional output path for signed SupplyChainAttestation JSON
 	ProcRoot       string // defaults to /proc
 	Logf         func(format string, args ...any)
@@ -371,6 +373,26 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 	if opts.OnRunCreated != nil {
 		opts.OnRunCreated(runID)
 	}
+	forkMode := strings.ToLower(strings.TrimSpace(opts.ForkMode))
+	if forkMode == "" {
+		if opts.LegacyFork {
+			forkMode = "legacy"
+		} else {
+			forkMode = "events"
+		}
+	}
+	switch forkMode {
+	case "events", "fast-poll", "legacy":
+	default:
+		return nil, fmt.Errorf("invalid fork mode %q (want events, fast-poll, or legacy)", forkMode)
+	}
+	virtaxVersion := ""
+	if ver, verr := o.Virtax.Version(ctx); verr == nil && ver != nil {
+		virtaxVersion = ver.GetBuild()
+		if virtaxVersion == "" {
+			virtaxVersion = fmt.Sprintf("rules-%d", ver.GetRules())
+		}
+	}
 	runStart := time.Now()
 	report := &telemetry.RunReport{
 		RunID:     runID,
@@ -378,9 +400,11 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 		Status:    "running",
 		StartedAt: runStart,
 		Metadata: map[string]string{
-			"base_image": cfg.Cluster.BaseImage,
-			"guest_svc":  guestSvc,
-			"host_addr":  hostAddr,
+			"base_image":     cfg.Cluster.BaseImage,
+			"guest_svc":      guestSvc,
+			"host_addr":      hostAddr,
+			"fork_mode":      forkMode,
+			"virtax_version": virtaxVersion,
 		},
 	}
 
@@ -754,7 +778,45 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 	// 3. Parallel N-shard fork fan-out from the post-build Point.
 	if !opts.SkipShards && cfg.Shards.Count > 0 && currentPointID != "" {
 		specs := cfg.PartitionShards()
-		logf("[kiln] forking %d isolated shards simultaneously from point %s...", len(specs), currentPointID)
+		logf("[kiln] forking %d isolated shards simultaneously from point %s (mode=%s, prewarm=%t)...", len(specs), currentPointID, forkMode, opts.PrewarmDisks)
+
+		// Optional warm DiskBank pre-copy before measuring fork-to-ready.
+		prewarmedDisks := make([]string, len(specs))
+		if opts.PrewarmDisks && forkMode != "legacy" {
+			tpw := time.Now()
+			var pwg sync.WaitGroup
+			pwErrs := make([]error, len(specs))
+			for idx, spec := range specs {
+				pwg.Add(1)
+				go func(idx int, spec pipeline.ShardSpec) {
+					defer pwg.Done()
+					copied, derr := o.Virtax.CopyDisk(ctx, currentBootDiskID, fmt.Sprintf("kiln-%s-s%d-boot", runID, spec.Index), map[string]string{"kiln.run": runID})
+					if derr != nil {
+						pwErrs[idx] = fmt.Errorf("shard %d prewarm copy disk: %w", spec.Index, derr)
+						return
+					}
+					if _, werr := o.Virtax.WaitDiskReady(ctx, copied.GetId(), defaultReadyTimeout); werr != nil {
+						_ = o.Virtax.RemoveDisk(context.WithoutCancel(ctx), copied.GetId())
+						pwErrs[idx] = fmt.Errorf("shard %d prewarm wait disk: %w", spec.Index, werr)
+						return
+					}
+					prewarmedDisks[idx] = copied.GetId()
+				}(idx, spec)
+			}
+			pwg.Wait()
+			report.Metadata["prewarm_disks_ms"] = fmt.Sprintf("%d", time.Since(tpw).Milliseconds())
+			for _, perr := range pwErrs {
+				if perr != nil {
+					for _, did := range prewarmedDisks {
+						if did != "" {
+							_ = o.Virtax.RemoveDisk(context.WithoutCancel(ctx), did)
+						}
+					}
+					report.Status = "failed"
+					return report, perr
+				}
+			}
+		}
 
 		active := make([]ActiveShard, len(specs))
 		shardResults := make([]telemetry.ShardResult, len(specs))
@@ -768,10 +830,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 			go func(idx int, spec pipeline.ShardSpec) {
 				defer bootWG.Done()
 				t0 := time.Now()
-				bd := &telemetry.ForkBreakdown{Mode: "pipelined"}
-				if opts.LegacyFork {
-					bd.Mode = "legacy"
-				}
+				bd := &telemetry.ForkBreakdown{Mode: forkMode}
 				netLabels := map[string]string{
 					"kiln.run":   runID,
 					"kiln.shard": fmt.Sprintf("%d", spec.Index),
@@ -781,7 +840,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 					netID, bootDiskID string
 					err               error
 				)
-				if opts.LegacyFork {
+				if forkMode == "legacy" {
 					tn := time.Now()
 					net, nerr := o.Virtax.CreateNetwork(ctx, fmt.Sprintf("kiln-%s-s%d", runID, spec.Index), netLabels)
 					bd.NetMS = float64(time.Since(tn).Milliseconds())
@@ -806,6 +865,17 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 						return
 					}
 					bd.DiskCopyMS = float64(time.Since(td).Milliseconds())
+				} else if prewarmedDisks[idx] != "" {
+					tn := time.Now()
+					net, nerr := o.Virtax.CreateNetwork(ctx, fmt.Sprintf("kiln-%s-s%d", runID, spec.Index), netLabels)
+					bd.NetMS = float64(time.Since(tn).Milliseconds())
+					if nerr != nil {
+						_ = o.Virtax.RemoveDisk(context.WithoutCancel(ctx), prewarmedDisks[idx])
+						bootErrs[idx] = fmt.Errorf("shard %d network: %w", spec.Index, nerr)
+						return
+					}
+					netID = net.GetId()
+					bootDiskID = prewarmedDisks[idx]
 				} else {
 					netID, bootDiskID, bd.NetMS, bd.DiskCopyMS, err = o.createNetAndCopyBootDisk(
 						ctx,
@@ -837,9 +907,12 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 				}
 
 				tw := time.Now()
-				if opts.LegacyFork {
+				switch forkMode {
+				case "legacy":
 					_, err = o.Virtax.WaitMachinePhaseLegacy(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout)
-				} else {
+				case "fast-poll":
+					_, err = o.Virtax.WaitMachinePhaseFastPoll(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout)
+				default:
 					_, err = o.Virtax.WaitMachinePhase(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout)
 				}
 				bd.WaitRunningMS = float64(time.Since(tw).Milliseconds())
@@ -884,7 +957,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 
 				var st *guestv1.StatusReply
 				tp := time.Now()
-				if opts.LegacyFork {
+				if forkMode == "legacy" {
 					te := time.Now()
 					if eerr := enforceEgress(); eerr != nil {
 						o.cleanupMachine(ctx, m.GetId(), bootDiskID, netID)
@@ -1053,14 +1126,22 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 			go func(idx int, spec pipeline.ShardSpec) {
 				defer runWG.Done()
 				a := active[idx]
-				var baseFlight []*guestv1.FlightEvent
+				var (
+					baseSnap policy.FlightLogSnapshot
+					baseErr  error
+				)
 				if cfg.Policy.Enabled {
 					var baseFL guestv1.GetFlightLogReply
 					if berr := o.Virtax.CallGuestService(ctx, a.MachineID, guestSvc, "/kiln.guest.v1.Runner/GetFlightLog", &guestv1.GetFlightLogRequest{
-						MaxEvents:        2048,
+						MaxEvents:        4096,
 						IncludePersisted: false,
 					}, &baseFL); berr == nil {
-						baseFlight = baseFL.GetEvents()
+						baseSnap = policy.FlightLogSnapshot{
+							Events:  baseFL.GetEvents(),
+							Active:  baseFL.GetEbpfActive(),
+							Dropped: baseFL.GetDroppedEvents(),
+						}
+						shardResults[idx].BPFProgIDs = append([]uint32(nil), baseFL.GetBpfProgIds()...)
 						artMu.Lock()
 						if attKernelRel == "" && baseFL.GetKernelRelease() != "" {
 							attKernelRel = baseFL.GetKernelRelease()
@@ -1070,6 +1151,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 						}
 						artMu.Unlock()
 					} else {
+						baseErr = berr
 						logf("[kiln] warn: shard %d baseline GetFlightLog failed: %v", spec.Index, berr)
 					}
 				}
@@ -1113,11 +1195,27 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 					failMu.Unlock()
 				}
 
-				// Post-step eBPF runtime policy check & deterministic artifact collection.
+				// Post-step eBPF runtime policy check (fail-closed) & deterministic artifact collection.
 				if cfg.Policy.Enabled {
+					if cfg.Policy.Enforce && baseErr != nil {
+						pFalse := false
+						shardResults[idx].PolicyPassed = &pFalse
+						shardResults[idx].PolicyViolations = append(shardResults[idx].PolicyViolations, telemetry.PolicyViolationSummary{
+							Rule:     "telemetry_unavailable",
+							Severity: "critical",
+							Detail:   "baseline GetFlightLog failed: " + baseErr.Error(),
+						})
+						shardResults[idx].Status = "policy_violation"
+						if shardResults[idx].Error == "" {
+							shardResults[idx].Error = "eBPF baseline telemetry unavailable"
+						}
+						failMu.Lock()
+						anyFailed = true
+						failMu.Unlock()
+					}
 					var postFL guestv1.GetFlightLogReply
 					if perr := o.Virtax.CallGuestService(ctx, a.MachineID, guestSvc, "/kiln.guest.v1.Runner/GetFlightLog", &guestv1.GetFlightLogRequest{
-						MaxEvents:        2048,
+						MaxEvents:        4096,
 						IncludePersisted: false,
 					}, &postFL); perr != nil {
 						logf("[kiln] warn: shard %d post GetFlightLog failed: %v", spec.Index, perr)
@@ -1135,16 +1233,26 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 							failMu.Unlock()
 						}
 					} else {
+						postProgIDs := append([]uint32(nil), postFL.GetBpfProgIds()...)
+						if len(postProgIDs) > 0 || len(shardResults[idx].BPFProgIDs) == 0 {
+							shardResults[idx].BPFProgIDs = postProgIDs
+						}
 						artMu.Lock()
 						if attKernelRel == "" && postFL.GetKernelRelease() != "" {
 							attKernelRel = postFL.GetKernelRelease()
 						}
-						if len(attProgIDs) == 0 && len(postFL.GetBpfProgIds()) > 0 {
-							attProgIDs = append([]uint32(nil), postFL.GetBpfProgIds()...)
+						if len(attProgIDs) == 0 && len(postProgIDs) > 0 {
+							attProgIDs = append([]uint32(nil), postProgIDs...)
 						}
 						artMu.Unlock()
-						verdict := policy.EvaluateFlightLog(cfg.Policy, baseFlight, postFL.GetEvents())
-						passed := verdict.Passed
+						postSnap := policy.FlightLogSnapshot{
+							Events:  postFL.GetEvents(),
+							Active:  postFL.GetEbpfActive(),
+							Dropped: postFL.GetDroppedEvents(),
+						}
+						verdict := policy.EvaluateFlightLogStrict(cfg.Policy, baseSnap, postSnap)
+						prevFailed := shardResults[idx].PolicyPassed != nil && !*shardResults[idx].PolicyPassed
+						passed := verdict.Passed && !prevFailed
 						shardResults[idx].PolicyPassed = &passed
 						for _, v := range verdict.Violations {
 							shardResults[idx].PolicyViolations = append(shardResults[idx].PolicyViolations, telemetry.PolicyViolationSummary{
@@ -1184,6 +1292,19 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 							artMu.Unlock()
 						} else {
 							logf("[kiln] warn: shard %d CollectArtifacts failed: %v", spec.Index, aerr)
+							if cfg.Policy.Enforce && cfg.Policy.RequireReproducibleArtifacts {
+								pFalse := false
+								shardResults[idx].PolicyPassed = &pFalse
+								shardResults[idx].PolicyViolations = append(shardResults[idx].PolicyViolations, telemetry.PolicyViolationSummary{
+									Rule:     "artifacts_unavailable",
+									Severity: "critical",
+									Detail:   aerr.Error(),
+								})
+								shardResults[idx].Status = "policy_violation"
+								failMu.Lock()
+								anyFailed = true
+								failMu.Unlock()
+							}
 						}
 					}
 				}
@@ -1267,7 +1388,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 		var sharedArtifacts map[string]string
 		if cfg.Policy.Enabled && len(cfg.Policy.CollectArtifacts) > 0 {
 			var divergences []string
-			artifactsRepro, sharedArtifacts, divergences = policy.CheckReproducibleArtifacts(shardArtifacts)
+			artifactsRepro, sharedArtifacts, divergences = policy.CheckReproducibleArtifactsStrict(shardArtifacts, len(specs), cfg.Policy.RequireReproducibleArtifacts)
 			if cfg.Policy.RequireReproducibleArtifacts && !artifactsRepro {
 				anyFailed = true
 				report.Metadata["reproducibility_error"] = strings.Join(divergences, "; ")
@@ -1281,64 +1402,92 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 			report.Status = "passed"
 		}
 
-		// Defer attestation signing until after provenance collection below by capturing local state.
-		if cfg.Policy.Enabled {
-			signingKeyStr := opts.SigningKey
-			if signingKeyStr == "" {
-				signingKeyStr = os.Getenv("KILN_SIGNING_KEY")
+		// Sign supply-chain attestation (prefer broker-hosted Ed25519 DSSE; HMAC fallback).
+		if cfg.Policy.Enabled || opts.AttestationOut != "" {
+			stageKeys := make(map[string]string, len(report.Stages))
+			for _, sr := range report.Stages {
+				stageKeys[sr.Name] = sr.CacheKey
 			}
-			if signingKeyStr != "" {
-				stageKeys := make(map[string]string, len(report.Stages))
-				for _, sr := range report.Stages {
-					stageKeys[sr.Name] = sr.CacheKey
+			allPolicyPassed := true
+			attShards := make([]policy.ShardAttestation, 0, len(shardResults))
+			for _, sr := range shardResults {
+				sp := sr.PolicyPassed == nil || *sr.PolicyPassed
+				if !sp {
+					allPolicyPassed = false
 				}
-				allPolicyPassed := true
-				attShards := make([]policy.ShardAttestation, 0, len(shardResults))
-				for _, sr := range shardResults {
-					sp := sr.PolicyPassed == nil || *sr.PolicyPassed
-					if !sp {
-						allPolicyPassed = false
-					}
-					attShards = append(attShards, policy.ShardAttestation{
-						Index:          sr.Index,
-						MachineID:      sr.MachineID,
-						Status:         sr.Status,
-						PolicyPassed:   sp,
-						ViolationCount: len(sr.PolicyViolations),
-						Artifacts:      sr.ArtifactHashes,
-						BPFProgIDs:     attProgIDs,
-					})
+				attShards = append(attShards, policy.ShardAttestation{
+					Index:          sr.Index,
+					MachineID:      sr.MachineID,
+					Status:         sr.Status,
+					PolicyPassed:   sp,
+					ViolationCount: len(sr.PolicyViolations),
+					Artifacts:      sr.ArtifactHashes,
+					BPFProgIDs:     append([]uint32(nil), sr.BPFProgIDs...),
+				})
+			}
+			provHead := ""
+			if broker != nil {
+				if prov, perr := broker.GetProvenance(ctx, runID); perr == nil && prov != nil && len(prov.Entries) > 0 {
+					provHead = prov.Entries[len(prov.Entries)-1].EntryHash
 				}
-				provHead := ""
-				if broker != nil {
-					if prov, perr := broker.GetProvenance(ctx, runID); perr == nil && prov != nil && len(prov.Entries) > 0 {
-						provHead = prov.Entries[len(prov.Entries)-1].EntryHash
-					}
-				}
-				signed, serr := policy.BuildSignedAttestation(policy.SupplyChainAttestation{
-					RunID:                 runID,
-					Project:               cfg.Project.Name,
-					StageMerkleKeys:       stageKeys,
-					BasePointID:           currentPointID,
-					KernelRelease:         attKernelRel,
-					BPFProgIDs:            attProgIDs,
-					PolicyEnforced:        cfg.Policy.Enforce,
-					PolicyPassed:          allPolicyPassed,
-					ArtifactsReproducible: artifactsRepro,
-					ReproducibleArtifacts: sharedArtifacts,
-					ProvenanceChainHead:   provHead,
-					Shards:                attShards,
-				}, []byte(signingKeyStr))
-				if serr != nil {
-					logf("[kiln] warn: build attestation failed: %v", serr)
+			}
+			attReq := policy.SupplyChainAttestation{
+				RunID:                 runID,
+				Project:               cfg.Project.Name,
+				StageMerkleKeys:       stageKeys,
+				BasePointID:           currentPointID,
+				KernelRelease:         attKernelRel,
+				BPFProgIDs:            attProgIDs,
+				PolicySHA256:          policy.ComputePolicySHA256(cfg.Policy),
+				VirtaxVersion:         virtaxVersion,
+				PolicyEnforced:        cfg.Policy.Enforce,
+				PolicyPassed:          allPolicyPassed,
+				ArtifactsReproducible: artifactsRepro,
+				ReproducibleArtifacts: sharedArtifacts,
+				ProvenanceChainHead:   provHead,
+				Shards:                attShards,
+			}
+
+			var (
+				signedAtt *policy.SupplyChainAttestation
+				signErr   error
+			)
+			if broker != nil {
+				if dsseAtt, berr := broker.SignAttestation(ctx, attReq); berr == nil {
+					signedAtt = dsseAtt
 				} else {
-					report.Attestation = signed
-					if opts.AttestationOut != "" {
-						if werr := telemetry.WriteJSONAtomic(opts.AttestationOut, signed); werr != nil {
-							return report, fmt.Errorf("write attestation %s: %w", opts.AttestationOut, werr)
-						}
+					signErr = berr
+					logf("[kiln] warn: broker Ed25519 DSSE attestation failed: %v", berr)
+				}
+			}
+			if signedAtt == nil {
+				signingKeyStr := opts.SigningKey
+				if signingKeyStr == "" {
+					signingKeyStr = os.Getenv("KILN_SIGNING_KEY")
+				}
+				if signingKeyStr != "" {
+					hmacAtt, serr := policy.BuildSignedAttestation(attReq, []byte(signingKeyStr))
+					if serr != nil {
+						signErr = serr
+						logf("[kiln] warn: build HMAC attestation failed: %v", serr)
+					} else {
+						signedAtt = &hmacAtt
 					}
 				}
+			}
+			if signedAtt != nil {
+				report.Attestation = *signedAtt
+				if opts.AttestationOut != "" {
+					if werr := telemetry.WriteJSONAtomic(opts.AttestationOut, signedAtt); werr != nil {
+						return report, fmt.Errorf("write attestation %s: %w", opts.AttestationOut, werr)
+					}
+				}
+			} else if opts.AttestationOut != "" {
+				if signErr == nil {
+					signErr = fmt.Errorf("neither broker Ed25519 signing nor KILN_SIGNING_KEY is available")
+				}
+				report.Status = "failed"
+				return report, fmt.Errorf("sign attestation for %s: %w", opts.AttestationOut, signErr)
 			}
 		}
 	} else {

@@ -59,7 +59,7 @@
   function fmtDuration(ms) {
     const n = safeNum(ms, 0);
     if (n <= 0) return "0 ms";
-    if (n < 1000) return n.toFixed(n < 10 ? 2 : 0) + " ms";
+    if (n < 1000) return n.toFixed(n < 10 ? 1 : 0) + " ms";
     return (n / 1000).toFixed(2) + " s";
   }
 
@@ -81,6 +81,12 @@
     if (v <= 0) return "0.0 MiB";
     if (v < 1024) return v.toFixed(0) + " KiB";
     return (v / 1024).toFixed(1) + " MiB";
+  }
+
+  function fmtMB(mb) {
+    const v = safeNum(mb, 0);
+    if (v <= 0) return "0.0 MiB";
+    return v.toFixed(1) + " MiB";
   }
 
   function fmtTime(iso) {
@@ -119,6 +125,36 @@
     return runs[0];
   }
 
+  function runHasPolicyViolation(run) {
+    const shards = run && Array.isArray(run.shards) ? run.shards : [];
+    return shards.some(
+      (s) =>
+        s.policy_passed === false ||
+        String(s.status || "").toLowerCase() === "policy_violation" ||
+        (Array.isArray(s.policy_violations) && s.policy_violations.length > 0)
+    );
+  }
+
+  function runPolicyStats(run) {
+    const shards = run && Array.isArray(run.shards) ? run.shards : [];
+    let enforced = 0;
+    let passed = 0;
+    let failed = 0;
+    let violations = 0;
+    for (const s of shards) {
+      const vs = Array.isArray(s.policy_violations) ? s.policy_violations.length : 0;
+      violations += vs;
+      if (s.policy_passed === true) {
+        enforced++;
+        passed++;
+      } else if (s.policy_passed === false || vs > 0 || String(s.status || "").toLowerCase() === "policy_violation") {
+        enforced++;
+        failed++;
+      }
+    }
+    return { total: shards.length, enforced, passed, failed, violations };
+  }
+
   function extractCoWSummary(run, resultsMap) {
     if (run && run.cow && safeNum(run.cow.total_rss_kb) > 0) {
       return run.cow;
@@ -135,6 +171,31 @@
       }
     }
     return null;
+  }
+
+  function resolveAttestation(run, resultsMap) {
+    if (run && run.attestation && typeof run.attestation === "object") {
+      return { data: run.attestation, source: "inline", label: "INLINE ATTESTATION" };
+    }
+    if (resultsMap && typeof resultsMap === "object") {
+      const docAtt = resultsMap["supply-chain-attestation.json"];
+      if (docAtt && typeof docAtt === "object") {
+        return {
+          data: docAtt,
+          source: "docs/supply-chain-attestation.json",
+          label: "FALLBACK · docs",
+        };
+      }
+      const p10 = resultsMap["proof10_ebpf_policy_attestation.json"];
+      if (p10 && typeof p10 === "object") {
+        return {
+          data: p10,
+          source: "results/proof10_ebpf_policy_attestation.json",
+          label: "FALLBACK · proof10",
+        };
+      }
+    }
+    return { data: null, source: "", label: "UNAVAILABLE" };
   }
 
   function computeWaterfallTiming(run) {
@@ -182,6 +243,28 @@
     return { stages, shards, buildDur, forkAt, kilnTotal, coldBaseline, speedup };
   }
 
+  function formatRunOptionLabel(run) {
+    const tags = [];
+    const status = (run.status || "UNKNOWN").toUpperCase();
+    tags.push(status);
+    if (runHasPolicyViolation(run)) {
+      tags.push("POLICY");
+    } else if (run.attestation) {
+      tags.push("ATTESTED");
+    }
+    const shards = Array.isArray(run.shards) ? run.shards : [];
+    if (shards.some((s) => Boolean(s.frozen))) {
+      tags.push("FROZEN");
+    }
+    if (run.source) {
+      tags.push(run.source);
+    }
+    const head = run.project
+      ? run.project + " · " + (run.started_at ? fmtTime(run.started_at) : shortId(run.run_id, 14))
+      : run.run_id;
+    return head + " [" + tags.join(" · ") + "]";
+  }
+
   function renderRunSelector(overview, selectedRun) {
     const runs = Array.isArray(overview.runs) ? overview.runs : [];
     clearEl(els.runSelect);
@@ -196,12 +279,9 @@
 
     els.runSelect.disabled = false;
     for (const run of runs) {
-      const opt = el(
-        "option",
-        "",
-        run.run_id + " (" + (run.status || "UNKNOWN").toUpperCase() + ")"
-      );
+      const opt = el("option", "", formatRunOptionLabel(run));
       opt.value = run.run_id;
+      opt.title = run.run_id;
       if (selectedRun && run.run_id === selectedRun.run_id) {
         opt.selected = true;
       }
@@ -218,13 +298,14 @@
 
     if (run) {
       const timing = computeWaterfallTiming(run);
+      const modeSuffix = run.fork_mode ? " · " + run.fork_mode : "";
       if (timing.speedup > 0) {
         els.kpiSpeedup.textContent = timing.speedup.toFixed(2) + "×";
         els.kpiSpeedupMeta.textContent =
-          fmtDuration(timing.kilnTotal) + " vs " + fmtDuration(timing.coldBaseline) + " cold";
+          fmtDuration(timing.kilnTotal) + " vs " + fmtDuration(timing.coldBaseline) + modeSuffix;
       } else {
         els.kpiSpeedup.textContent = fmtDuration(run.duration_ms);
-        els.kpiSpeedupMeta.textContent = (run.status || "UNKNOWN").toUpperCase();
+        els.kpiSpeedupMeta.textContent = (run.status || "UNKNOWN").toUpperCase() + modeSuffix;
       }
     } else {
       els.kpiSpeedup.textContent = "—";
@@ -239,6 +320,21 @@
     } else {
       els.kpiCowRatio.textContent = "—";
       els.kpiCowMeta.textContent = "no smaps sample";
+    }
+
+    const pstats = runPolicyStats(run);
+    if (pstats.enforced === 0) {
+      els.kpiPolicyVal.textContent = "N/A";
+      els.kpiPolicyVal.className = "kpi-value mono";
+      els.kpiPolicyMeta.textContent = "no policy telemetry on run";
+    } else if (pstats.failed > 0 || pstats.violations > 0) {
+      els.kpiPolicyVal.textContent = pstats.violations > 0 ? pstats.violations + " VIOL" : "FAIL";
+      els.kpiPolicyVal.className = "kpi-value mono accent-rose";
+      els.kpiPolicyMeta.textContent = pstats.failed + "/" + pstats.enforced + " shard(s) blocked";
+    } else {
+      els.kpiPolicyVal.textContent = "PASS";
+      els.kpiPolicyVal.className = "kpi-value mono accent-emerald";
+      els.kpiPolicyMeta.textContent = pstats.passed + "/" + pstats.enforced + " shards clean";
     }
 
     const prov = Array.isArray(overview.provenance) ? overview.provenance : [];
@@ -280,13 +376,11 @@
       }
     }
 
-    // Deterministic ordering within each parent's children.
     roots.sort();
     for (const list of children.values()) {
       list.sort();
     }
 
-    // BFS layer assignment with cycle guard.
     const depth = new Map();
     const queue = [];
     for (const r of roots) {
@@ -306,7 +400,6 @@
       }
     }
 
-    // Assign any nodes involved in an isolated cycle to layer 0.
     for (const key of byKey.keys()) {
       if (!depth.has(key)) depth.set(key, 0);
     }
@@ -317,7 +410,6 @@
       layers[d].push(key);
     }
 
-    // Sort nodes inside each layer by parent order then stage name.
     for (const layer of layers) {
       layer.sort((a, b) => {
         const na = byKey.get(a);
@@ -391,11 +483,11 @@
 
     const { byKey, children, layers } = layoutDAG(nodes);
     const nodeW = 208;
-    const nodeH = 74;
-    const gapX = 76;
-    const gapY = 26;
-    const padX = 28;
-    const padY = 24;
+    const nodeH = 72;
+    const gapX = 72;
+    const gapY = 22;
+    const padX = 24;
+    const padY = 20;
 
     const maxRows = Math.max(1, ...layers.map((l) => l.length));
     const width = Math.max(
@@ -403,7 +495,7 @@
       padX * 2 + layers.length * nodeW + Math.max(0, layers.length - 1) * gapX
     );
     const height = Math.max(
-      170,
+      152,
       padY * 2 + maxRows * nodeH + Math.max(0, maxRows - 1) * gapY
     );
 
@@ -440,7 +532,6 @@
     const edgeEls = [];
     const nodeGroups = new Map();
 
-    // Draw edges first.
     const edgeLayer = svgEl("g");
     for (const [parentKey, chList] of children.entries()) {
       const pPos = pos.get(parentKey);
@@ -468,7 +559,6 @@
 
     function collectLineage(targetKey) {
       const set = new Set([targetKey]);
-      // Walk ancestors.
       let cur = targetKey;
       const seenUp = new Set([cur]);
       while (true) {
@@ -479,7 +569,6 @@
         set.add(parent);
         cur = parent;
       }
-      // Walk descendants.
       const stack = [targetKey];
       while (stack.length > 0) {
         const k = stack.pop();
@@ -513,7 +602,6 @@
       }
     }
 
-    // Draw nodes.
     const nodeLayer = svgEl("g");
     for (const [key, node] of byKey.entries()) {
       const p = pos.get(key);
@@ -551,11 +639,10 @@
       title.textContent = shortId(node.stage_name || "stage", 18);
       g.appendChild(title);
 
-      const pidText = svgEl("text", { x: 14, y: 42, class: "dag-point-id" });
+      const pidText = svgEl("text", { x: 14, y: 41, class: "dag-point-id" });
       pidText.textContent = shortId(node.point_id || key, 14);
       g.appendChild(pidText);
 
-      // Hit count pill.
       const hitsLabel = "×" + Math.max(0, safeNum(node.hit_count));
       const pillW = Math.max(30, hitsLabel.length * 7 + 12);
       g.appendChild(svgEl("rect", {
@@ -575,12 +662,11 @@
       pillTxt.textContent = hitsLabel;
       g.appendChild(pillTxt);
 
-      // Status badges row (PINNED / FAIL / size).
       let bx = 14;
       if (node.pinned) {
         g.appendChild(svgEl("rect", {
           x: bx,
-          y: 50,
+          y: 49,
           width: 46,
           height: 15,
           rx: 4,
@@ -588,7 +674,7 @@
         }));
         const bt = svgEl("text", {
           x: bx + 23,
-          y: 60.5,
+          y: 59.5,
           "text-anchor": "middle",
           class: "dag-badge-pinned-text",
         });
@@ -600,7 +686,7 @@
       if (node.failed || cls === "fail") {
         g.appendChild(svgEl("rect", {
           x: bx,
-          y: 50,
+          y: 49,
           width: 36,
           height: 15,
           rx: 4,
@@ -608,7 +694,7 @@
         }));
         const ft = svgEl("text", {
           x: bx + 18,
-          y: 60.5,
+          y: 59.5,
           "text-anchor": "middle",
           class: "dag-badge-fail-text",
         });
@@ -620,7 +706,7 @@
       if (safeNum(node.size_bytes) > 0 && bx < nodeW - 54) {
         const st = svgEl("text", {
           x: nodeW - 10,
-          y: 61,
+          y: 60,
           "text-anchor": "end",
           class: "dag-point-id",
         });
@@ -702,15 +788,22 @@
     }
 
     for (const sh of timing.shards) {
-      const failed = Boolean(sh.frozen) || String(sh.status || "").toUpperCase().includes("FAIL") || safeNum(sh.exit_code) !== 0;
+      const isPolicyFail =
+        sh.policy_passed === false || String(sh.status || "").toLowerCase() === "policy_violation";
+      const failed =
+        Boolean(sh.frozen) ||
+        isPolicyFail ||
+        String(sh.status || "").toUpperCase().includes("FAIL") ||
+        safeNum(sh.exit_code) !== 0;
       const start = safeNum(sh.offset_ms, timing.forkAt);
       let meta = fmtDuration(sh.duration_ms);
       if (safeNum(sh.fork_latency_ms) > 0) {
         meta += " (fork " + fmtDuration(sh.fork_latency_ms) + ")";
       }
+      const tag = isPolicyFail ? " [POLICY]" : sh.frozen ? " [FROZEN]" : "";
       rows.push({
         kind: failed ? "shard-fail" : "shard-ok",
-        label: "shard-" + safeNum(sh.index) + (sh.frozen ? " [FROZEN]" : ""),
+        label: "shard-" + safeNum(sh.index) + tag,
         start,
         dur: safeNum(sh.duration_ms),
         meta,
@@ -721,30 +814,28 @@
     els.waterfallEmpty.classList.add("hidden");
 
     const labelW = 148;
-    const rightPad = 112;
+    const rightPad = 126;
     const topPad = 24;
-    const rowH = 28;
-    const barH = 17;
+    const rowH = 26;
+    const barH = 16;
     const width = 640;
     const plotW = width - labelW - rightPad;
-    const height = topPad + rows.length * rowH + 28;
+    const height = topPad + rows.length * rowH + 26;
 
     svg.setAttribute("viewBox", "0 0 " + width + " " + height);
 
     const xOf = (ms) => labelW + (Math.max(0, Math.min(maxMS, ms)) / maxMS) * plotW;
 
-    // Grid ticks.
     const tickCount = 4;
     for (let i = 0; i <= tickCount; i++) {
       const val = (maxMS * i) / tickCount;
       const x = xOf(val);
-      svg.appendChild(svgEl("line", { x1: x, y1: topPad - 6, x2: x, y2: height - 24, class: "grid-line" }));
-      const tl = svgEl("text", { x, y: height - 8, "text-anchor": "middle", class: "axis-label" });
+      svg.appendChild(svgEl("line", { x1: x, y1: topPad - 6, x2: x, y2: height - 22, class: "grid-line" }));
+      const tl = svgEl("text", { x, y: height - 7, "text-anchor": "middle", class: "axis-label" });
       tl.textContent = fmtDuration(val);
       svg.appendChild(tl);
     }
 
-    // Draw rows.
     rows.forEach((r, idx) => {
       const y = topPad + idx * rowH;
       const label = svgEl("text", {
@@ -753,7 +844,7 @@
         "text-anchor": "end",
         class: r.kind === "cold" ? "row-label-muted" : "row-label",
       });
-      label.textContent = shortId(r.label, 19);
+      label.textContent = shortId(r.label, 20);
       svg.appendChild(label);
 
       const x = xOf(r.start);
@@ -775,14 +866,13 @@
       svg.appendChild(valText);
     });
 
-    // Fork marker line.
     if (timing.shards.length > 0 && timing.forkAt >= 0) {
       const fx = xOf(timing.forkAt);
       svg.appendChild(svgEl("line", {
         x1: fx,
         y1: topPad - 6,
         x2: fx,
-        y2: height - 24,
+        y2: height - 22,
         class: "fork-line",
       }));
       const ft = svgEl("text", {
@@ -796,9 +886,9 @@
 
     svg.appendChild(svgEl("line", {
       x1: labelW,
-      y1: height - 24,
+      y1: height - 22,
       x2: width - rightPad,
-      y2: height - 24,
+      y2: height - 22,
       class: "axis-line",
     }));
   }
@@ -842,20 +932,19 @@
       { label: "CoW Saved", val: saved, cls: "bar-saved", note: fmtKBAsMiB(saved) },
     ];
 
-    const topPad = 14;
-    const rowH = 38;
-    const barH = 22;
-    const height = topPad + bars.length * rowH + 10;
+    const topPad = 12;
+    const rowH = 36;
+    const barH = 21;
+    const height = topPad + bars.length * rowH + 8;
 
     svg.setAttribute("viewBox", "0 0 " + width + " " + height);
 
     bars.forEach((b, idx) => {
       const y = topPad + idx * rowH;
-      const lbl = svgEl("text", { x: labelW - 10, y: y + barH - 6, "text-anchor": "end", class: "row-label" });
+      const lbl = svgEl("text", { x: labelW - 10, y: y + barH - 5, "text-anchor": "end", class: "row-label" });
       lbl.textContent = b.label;
       svg.appendChild(lbl);
 
-      // Track background.
       svg.appendChild(svgEl("rect", {
         x: labelW,
         y,
@@ -872,7 +961,7 @@
         svg.appendChild(svgEl("rect", { x: labelW, y, width: w, height: barH, rx: 4, class: b.cls }));
       }
 
-      const txt = svgEl("text", { x: labelW + plotW + 10, y: y + barH - 6, class: "bar-value" });
+      const txt = svgEl("text", { x: labelW + plotW + 10, y: y + barH - 5, class: "bar-value" });
       txt.textContent = b.note;
       svg.appendChild(txt);
     });
@@ -887,6 +976,273 @@
       box.appendChild(el("div", "cow-stat-label", k));
       box.appendChild(el("div", "cow-stat-val", v));
       els.cowStats.appendChild(box);
+    }
+  }
+
+  /* ---------- eBPF Runtime Policy & Violations Panel ---------- */
+  function severityClass(sev) {
+    const u = String(sev || "").toLowerCase();
+    if (u === "critical") return "sev-critical";
+    if (u === "high") return "sev-high";
+    if (u === "medium" || u === "warn" || u === "warning") return "sev-medium";
+    return "";
+  }
+
+  function renderPolicyPanel(run, attestationInfo) {
+    clearEl(els.policyShardPills);
+    clearEl(els.policyViolTbody);
+    clearEl(els.policyArtTbody);
+
+    const shards = run && Array.isArray(run.shards) ? run.shards : [];
+    const pstats = runPolicyStats(run);
+
+    if (pstats.enforced === 0) {
+      els.policyBadge.textContent = "N/A";
+      els.policyBadge.className = "badge badge-neutral mono";
+    } else if (pstats.failed > 0 || pstats.violations > 0) {
+      els.policyBadge.textContent = pstats.violations + " VIOLATION" + (pstats.violations === 1 ? "" : "S");
+      els.policyBadge.className = "badge badge-rose mono";
+    } else {
+      els.policyBadge.textContent = "PASS · " + pstats.passed + "/" + pstats.enforced;
+      els.policyBadge.className = "badge badge-emerald mono";
+    }
+
+    if (shards.length === 0) {
+      els.policyShardPills.appendChild(el("span", "policy-shard-pill", "No shards reported"));
+    } else {
+      for (const sh of shards) {
+        const vs = Array.isArray(sh.policy_violations) ? sh.policy_violations.length : 0;
+        let cls = "policy-shard-pill";
+        let stateLabel = "N/A";
+        if (sh.policy_passed === false || vs > 0 || String(sh.status || "").toLowerCase() === "policy_violation") {
+          cls += " fail";
+          stateLabel = "POLICY_VIOLATION" + (vs > 0 ? " (" + vs + ")" : "");
+        } else if (sh.policy_passed === true) {
+          cls += " pass";
+          stateLabel = "PASS";
+        }
+        const pill = el("span", cls, "s" + safeNum(sh.index) + " · " + stateLabel);
+        const tips = [];
+        if (sh.machine_id) tips.push("machine=" + sh.machine_id);
+        if (Array.isArray(sh.bpf_prog_ids) && sh.bpf_prog_ids.length > 0) {
+          tips.push("bpf_prog_ids=[" + sh.bpf_prog_ids.join(",") + "]");
+        }
+        if (tips.length > 0) pill.title = tips.join(" ");
+        els.policyShardPills.appendChild(pill);
+      }
+    }
+
+    // Flatten violations
+    const rows = [];
+    for (const sh of shards) {
+      const viols = Array.isArray(sh.policy_violations) ? sh.policy_violations : [];
+      for (const v of viols) {
+        rows.push({ shardIndex: sh.index, v });
+      }
+    }
+    els.policyViolCount.textContent = rows.length + (rows.length === 1 ? " violation" : " violations");
+
+    if (rows.length === 0) {
+      els.policyViolEmpty.classList.remove("hidden");
+      els.policyViolEmpty.textContent =
+        pstats.enforced > 0
+          ? "All " + pstats.enforced + " shard(s) passed eBPF runtime policy enforcement."
+          : "No policy enforcement data on this run.";
+    } else {
+      els.policyViolEmpty.classList.add("hidden");
+      for (const item of rows) {
+        const v = item.v || {};
+        const tr = document.createElement("tr");
+        tr.className = "row-denied";
+        tr.appendChild(el("td", "mono", "s" + safeNum(item.shardIndex)));
+        tr.appendChild(el("td", "mono", v.rule || "—"));
+
+        const sevTd = document.createElement("td");
+        sevTd.appendChild(
+          el("span", "sev-pill " + severityClass(v.severity), String(v.severity || "unknown").toUpperCase())
+        );
+        tr.appendChild(sevTd);
+
+        tr.appendChild(el("td", "mono", v.event_seq ? String(v.event_seq) : "—"));
+        tr.appendChild(el("td", "mono accent-sky", v.comm || "—"));
+        tr.appendChild(el("td", "cell-target mono", v.target || "—"));
+        tr.appendChild(el("td", "cell-detail mono", v.detail || "—"));
+        els.policyViolTbody.appendChild(tr);
+      }
+    }
+
+    // Aggregate reproducible artifact SHA-256 hashes across shards
+    const artMap = new Map();
+    let shardsWithArtifacts = 0;
+    for (const sh of shards) {
+      if (!sh.artifact_hashes || typeof sh.artifact_hashes !== "object") continue;
+      const entries = Object.entries(sh.artifact_hashes);
+      if (entries.length === 0) continue;
+      shardsWithArtifacts++;
+      for (const [name, hash] of entries) {
+        if (!artMap.has(name)) {
+          artMap.set(name, { counts: new Map(), total: 0 });
+        }
+        const rec = artMap.get(name);
+        const h = String(hash || "");
+        rec.counts.set(h, (rec.counts.get(h) || 0) + 1);
+        rec.total++;
+      }
+    }
+
+    let artSourceFallback = false;
+    if (artMap.size === 0 && attestationInfo && attestationInfo.data && attestationInfo.source === "inline") {
+      const repArts = attestationInfo.data.reproducible_artifacts;
+      if (repArts && typeof repArts === "object") {
+        artSourceFallback = true;
+        for (const [name, hash] of Object.entries(repArts)) {
+          const rec = { counts: new Map([[String(hash || ""), 1]]), total: 1 };
+          artMap.set(name, rec);
+        }
+      }
+    }
+
+    const artKeys = Array.from(artMap.keys()).sort();
+    els.policyArtCount.textContent = artKeys.length + (artKeys.length === 1 ? " artifact" : " artifacts");
+
+    if (artKeys.length === 0) {
+      els.policyArtEmpty.classList.remove("hidden");
+    } else {
+      els.policyArtEmpty.classList.add("hidden");
+      const denom = artSourceFallback ? 1 : Math.max(shardsWithArtifacts, 1);
+      for (const name of artKeys) {
+        const rec = artMap.get(name);
+        let topHash = "";
+        let topCount = 0;
+        for (const [h, c] of rec.counts.entries()) {
+          if (c > topCount) {
+            topHash = h;
+            topCount = c;
+          }
+        }
+        const matched = rec.counts.size === 1 && topCount === denom;
+        const tr = document.createElement("tr");
+        tr.appendChild(el("td", "art-path mono", name));
+        const hashTd = el("td", "art-hash mono", shortId(topHash, 16));
+        hashTd.title = topHash;
+        tr.appendChild(hashTd);
+
+        const matchTd = document.createElement("td");
+        const label = artSourceFallback
+          ? "ATTESTED"
+          : matched
+            ? topCount + "/" + denom + " MATCH"
+            : topCount + "/" + denom + " MISMATCH";
+        matchTd.appendChild(
+          el("span", "badge mono " + (matched ? "badge-emerald" : "badge-rose"), label)
+        );
+        tr.appendChild(matchTd);
+        els.policyArtTbody.appendChild(tr);
+      }
+    }
+  }
+
+  /* ---------- Cryptographic Supply-Chain Attestation Card ---------- */
+  function renderAttestation(attInfo) {
+    clearEl(els.attestationGrid);
+    clearEl(els.attestationMeta);
+
+    const att = attInfo ? attInfo.data : null;
+    if (!att) {
+      els.attestationSource.textContent = "No inline or fallback attestation artifact found";
+      els.attestationBadge.textContent = "UNAVAILABLE";
+      els.attestationBadge.className = "badge badge-neutral mono";
+      els.attestationGrid.appendChild(
+        el("div", "empty-state empty-compact", "Run with policy attestation enabled to populate.")
+      );
+      return;
+    }
+
+    const isInline = attInfo.source === "inline";
+    els.attestationSource.textContent = isInline
+      ? "Inline attestation bound to selected run"
+      : "Fallback attestation from " + attInfo.source;
+
+    const polPass = att.policy_passed;
+    const verified = att.attestation_verified;
+    if (polPass === false) {
+      els.attestationBadge.textContent = (isInline ? "INLINE" : "FALLBACK") + " · POLICY FAIL";
+      els.attestationBadge.className = "badge badge-rose mono";
+    } else if (polPass === true || verified === true) {
+      els.attestationBadge.textContent = (isInline ? "INLINE" : "FALLBACK") + " · VERIFIED";
+      els.attestationBadge.className = "badge badge-emerald mono";
+    } else {
+      els.attestationBadge.textContent = attInfo.label;
+      els.attestationBadge.className = "badge badge-sky mono";
+    }
+
+    const signingAlg =
+      att.signing_alg ||
+      (att.dsse_envelope ? "ed25519-dsse" : att.hmac_sha256 ? "hmac-sha256" : "—");
+    const keyID = att.key_id || (att.hmac_sha256 ? "hmac-local" : "—");
+    const kernel = att.kernel_release || att.guest_kernel_release || "—";
+    const bpfIDs = Array.isArray(att.bpf_prog_ids) ? att.bpf_prog_ids : [];
+    const policySHA = att.policy_sha256 || "";
+    const stmtSHA = att.statement_sha256 || "";
+    const chainHead = att.provenance_chain_head || "";
+    const repro = att.artifacts_reproducible;
+
+    function addCell(label, value, opts) {
+      const cell = el("div", "attest-cell");
+      cell.appendChild(el("div", "attest-key", label));
+      if (opts && opts.chips) {
+        if (opts.chips.length === 0) {
+          cell.appendChild(el("div", "attest-val", "—"));
+        } else {
+          const wrap = el("div", "attest-val-chips");
+          for (const id of opts.chips) {
+            wrap.appendChild(el("span", "bpf-chip", "#" + id));
+          }
+          cell.appendChild(wrap);
+        }
+      } else if (opts && opts.pillClass) {
+        const wrap = el("div", "attest-val");
+        wrap.appendChild(el("span", "badge mono " + opts.pillClass, value));
+        cell.appendChild(wrap);
+      } else {
+        const valEl = el("div", "attest-val" + (opts && opts.accent ? " " + opts.accent : ""), value);
+        if (opts && opts.title) valEl.title = opts.title;
+        cell.appendChild(valEl);
+      }
+      els.attestationGrid.appendChild(cell);
+    }
+
+    addCell("signing_alg", String(signingAlg), { accent: signingAlg !== "—" ? "accent-sky" : "" });
+    addCell("key_id", String(keyID));
+    addCell("kernel_release", String(kernel));
+    addCell("bpf_prog_ids", "", { chips: bpfIDs });
+    addCell("policy_sha256", policySHA ? shortId(policySHA, 14) : "—", { title: policySHA });
+    addCell("statement_sha256", stmtSHA ? shortId(stmtSHA, 14) : "—", { title: stmtSHA });
+    addCell(
+      "artifacts_reproducible",
+      repro === true ? "TRUE" : repro === false ? "FALSE" : "—",
+      {
+        pillClass:
+          repro === true ? "badge-emerald" : repro === false ? "badge-rose" : "badge-neutral",
+      }
+    );
+    addCell(
+      "policy_passed",
+      polPass === true ? "PASS" : polPass === false ? "FAIL" : "—",
+      {
+        pillClass:
+          polPass === true ? "badge-emerald" : polPass === false ? "badge-rose" : "badge-neutral",
+      }
+    );
+    addCell("provenance_chain_head", chainHead ? shortId(chainHead, 14) : "—", { title: chainHead });
+
+    const metaParts = [];
+    if (att.version) metaParts.push("schema: " + att.version);
+    if (att.run_id) metaParts.push("run: " + shortId(att.run_id, 26));
+    if (att.base_point_id) metaParts.push("base_point: " + shortId(att.base_point_id, 18));
+    if (att.hmac_sha256) metaParts.push("sig: " + shortId(att.hmac_sha256, 14));
+    for (const part of metaParts) {
+      els.attestationMeta.appendChild(el("span", "", part));
     }
   }
 
@@ -929,7 +1285,12 @@
 
     const shards = run && Array.isArray(run.shards) ? run.shards : [];
     const failedShards = shards.filter(
-      (s) => Boolean(s.frozen) || String(s.status || "").toUpperCase().includes("FAIL") || safeNum(s.exit_code) !== 0
+      (s) =>
+        Boolean(s.frozen) ||
+        s.policy_passed === false ||
+        String(s.status || "").toUpperCase().includes("FAIL") ||
+        String(s.status || "").toLowerCase() === "policy_violation" ||
+        safeNum(s.exit_code) !== 0
     );
 
     if (failedShards.length === 0) {
@@ -949,17 +1310,15 @@
     for (const sh of failedShards) {
       const card = el("div", "debug-card");
       const head = el("div", "debug-card-head");
-      const title = el(
-        "span",
-        "badge badge-rose mono",
-        "SHARD " + safeNum(sh.index) + (sh.frozen ? " · FROZEN SNAPSHOT" : " · FAILED")
-      );
-      head.appendChild(title);
+      const label =
+        sh.policy_passed === false || String(sh.status || "").toLowerCase() === "policy_violation"
+          ? "SHARD " + safeNum(sh.index) + " · POLICY VIOLATION"
+          : "SHARD " + safeNum(sh.index) + (sh.frozen ? " · FROZEN SNAPSHOT" : " · FAILED");
+      head.appendChild(el("span", "badge badge-rose mono", label));
 
       const meta = el("div", "debug-meta");
-      meta.appendChild(el("span", "", "run: " + run.run_id));
       meta.appendChild(el("span", "", "exit: " + safeNum(sh.exit_code)));
-      if (sh.machine_id) meta.appendChild(el("span", "", "machine: " + sh.machine_id));
+      if (sh.machine_id) meta.appendChild(el("span", "", "machine: " + shortId(sh.machine_id, 14)));
       if (sh.point_id) meta.appendChild(el("span", "", "point: " + shortId(sh.point_id, 14)));
       head.appendChild(meta);
       card.appendChild(head);
@@ -982,11 +1341,374 @@
     }
   }
 
+  /* ---------- Fork Phase Breakdown & Proof 9 Comparison ---------- */
+  const FORK_PHASES = [
+    { key: "net_ms", label: "net", cls: "phase-net" },
+    { key: "disk_copy_ms", label: "disk", cls: "phase-disk" },
+    { key: "create_machine_ms", label: "create", cls: "phase-create" },
+    { key: "wait_running_ms", label: "wait", cls: "phase-wait" },
+    { key: "post_boot_ms", label: "post", cls: "phase-post" },
+  ];
+
+  function renderForkBreakdown(run, resultsMap) {
+    const svg = els.forkSvg;
+    clearEl(svg);
+    els.forkProof9Note.textContent = "";
+
+    const runRows = [];
+    const shards = run && Array.isArray(run.shards) ? run.shards : [];
+    for (const sh of shards) {
+      if (!sh.fork_breakdown || typeof sh.fork_breakdown !== "object") continue;
+      runRows.push({
+        label: "shard-" + safeNum(sh.index),
+        fb: sh.fork_breakdown,
+      });
+    }
+
+    const p9 =
+      resultsMap && typeof resultsMap === "object"
+        ? resultsMap["proof9_gha_and_fork_opt.json"]
+        : null;
+    const p9Rows = [];
+    if (p9 && typeof p9 === "object") {
+      if (p9.legacy_phases_median && typeof p9.legacy_phases_median === "object") {
+        p9Rows.push({ label: "legacy", fb: p9.legacy_phases_median });
+      }
+      if (p9.fast_poll_phases_median && typeof p9.fast_poll_phases_median === "object") {
+        p9Rows.push({ label: "fast-poll", fb: p9.fast_poll_phases_median });
+      } else if (p9.opt_phases_median && typeof p9.opt_phases_median === "object") {
+        p9Rows.push({ label: "fast-poll / opt", fb: p9.opt_phases_median });
+      }
+      if (p9.events_phases_median && typeof p9.events_phases_median === "object") {
+        p9Rows.push({ label: "events", fb: p9.events_phases_median });
+      }
+    }
+
+    const allRows = runRows.concat(p9Rows);
+    if (allRows.length === 0) {
+      svg.classList.add("hidden");
+      els.forkEmpty.classList.remove("hidden");
+      els.forkBadge.textContent = "—";
+      els.forkBadge.className = "badge badge-neutral mono";
+      return;
+    }
+
+    svg.classList.remove("hidden");
+    els.forkEmpty.classList.add("hidden");
+
+    const modeBadge = run && run.fork_mode ? run.fork_mode.toUpperCase() : "PHASES";
+    if (p9 && safeNum(p9.reduction_pct) > 0) {
+      els.forkBadge.textContent =
+        modeBadge + " · -" + safeNum(p9.reduction_pct).toFixed(1) + "% VS LEGACY";
+      els.forkBadge.className = "badge badge-emerald mono";
+    } else {
+      els.forkBadge.textContent = modeBadge;
+      els.forkBadge.className = "badge badge-sky mono";
+    }
+
+    let maxMS = 1;
+    for (const r of allRows) {
+      const sum = FORK_PHASES.reduce((acc, ph) => acc + Math.max(0, safeNum(r.fb[ph.key])), 0);
+      const tot = Math.max(sum, safeNum(r.fb.total_fork_ms));
+      if (tot > maxMS) maxMS = tot;
+    }
+
+    const width = 560;
+    const labelW = 108;
+    const rightPad = 76;
+    const plotW = width - labelW - rightPad;
+    const rowH = 24;
+    const barH = 14;
+    const sectionGap = runRows.length > 0 && p9Rows.length > 0 ? 28 : 0;
+    const topPad = 20;
+    const height =
+      topPad +
+      runRows.length * rowH +
+      sectionGap +
+      p9Rows.length * rowH +
+      24;
+
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+
+    const xScale = (ms) => (Math.max(0, ms) / maxMS) * plotW;
+
+    function drawPhaseBarRow(r, y) {
+      const lbl = svgEl("text", {
+        x: labelW - 8,
+        y: y + barH - 3,
+        "text-anchor": "end",
+        class: "row-label",
+      });
+      lbl.textContent = r.label;
+      svg.appendChild(lbl);
+
+      svg.appendChild(svgEl("rect", {
+        x: labelW,
+        y,
+        width: plotW,
+        height: barH,
+        rx: 3,
+        class: "phase-track",
+      }));
+
+      let curX = labelW;
+      const tipParts = [r.label + ":"];
+      for (const ph of FORK_PHASES) {
+        const val = Math.max(0, safeNum(r.fb[ph.key]));
+        tipParts.push(ph.key + "=" + val.toFixed(val % 1 === 0 ? 0 : 1) + "ms");
+        if (val <= 0) continue;
+        const rawW = xScale(val);
+        const w = Math.max(2, Math.min(rawW, labelW + plotW - curX));
+        if (w <= 0) continue;
+        const rect = svgEl("rect", {
+          x: curX,
+          y,
+          width: w,
+          height: barH,
+          rx: 1.5,
+          class: ph.cls,
+        });
+        const t = svgEl("title");
+        t.textContent = ph.key + ": " + val + " ms";
+        rect.appendChild(t);
+        svg.appendChild(rect);
+        curX += w;
+      }
+
+      const sum = FORK_PHASES.reduce((acc, ph) => acc + Math.max(0, safeNum(r.fb[ph.key])), 0);
+      const dispTot = safeNum(r.fb.total_fork_ms) > 0 ? safeNum(r.fb.total_fork_ms) : sum;
+      const valTxt = svgEl("text", {
+        x: labelW + plotW + 8,
+        y: y + barH - 3,
+        class: "bar-value",
+      });
+      valTxt.textContent = fmtDuration(dispTot);
+      const tt = svgEl("title");
+      tt.textContent = tipParts.join(" ");
+      valTxt.appendChild(tt);
+      svg.appendChild(valTxt);
+    }
+
+    let y = topPad;
+    if (runRows.length > 0) {
+      const hdr = svgEl("text", { x: labelW, y: 12, class: "section-svg-label" });
+      hdr.textContent = "SELECTED RUN SHARDS";
+      svg.appendChild(hdr);
+      for (const r of runRows) {
+        drawPhaseBarRow(r, y);
+        y += rowH;
+      }
+    }
+
+    if (p9Rows.length > 0) {
+      if (runRows.length > 0) {
+        svg.appendChild(svgEl("line", {
+          x1: 0,
+          y1: y + 6,
+          x2: width,
+          y2: y + 6,
+          class: "divider-line",
+        }));
+        y += 22;
+      }
+      const p9Hdr = svgEl("text", { x: labelW, y: y - 6, class: "section-svg-label" });
+      p9Hdr.textContent = "PROOF 9 MEDIAN COMPARISON";
+      svg.appendChild(p9Hdr);
+      for (const r of p9Rows) {
+        drawPhaseBarRow(r, y);
+        y += rowH;
+      }
+    }
+
+    // X-axis grid ticks
+    const axisY = height - 20;
+    for (let i = 0; i <= 4; i++) {
+      const val = (maxMS * i) / 4;
+      const x = labelW + xScale(val);
+      const tl = svgEl("text", { x, y: axisY + 13, "text-anchor": "middle", class: "axis-label" });
+      tl.textContent = fmtDuration(val);
+      svg.appendChild(tl);
+    }
+    svg.appendChild(svgEl("line", {
+      x1: labelW,
+      y1: axisY,
+      x2: labelW + plotW,
+      y2: axisY,
+      class: "axis-line",
+    }));
+
+    const noteParts = [];
+    if (p9 && typeof p9 === "object") {
+      if (safeNum(p9.ms_saved) > 0) {
+        noteParts.push(
+          "Proof 9 saved " + fmtDuration(p9.ms_saved) + "/shard (" + safeNum(p9.reduction_pct).toFixed(1) + "%)"
+        );
+      }
+      if (p9.opt_phases_median) {
+        const op = p9.opt_phases_median;
+        noteParts.push(
+          "opt median: net " + safeNum(op.net_ms) +
+          " · disk " + safeNum(op.disk_copy_ms) +
+          " · create " + safeNum(op.create_machine_ms) +
+          " · wait " + safeNum(op.wait_running_ms) +
+          " · post " + safeNum(op.post_boot_ms) + " ms"
+        );
+      }
+      if (!p9.events_phases_median) {
+        noteParts.push("events-mode benchmark pending");
+      }
+    } else if (runRows.length > 0) {
+      const f0 = runRows[0].fb;
+      noteParts.push(
+        "s0 phases: net " + safeNum(f0.net_ms) +
+        " · disk " + safeNum(f0.disk_copy_ms) +
+        " · create " + safeNum(f0.create_machine_ms) +
+        " · wait " + safeNum(f0.wait_running_ms) +
+        " · post " + safeNum(f0.post_boot_ms) + " ms"
+      );
+    }
+    els.forkProof9Note.textContent = noteParts.join(" · ");
+  }
+
+  /* ---------- Proof 7 PG16+Valkey Scaling Panel ---------- */
+  function renderScalingPanel(resultsMap) {
+    const svg = els.scalingSvg;
+    clearEl(svg);
+    clearEl(els.scalingTbody);
+    els.scalingMeta.textContent = "";
+
+    const p7 =
+      resultsMap && typeof resultsMap === "object"
+        ? resultsMap["proof7_pg_valkey_scaling.json"]
+        : null;
+    const points = p7 && Array.isArray(p7.points) ? p7.points : [];
+
+    if (points.length === 0) {
+      svg.classList.add("hidden");
+      els.scalingEmpty.classList.remove("hidden");
+      els.scalingBadge.textContent = "—";
+      els.scalingBadge.className = "badge badge-neutral mono";
+      return;
+    }
+
+    svg.classList.remove("hidden");
+    els.scalingEmpty.classList.add("hidden");
+    if (p7.workload) {
+      els.scalingSubtitle.textContent = p7.workload;
+    }
+
+    let maxMatrix = 0;
+    let maxDedup = 0;
+    let maxRSS = 1;
+    for (const pt of points) {
+      if (safeNum(pt.speedup_vs_matrix_x) > maxMatrix) maxMatrix = safeNum(pt.speedup_vs_matrix_x);
+      if (safeNum(pt.dedup_ratio) > maxDedup) maxDedup = safeNum(pt.dedup_ratio);
+      if (safeNum(pt.rss_mb) > maxRSS) maxRSS = safeNum(pt.rss_mb);
+    }
+    els.scalingBadge.textContent =
+      maxMatrix.toFixed(1) + "× MATRIX · " + maxDedup.toFixed(2) + "× DEDUP";
+    els.scalingBadge.className = "badge badge-emerald mono";
+
+    // Mini grouped RSS vs PSS SVG bar chart
+    const width = 460;
+    const height = 104;
+    const padL = 36;
+    const padR = 14;
+    const padT = 16;
+    const padB = 22;
+    const plotW = width - padL - padR;
+    const plotH = height - padT - padB;
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+
+    const groupW = plotW / points.length;
+    const barW = Math.min(20, Math.max(10, groupW * 0.28));
+
+    points.forEach((pt, idx) => {
+      const cx = padL + idx * groupW + groupW / 2;
+      const rssH = (safeNum(pt.rss_mb) / maxRSS) * plotH;
+      const pssH = (safeNum(pt.pss_mb) / maxRSS) * plotH;
+
+      svg.appendChild(svgEl("rect", {
+        x: cx - barW - 2,
+        y: padT + plotH - rssH,
+        width: barW,
+        height: Math.max(2, rssH),
+        rx: 2,
+        class: "bar-rss",
+      }));
+      svg.appendChild(svgEl("rect", {
+        x: cx + 2,
+        y: padT + plotH - pssH,
+        width: barW,
+        height: Math.max(2, pssH),
+        rx: 2,
+        class: "bar-pss",
+      }));
+
+      const ratioTxt = svgEl("text", {
+        x: cx,
+        y: Math.max(10, padT + plotH - Math.max(rssH, pssH) - 4),
+        "text-anchor": "middle",
+        class: "bar-value-sky",
+      });
+      ratioTxt.textContent = safeNum(pt.dedup_ratio).toFixed(2) + "×";
+      svg.appendChild(ratioTxt);
+
+      const xLbl = svgEl("text", {
+        x: cx,
+        y: height - 6,
+        "text-anchor": "middle",
+        class: "axis-label",
+      });
+      xLbl.textContent = "N=" + safeNum(pt.shards);
+      svg.appendChild(xLbl);
+    });
+
+    const topTick = svgEl("text", { x: padL - 4, y: padT + 4, "text-anchor": "end", class: "axis-label" });
+    topTick.textContent = Math.round(maxRSS) + "M";
+    svg.appendChild(topTick);
+    const botTick = svgEl("text", { x: padL - 4, y: padT + plotH + 2, "text-anchor": "end", class: "axis-label" });
+    botTick.textContent = "0";
+    svg.appendChild(botTick);
+
+    svg.appendChild(svgEl("line", {
+      x1: padL,
+      y1: padT + plotH,
+      x2: width - padR,
+      y2: padT + plotH,
+      class: "axis-line",
+    }));
+
+    for (const pt of points) {
+      const tr = document.createElement("tr");
+      tr.appendChild(el("td", "mono", String(safeNum(pt.shards))));
+      tr.appendChild(el("td", "mono cell-num", fmtDuration(pt.wall_ms)));
+      tr.appendChild(el("td", "mono cell-num", safeNum(pt.speedup_x).toFixed(2) + "×"));
+      tr.appendChild(
+        el("td", "mono cell-num accent-emerald", safeNum(pt.speedup_vs_matrix_x).toFixed(2) + "×")
+      );
+      tr.appendChild(el("td", "mono cell-num", fmtMB(pt.rss_mb)));
+      tr.appendChild(el("td", "mono cell-num", fmtMB(pt.pss_mb)));
+      tr.appendChild(el("td", "mono cell-num accent-sky", safeNum(pt.dedup_ratio).toFixed(2) + "×"));
+      els.scalingTbody.appendChild(tr);
+    }
+
+    els.scalingMeta.textContent =
+      "cold baseline: stage " +
+      fmtDuration(p7.cold_stage_ms) +
+      " · shard " +
+      fmtDuration(p7.cold_shard_ms) +
+      " · single " +
+      fmtDuration(p7.cold_single_ms) +
+      " · bars: RSS (blue) vs PSS (green)";
+  }
+
   /* ---------- Provenance Table ---------- */
   function formatVerdictText(entry) {
     const code = safeNum(entry.status_code, entry.allowed ? 200 : 403);
     const statusText =
       code === 200 ? "200 OK" :
+      code === 201 ? "201 ALLOW" :
       code === 403 ? "403 FORBIDDEN" :
       code === 429 ? "429 RATE LIMIT" :
       String(code);
@@ -1021,7 +1743,6 @@
     els.filterAllowed.classList.toggle("active", state.provFilter === "ALLOWED");
     els.filterDenied.classList.toggle("active", state.provFilter === "DENIED");
 
-    // HMAC chain badge.
     if (overview.hmac_chain_valid === true) {
       els.hmacBadge.textContent = "HMAC CHAIN VERIFIED";
       els.hmacBadge.className = "badge badge-emerald mono";
@@ -1074,7 +1795,9 @@
       const detailParts = [];
       if (entry.reason) detailParts.push(entry.reason);
       if (entry.hmac) detailParts.push("hmac:" + shortId(entry.hmac, 12));
-      tr.appendChild(el("td", "cell-detail mono", detailParts.join(" · ") || "—"));
+      const detailTd = el("td", "cell-detail mono", detailParts.join(" · ") || "—");
+      if (entry.hmac) detailTd.title = entry.hmac;
+      tr.appendChild(detailTd);
 
       els.provTbody.appendChild(tr);
     }
@@ -1112,13 +1835,18 @@
       state.selectedRunId = run.run_id;
     }
     const cow = extractCoWSummary(run, state.overview.results);
+    const attInfo = resolveAttestation(run, state.overview.results);
 
     renderRunSelector(state.overview, run);
     renderKPIs(state.overview, run, cow);
     renderDAG(state.overview.dag_nodes);
     renderWaterfall(run);
     renderCoW(cow);
+    renderPolicyPanel(run, attInfo);
+    renderAttestation(attInfo);
     renderDebugger(run);
+    renderForkBreakdown(run, state.overview.results);
+    renderScalingPanel(state.overview.results);
     renderProvenance(state.overview);
     renderResults(state.overview.results);
 
@@ -1177,6 +1905,8 @@
     els.kpiSpeedupMeta = byId("kpi-speedup-meta");
     els.kpiCowRatio = byId("kpi-cow-ratio");
     els.kpiCowMeta = byId("kpi-cow-meta");
+    els.kpiPolicyVal = byId("kpi-policy-val");
+    els.kpiPolicyMeta = byId("kpi-policy-meta");
     els.kpiProvCount = byId("kpi-prov-count");
     els.kpiProvMeta = byId("kpi-prov-meta");
 
@@ -1194,8 +1924,34 @@
     els.cowEmpty = byId("cow-empty");
     els.cowBadge = byId("cow-badge");
 
+    els.policyBadge = byId("policy-badge");
+    els.policyShardPills = byId("policy-shard-pills");
+    els.policyViolCount = byId("policy-viol-count");
+    els.policyViolTbody = byId("policy-viol-tbody");
+    els.policyViolEmpty = byId("policy-viol-empty");
+    els.policyArtCount = byId("policy-art-count");
+    els.policyArtTbody = byId("policy-art-tbody");
+    els.policyArtEmpty = byId("policy-art-empty");
+
+    els.attestationBadge = byId("attestation-badge");
+    els.attestationSource = byId("attestation-source");
+    els.attestationGrid = byId("attestation-grid");
+    els.attestationMeta = byId("attestation-meta");
+
     els.debuggerBadge = byId("debugger-badge");
     els.debuggerBody = byId("debugger-body");
+
+    els.forkBadge = byId("fork-badge");
+    els.forkSvg = byId("fork-svg");
+    els.forkProof9Note = byId("fork-proof9-note");
+    els.forkEmpty = byId("fork-empty");
+
+    els.scalingSubtitle = byId("scaling-subtitle");
+    els.scalingBadge = byId("scaling-badge");
+    els.scalingSvg = byId("scaling-svg");
+    els.scalingTbody = byId("scaling-tbody");
+    els.scalingEmpty = byId("scaling-empty");
+    els.scalingMeta = byId("scaling-meta");
 
     els.hmacBadge = byId("hmac-badge");
     els.filterAll = byId("filter-all");

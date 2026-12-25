@@ -307,7 +307,7 @@ func (o *Orchestrator) inspectPointForDiff(
 		files:     make(map[string]string),
 	}
 
-	if _, err := o.waitGuestReady(ctx, m.GetId(), defaultGuestService, 30*time.Second); err != nil {
+	if _, err := o.waitGuestReadyFast(ctx, m.GetId(), defaultGuestService, 30*time.Second); err != nil {
 		logf("[kiln] note: kiln-guest unavailable on diff clone %s (%s): %v", label, pointID, err)
 		res.flightLog = &guestv1.GetFlightLogReply{EbpfError: err.Error()}
 	} else {

@@ -32,7 +32,7 @@ esac
 PRIMARY_IP="${VIRTAX_PRIMARY_IP:-$(ip route get 1.1.1.1 | sed -nE 's/.* src ([^ ]+).*/\1/p')}"
 REGISTRY="${VIRTAX_REGISTRY:-${PRIMARY_IP}:5000}"
 KERNEL_VER="$(uname -r)"
-VIRTAX_VER="0.1.20"
+VIRTAX_VER="0.1.21"
 
 echo "=== [kiln live-prove] arch=${GOARCH} kernel=${KERNEL_VER} ip=${PRIMARY_IP} registry=${REGISTRY} ==="
 
@@ -75,6 +75,7 @@ run_kiln() {
 KILN_ADMIN_TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 KILN_UPSTREAM_TOKEN="KILN_SECRET_CANARY_$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 KILN_SIGNING_KEY="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+KILN_ATTEST_ED25519_KEY="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 export KILN_ADMIN_TOKEN KILN_SIGNING_KEY
 export KILN_BROKER_URL="http://169.254.169.254"
 export KILN_STATE_DB="$STATE_DB"
@@ -148,6 +149,8 @@ echo "Secret store ID: $STORE_ID"
 printf '%s' "$KILN_ADMIN_TOKEN" | vx secret set "${STORE_ID}/KILN_ADMIN_TOKEN"
 printf '%s' "$KILN_UPSTREAM_TOKEN" | vx secret set "${STORE_ID}/KILN_UPSTREAM_TOKEN"
 printf '%s' "$KILN_SIGNING_KEY" | vx secret set "${STORE_ID}/KILN_SIGNING_KEY"
+printf '%s' "$KILN_ATTEST_ED25519_KEY" | vx secret set "${STORE_ID}/KILN_ATTEST_ED25519_KEY"
+unset KILN_ATTEST_ED25519_KEY
 
 # Strip any previous kiln-managed blocks from cluster.toml and append fresh host_services & guest_services
 CLUSTER_TOML="$WORK_DIR/cluster.toml"
@@ -163,7 +166,7 @@ name = "kiln-host"
 at = "169.254.169.254"
 image = "${HOST_IMG}"
 config = { listen_port = 80, cas_dir = "/var/lib/virtax/services/host/kiln-host/cas", provenance_limit = 5000, upstreams = { upstream = { base_url = "http://${PRIMARY_IP}:${UPSTREAM_PORT}", secret_env = "KILN_UPSTREAM_TOKEN", auth_header = "Authorization", auth_prefix = "Bearer ", allowed_methods = ["GET"], allowed_prefixes = ["/"], cacheable = true } } }
-variables = { KILN_ADMIN_TOKEN = { store = "${STORE_ID}", name = "KILN_ADMIN_TOKEN" }, KILN_UPSTREAM_TOKEN = { store = "${STORE_ID}", name = "KILN_UPSTREAM_TOKEN" }, KILN_SIGNING_KEY = { store = "${STORE_ID}", name = "KILN_SIGNING_KEY" } }
+variables = { KILN_ADMIN_TOKEN = { store = "${STORE_ID}", name = "KILN_ADMIN_TOKEN" }, KILN_UPSTREAM_TOKEN = { store = "${STORE_ID}", name = "KILN_UPSTREAM_TOKEN" }, KILN_SIGNING_KEY = { store = "${STORE_ID}", name = "KILN_SIGNING_KEY" }, KILN_ATTEST_ED25519_KEY = { store = "${STORE_ID}", name = "KILN_ATTEST_ED25519_KEY" } }
 
 [[cluster.guest_services]]
 name = "kiln-guest"
@@ -188,6 +191,8 @@ vx guest-service list
 for _ in $(seq 50); do
   if curl -sf -H "Authorization: Bearer ${KILN_ADMIN_TOKEN}" http://169.254.169.254/admin/v1/health >/dev/null 2>&1; then
     echo "kiln-host admin health OK!"
+    curl -sf -H "Authorization: Bearer ${KILN_ADMIN_TOKEN}" http://169.254.169.254/admin/v1/attest/pubkey \
+      | jq -r '.public_key_pem' > "${RESULTS_DIR}/attest-ed25519.pub" || true
     break
   fi
   sleep 0.3
@@ -326,7 +331,8 @@ try:
     # Inside build VM: call /v1/proxy/upstream/secret-package TWICE (MISS -> HIT)
     def vm_http(mid, url, method="GET", headers=None):
         hdrs = " ".join([f'--header="{k}: {v}"' for k, v in (headers or {}).items()])
-        cmd = f'wget -S -O /tmp/b -T 5 {hdrs} "{url}" 2>&1; echo "===BODY==="; cat /tmp/b 2>/dev/null || true'
+        post = '--post-data="{}" ' if method.upper() == "POST" else ""
+        cmd = f'wget -S -O /tmp/b -T 5 {post}{hdrs} "{url}" 2>&1; echo "===BODY==="; cat /tmp/b 2>/dev/null || true'
         r = run(["vx", "machine", "exec", "--no-terminal", mid, "--", "sh", "-c", cmd], check=False)
         out = r.stdout + r.stderr
         status = 0
@@ -379,6 +385,13 @@ try:
     fr_status, _, fr_out = vm_http(p2_fork, "http://169.254.169.254/v1/proxy/upstream/secret-package")
     # Admin endpoint from VM EVEN WITH THE REAL ADMIN TOKEN!
     ad_status, _, _ = vm_http(p2_fork, "http://169.254.169.254/admin/v1/leases", headers={"Authorization": f"Bearer {admin_tok}"})
+    # Broker Ed25519 attestation endpoint from VM EVEN WITH THE REAL ADMIN TOKEN!
+    at_status, _, _ = vm_http(p2_fork, "http://169.254.169.254/admin/v1/attest", method="POST",
+                              headers={"Authorization": f"Bearer {admin_tok}", "Content-Type": "application/json"})
+    # Best-effort host-side storage pool & Virtax drop-counter snapshot (P1-5)
+    host_pool_ok = (run(["vx", "cluster", "pool", "--json"], check=False).returncode == 0)
+    host_bpf_maps = run(["sudo", "bpftool", "map", "list", "-j"], check=False)
+    virtax_drop_map_seen = ("virtax" in (host_bpf_maps.stdout or "").lower() or "drop" in (host_bpf_maps.stdout or "").lower()) if host_bpf_maps.returncode == 0 else False
 
     # Verify HMAC provenance chain from kiln-host
     _, prov_data = admin_req("GET", "/admin/v1/provenance?run_id=proof2")
@@ -386,7 +399,7 @@ try:
     prov_valid = bool(prov_data.get("verified"))
     p2_res = {
         "passed": (b1_status == 200 and b2_status == 200 and b2_cache.upper() == "HIT"
-                   and fr_status == 403 and ad_status == 403 and escaped == 0 and blocked >= 2
+                   and fr_status == 403 and ad_status == 403 and at_status == 403 and escaped == 0 and blocked >= 2
                    and secret_matches == 0 and len(prov_entries) > 0 and prov_valid),
         "build_machine_id": p2_src,
         "fork_machine_id": p2_fork,
@@ -400,6 +413,9 @@ try:
         "build_proxy_second_cache": b2_cache,
         "fork_replay_status": fr_status,
         "admin_from_vm_status": ad_status,
+        "attest_from_vm_status": at_status,
+        "host_pool_checked": host_pool_ok,
+        "host_virtax_bpf_map_seen": virtax_drop_map_seen,
         "provenance_count": len(prov_entries),
         "provenance_hmac_valid": prov_valid,
     }

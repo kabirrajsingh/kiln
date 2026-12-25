@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Executes v2.0 live proof suites (Proofs 6, 7, 8) against the already-bootstrapped
-# Virtax v0.1.20 single-node cluster running kiln-host + kiln-guest from live-prove.sh.
+# Virtax v0.1.21 single-node cluster running kiln-host + kiln-guest from live-prove.sh.
 #
 # Writes honest JSON artifacts to ${KILN_RESULTS_DIR:-results/}:
 #   - proof6_ebpf_flight_recorder.json
@@ -45,7 +45,7 @@ esac
 PRIMARY_IP="${VIRTAX_PRIMARY_IP:-$(ip route get 1.1.1.1 | sed -nE 's/.* src ([^ ]+).*/\1/p')}"
 REGISTRY="${VIRTAX_REGISTRY:-${PRIMARY_IP}:5000}"
 KERNEL_VER="$(uname -r)"
-VIRTAX_VER="0.1.20"
+VIRTAX_VER="0.1.21"
 
 KILN_BIN="$REPO_ROOT/dist/${GOARCH}/kiln"
 ORDERSVC_BIN="$REPO_ROOT/dist/${GOARCH}/ordersvc"

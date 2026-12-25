@@ -1,4 +1,4 @@
-name: Live E2E Proofs on Real Virtax v0.1.20 (x86_64 KVM)
+name: Live E2E Proofs on Real Virtax v0.1.21 (x86_64 KVM)
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VIRTAX_VERSION: "0.1.20"
+  VIRTAX_VERSION: "0.1.21"
 
 jobs:
   live-proofs:
@@ -48,7 +48,7 @@ jobs:
           sudo systemctl enable --now ssh || true
           sudo systemctl enable --now docker || true
 
-      - name: Bootstrap Virtax v0.1.20 single-node cluster
+      - name: Bootstrap Virtax v0.1.21 single-node cluster
         run: bash scripts/bootstrap-virtax-one.sh
 
       - name: Run v1 live Kiln proof suites (Proofs 1-5)

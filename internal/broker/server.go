@@ -1,6 +1,8 @@
 package broker
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
@@ -14,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/kabirrajsingh/kiln/internal/policy"
 )
 
 const (
@@ -23,13 +27,14 @@ const (
 
 // ServerOptions configures a broker HTTP Server.
 type ServerOptions struct {
-	Config       *Config
-	Resolver     CallerResolver
-	AdminToken   string
-	SigningKey   string
-	SecretLookup func(envName string) string
-	HTTPClient   *http.Client
-	NowFunc      func() time.Time
+	Config           *Config
+	Resolver         CallerResolver
+	AdminToken       string
+	SigningKey       string
+	AttestPrivateKey ed25519.PrivateKey
+	SecretLookup     func(envName string) string
+	HTTPClient       *http.Client
+	NowFunc          func() time.Time
 }
 
 // Server implements the kiln-host HTTP control and data-plane broker.
@@ -40,6 +45,10 @@ type Server struct {
 	cas          *CAS
 	ledger       *ProvenanceLedger
 	adminToken   []byte
+	attestPriv   ed25519.PrivateKey
+	attestPub    ed25519.PublicKey
+	attestPubPEM string
+	attestKeyID  string
 	secretLookup func(string) string
 	httpClient   *http.Client
 	startedAt    time.Time
@@ -97,6 +106,29 @@ func NewServer(opts ServerOptions) (*Server, error) {
 		}
 	}
 
+	var (
+		attestPriv ed25519.PrivateKey
+		attestPub  ed25519.PublicKey
+	)
+	if len(opts.AttestPrivateKey) == 0 {
+		attestPub, attestPriv, err = ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			return nil, fmt.Errorf("generate ephemeral ed25519 attestation key: %w", err)
+		}
+	} else {
+		if len(opts.AttestPrivateKey) != ed25519.PrivateKeySize {
+			return nil, fmt.Errorf("AttestPrivateKey must be %d bytes, got %d", ed25519.PrivateKeySize, len(opts.AttestPrivateKey))
+		}
+		attestPriv = make(ed25519.PrivateKey, ed25519.PrivateKeySize)
+		copy(attestPriv, opts.AttestPrivateKey)
+		attestPub = attestPriv.Public().(ed25519.PublicKey)
+	}
+	attestPubPEM, err := policy.EncodeEd25519PublicKeyPEM(attestPub)
+	if err != nil {
+		return nil, fmt.Errorf("encode attestation public key: %w", err)
+	}
+	attestKeyID := policy.Ed25519KeyID(attestPub)
+
 	return &Server{
 		cfg:              opts.Config,
 		resolver:         opts.Resolver,
@@ -104,12 +136,19 @@ func NewServer(opts ServerOptions) (*Server, error) {
 		cas:              casStore,
 		ledger:           ledger,
 		adminToken:       []byte(opts.AdminToken),
+		attestPriv:       attestPriv,
+		attestPub:        attestPub,
+		attestPubPEM:     attestPubPEM,
+		attestKeyID:      attestKeyID,
 		secretLookup:     secretLookup,
 		httpClient:       httpClient,
 		startedAt:        time.Now().UTC(),
 		cacheContentType: make(map[string]string),
 	}, nil
 }
+
+// AttestKeyID returns the public identifier of the broker's Ed25519 attestation key.
+func (s *Server) AttestKeyID() string { return s.attestKeyID }
 
 // Leases exposes the underlying lease store (useful for inspection and tests).
 func (s *Server) Leases() *LeaseStore { return s.leases }
@@ -764,9 +803,50 @@ func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request, cleaned str
 	case cleaned == "/admin/v1/guest-call" && r.Method == http.MethodPost:
 		s.handleAdminGuestCall(w, r, srcIP)
 
+	case cleaned == "/admin/v1/attest/pubkey" && r.Method == http.MethodGet:
+		writeJSON(w, http.StatusOK, map[string]string{
+			"algorithm":      "ed25519-dsse",
+			"key_id":         s.attestKeyID,
+			"public_key_pem": s.attestPubPEM,
+		})
+
+	case cleaned == "/admin/v1/attest" && r.Method == http.MethodPost:
+		s.handleAdminAttest(w, r, srcIP)
+
 	default:
 		writeJSONError(w, http.StatusNotFound, "not found")
 	}
+}
+
+func (s *Server) handleAdminAttest(w http.ResponseWriter, r *http.Request, srcIP string) {
+	var req policy.SupplyChainAttestation
+	if err := decodeJSONBody(w, r, &req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("invalid json: %v", err))
+		return
+	}
+
+	if strings.TrimSpace(req.ProvenanceChainHead) == "" {
+		entries := s.ledger.List(req.RunID)
+		if len(entries) > 0 {
+			req.ProvenanceChainHead = entries[len(entries)-1].EntryHash
+		}
+	}
+
+	signed, err := policy.SignAttestationEd25519(req, s.attestPriv)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("sign attestation: %v", err))
+		return
+	}
+
+	s.ledger.Append(ProvenanceEntry{
+		RunID:  signed.RunID,
+		SrcIP:  srcIP,
+		Method: http.MethodPost,
+		Path:   "/admin/v1/attest",
+		Status: http.StatusCreated,
+		Reason: fmt.Sprintf("attestation signed key_id=%s", s.attestKeyID),
+	})
+	writeJSON(w, http.StatusCreated, signed)
 }
 
 type grantLeaseRequest struct {

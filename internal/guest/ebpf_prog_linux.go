@@ -73,7 +73,7 @@ func (fr *FlightRecorder) startPlatform() (*platformRecorder, []uint32, error) {
 		Name:       "kiln_pend_conn",
 		Type:       ebpf.Hash,
 		KeySize:    8,
-		ValueSize:  8,
+		ValueSize:  pendingConnValueSize,
 		MaxEntries: flightPendingMax,
 	})
 	if err != nil {

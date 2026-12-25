@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -304,5 +305,169 @@ func TestImportGHAClassificationAndMatrixEdgeCases(t *testing.T) {
 	}
 	if strings.Contains(shards.CommandTemplate, "matrix.") || !strings.Contains(shards.CommandTemplate, "{index}") {
 		t.Fatalf("unexpected command template: %q", shards.CommandTemplate)
+	}
+}
+
+func TestImportGHAMultiServiceEnvWorkdirAndMatrixIncludeExclude(t *testing.T) {
+	fixture := `name: Multi Service CI
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    env:
+      LOG_LEVEL: debug
+      API_TOKEN: ${{ secrets.API_TOKEN }}
+    defaults:
+      run:
+        working-directory: services/api
+    services:
+      postgres:
+        image: postgres:16
+        ports:
+          - 5432:5432
+        env:
+          POSTGRES_DB: app_test
+          POSTGRES_PASSWORD: ${{ secrets.PG_PASSWORD }}
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+      valkey:
+        ports:
+          - 6380:6380
+    strategy:
+      matrix:
+        suite: [unit, api]
+        shard: [0, 1]
+        exclude:
+          - suite: unit
+            shard: 1
+        include:
+          - suite: api
+            shard: 1
+            extra_flag: --race
+          - suite: e2e
+            shard: 0
+            extra_flag: --smoke
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        env:
+          PIP_NO_CACHE_DIR: "1"
+        run: pip install -r requirements.txt
+      - name: Build artifacts
+        working-directory: services/web
+        run: npm run build
+      - name: Run shard tests
+        run: ./run_tests.sh ${{ matrix.suite }} ${{ matrix.shard }} ${{ matrix.extra_flag }}
+`
+	tmpDir := t.TempDir()
+	wfPath := filepath.Join(tmpDir, "multi-service.yml")
+	if err := os.WriteFile(wfPath, []byte(fixture), 0o644); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+
+	rep, err := ImportGHAReport(wfPath)
+	if err != nil {
+		t.Fatalf("ImportGHAReport: %v", err)
+	}
+	cfg := rep.Config
+
+	// Services detected with recommended images and zero secret leaks.
+	if len(rep.Services) != 3 {
+		t.Fatalf("len(services) = %d, want 3 (%+v)", len(rep.Services), rep.Services)
+	}
+	byName := make(map[string]ImportedService, len(rep.Services))
+	for _, s := range rep.Services {
+		byName[s.Name] = s
+	}
+	if byName["postgres"].Kind != "postgres" || byName["postgres"].RecommendedImage != "docker.io/library/postgres:16" {
+		t.Fatalf("unexpected postgres service: %+v", byName["postgres"])
+	}
+	if _, leaked := byName["postgres"].Env["POSTGRES_PASSWORD"]; leaked {
+		t.Fatalf("POSTGRES_PASSWORD secret leaked into service env: %+v", byName["postgres"].Env)
+	}
+	if byName["postgres"].Env["POSTGRES_DB"] != "app_test" {
+		t.Fatalf("expected POSTGRES_DB=app_test, got %+v", byName["postgres"].Env)
+	}
+	if byName["redis"].Kind != "redis" || byName["redis"].RecommendedImage != "docker.io/library/redis:7" {
+		t.Fatalf("unexpected redis service: %+v", byName["redis"])
+	}
+	if byName["valkey"].Kind != "valkey" || byName["valkey"].RecommendedImage != "docker.io/valkey/valkey:8-alpine" {
+		t.Fatalf("unexpected valkey service: %+v", byName["valkey"])
+	}
+
+	// Secrets recorded as warnings and omitted from stage envs and shard commands.
+	if !reflect.DeepEqual(rep.SecretRefs, []string{"API_TOKEN", "PG_PASSWORD"}) {
+		t.Fatalf("SecretRefs = %v, want [API_TOKEN PG_PASSWORD]", rep.SecretRefs)
+	}
+	if len(rep.Warnings) < 2 {
+		t.Fatalf("expected >=2 secret warnings, got %v", rep.Warnings)
+	}
+
+	// Job-level env propagated to deps/build stages without leaking API_TOKEN.
+	if len(cfg.Stages) != 2 {
+		t.Fatalf("len(stages) = %d, want 2", len(cfg.Stages))
+	}
+	if cfg.Stages[0].Env["LOG_LEVEL"] != "debug" || cfg.Stages[0].Env["PIP_NO_CACHE_DIR"] != "1" {
+		t.Fatalf("unexpected deps env: %+v", cfg.Stages[0].Env)
+	}
+	if _, leaked := cfg.Stages[0].Env["API_TOKEN"]; leaked {
+		t.Fatalf("API_TOKEN leaked into deps env: %+v", cfg.Stages[0].Env)
+	}
+	if !strings.Contains(cfg.Stages[0].Command, "cd 'services/api'") {
+		t.Fatalf("expected job working-directory in deps command, got %q", cfg.Stages[0].Command)
+	}
+	// Step-level working-directory overrides job-level working-directory.
+	if !strings.Contains(cfg.Stages[1].Command, "cd 'services/web'") || strings.Contains(cfg.Stages[1].Command, "services/api") {
+		t.Fatalf("expected step working-directory override in build command, got %q", cfg.Stages[1].Command)
+	}
+
+	// Matrix: 2x2 (4) - 1 exclude (unit/1) + 1 new include (e2e/0) = 4 shards,
+	// with api/1 augmented with extra_flag=--race.
+	if cfg.Shards.Count != 4 || len(cfg.Shards.Commands) != 4 {
+		t.Fatalf("shards count = %d cmds = %v, want 4", cfg.Shards.Count, cfg.Shards.Commands)
+	}
+	if strings.Contains(cfg.Shards.CommandTemplate, "matrix.") {
+		t.Fatalf("raw matrix expression leaked into command_template: %q", cfg.Shards.CommandTemplate)
+	}
+	joinedCmds := strings.Join(cfg.Shards.Commands, "\n")
+	if strings.Contains(joinedCmds, "secrets.") || strings.Contains(joinedCmds, "API_TOKEN") || strings.Contains(joinedCmds, "PG_PASSWORD") {
+		t.Fatalf("secret reference leaked into shard commands:\n%s", joinedCmds)
+	}
+	if strings.Contains(joinedCmds, "./run_tests.sh unit 1") {
+		t.Fatalf("excluded combo unit/1 should not appear:\n%s", joinedCmds)
+	}
+	if !strings.Contains(joinedCmds, "./run_tests.sh api 1 --race") {
+		t.Fatalf("expected augmented api/1 --race combo:\n%s", joinedCmds)
+	}
+	if !strings.Contains(joinedCmds, "./run_tests.sh e2e 0 --smoke") {
+		t.Fatalf("expected included e2e/0 --smoke combo:\n%s", joinedCmds)
+	}
+	if !strings.Contains(joinedCmds, "cd 'services/api'") || !strings.Contains(joinedCmds, "LOG_LEVEL='debug'") {
+		t.Fatalf("expected workdir and job env in shard commands:\n%s", joinedCmds)
+	}
+
+	// Verify TOML comments and reloadability.
+	outPath := filepath.Join(tmpDir, "kiln.toml")
+	if err := rep.WriteTOML(outPath); err != nil {
+		t.Fatalf("rep.WriteTOML: %v", err)
+	}
+	rawTOML, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatalf("read written toml: %v", err)
+	}
+	text := string(rawTOML)
+	for _, wantSub := range []string{
+		"# NOTE: service postgres detected",
+		"# NOTE: service redis detected",
+		"# NOTE: service valkey detected",
+		"# WARNING:",
+	} {
+		if !strings.Contains(text, wantSub) {
+			t.Fatalf("expected %q in written kiln.toml:\n%s", wantSub, text)
+		}
+	}
+	if _, err := Load(outPath); err != nil {
+		t.Fatalf("Load commented kiln.toml: %v", err)
 	}
 }

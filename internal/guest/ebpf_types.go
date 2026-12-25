@@ -17,9 +17,9 @@ import (
 )
 
 const (
-	flightEventSize     = 128
+	flightEventSize     = 192
 	flightEventCommLen  = 16
-	flightEventPathLen  = 64
+	flightEventPathLen  = 128
 	flightRingBufBytes  = 512 << 10 // 512 KiB; power of 2 and multiple of 4K/16K/64K pages
 	flightPendingMax    = 4096
 	defaultMaxFlightLog = 4096
@@ -33,7 +33,7 @@ const (
 	flightKindSignal         uint32 = 5
 	flightKindKill           uint32 = 6
 
-	// Byte offsets within the fixed 128-byte rawFlightEvent record.
+	// Byte offsets within the fixed 192-byte rawFlightEvent record.
 	offFlightTsNs      = 0
 	offFlightPid       = 8
 	offFlightTgid      = 12
@@ -67,7 +67,7 @@ func flightEventKindName(kind uint32) string {
 	}
 }
 
-// decodeRawFlightEvent parses one 128-byte little-endian rawFlightEvent from
+// decodeRawFlightEvent parses one 192-byte little-endian rawFlightEvent from
 // the eBPF ring buffer into a protobuf FlightEvent.
 func decodeRawFlightEvent(raw []byte, seq, forkGen uint64, nonce string) (*guestv1.FlightEvent, error) {
 	if len(raw) < flightEventSize {
@@ -75,6 +75,7 @@ func decodeRawFlightEvent(raw []byte, seq, forkGen uint64, nonce string) (*guest
 	}
 
 	kind := binary.LittleEndian.Uint32(raw[offFlightKind : offFlightKind+4])
+	rawPort := binary.LittleEndian.Uint32(raw[offFlightPort : offFlightPort+4])
 	ev := &guestv1.FlightEvent{
 		Seq:            seq,
 		TsNs:           binary.LittleEndian.Uint64(raw[offFlightTsNs : offFlightTsNs+8]),
@@ -84,7 +85,7 @@ func decodeRawFlightEvent(raw []byte, seq, forkGen uint64, nonce string) (*guest
 		Kind:           flightEventKindName(kind),
 		SyscallNr:      int64(binary.LittleEndian.Uint64(raw[offFlightSyscallNr : offFlightSyscallNr+8])),
 		Ret:            int64(binary.LittleEndian.Uint64(raw[offFlightRet : offFlightRet+8])),
-		Port:           binary.LittleEndian.Uint32(raw[offFlightPort : offFlightPort+4]),
+		Port:           rawPort,
 		Signal:         int32(binary.LittleEndian.Uint32(raw[offFlightSignal : offFlightSignal+4])),
 		Comm:           cString(raw[offFlightComm : offFlightComm+flightEventCommLen]),
 		ForkGeneration: forkGen,
@@ -95,9 +96,18 @@ func decodeRawFlightEvent(raw []byte, seq, forkGen uint64, nonce string) (*guest
 	case flightKindExecve, flightKindFileWrite:
 		ev.PathOrAddr = cString(raw[offFlightPath : offFlightPath+flightEventPathLen])
 	case flightKindConnectAttempt, flightKindConnectResult:
-		var addr [4]byte
-		copy(addr[:], raw[offFlightPath:offFlightPath+4])
-		ev.PathOrAddr = netip.AddrFrom4(addr).String()
+		family := rawPort >> 16
+		ev.Port = rawPort & 0xffff
+		switch family {
+		case uint32(afInet6):
+			var addr [16]byte
+			copy(addr[:], raw[offFlightPath:offFlightPath+16])
+			ev.PathOrAddr = netip.AddrFrom16(addr).String()
+		case uint32(afInet), 0:
+			var addr [4]byte
+			copy(addr[:], raw[offFlightPath:offFlightPath+4])
+			ev.PathOrAddr = netip.AddrFrom4(addr).String()
+		}
 	}
 
 	return ev, nil

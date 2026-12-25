@@ -149,19 +149,33 @@ def build_table() -> str:
             f"(policy diff=`{p8.get('bisect_diff_policy_changed')}`) | {'PASS' if p8.get('passed') else 'FAIL'} |"
         )
     if p9:
+        fp_part = f" → `{fmt_ms(p9.get('fastpoll_per_shard_median_ms'))}` (fast-poll)" if p9.get("fastpoll_per_shard_median_ms") else ""
+        pw_part = f" · prewarm `{fmt_ms(p9.get('prewarm_per_shard_median_ms'))}`" if p9.get("prewarm_per_shard_median_ms") else ""
+        attr_part = ""
+        if p9.get("backoff_wait_saved_ms") is not None:
+            attr_part = f" [backoff `-{float(p9.get('backoff_wait_saved_ms', 0)):.0f} ms`, pipe `-{float(p9.get('pipeline_rpc_saved_ms', 0)):.0f} ms`, events `-{float(p9.get('events_vs_fastpoll_saved_ms', 0)):.0f} ms`]"
         lines.append(
-            f"| 9. GHA Import & Fork Opt | `kiln import-gha` live run + legacy vs pipelined fork ({p9.get('trials', 3)} trials) | "
-            f"per-shard `{fmt_ms(p9.get('legacy_per_shard_median_ms'))}` → `{fmt_ms(p9.get('opt_per_shard_median_ms'))}` "
-            f"(`{float(p9.get('ms_saved', 0)):.0f} ms` / `{float(p9.get('reduction_pct', 0)):.1f}%`) · "
+            f"| 9. GHA Import & Fork Opt | `kiln import-gha` live run + 3-way fork latency ({p9.get('trials', 3)} trials) | "
+            f"`{fmt_ms(p9.get('legacy_per_shard_median_ms'))}`{fp_part} → `{fmt_ms(p9.get('opt_per_shard_median_ms'))}` "
+            f"(`-{float(p9.get('ms_saved', 0)):.0f} ms` / `{float(p9.get('reduction_pct', 0)):.1f}%`{pw_part}){attr_part} · "
             f"imported `{p9.get('gha_stages', 0)}` stages / `{p9.get('gha_shards', 0)}` shards passed=`{p9.get('gha_run_passed')}` | {'PASS' if p9.get('passed') else 'FAIL'} |"
         )
     if p10:
+        alg = p10.get("signing_alg", "hmac-sha256")
+        extra = ""
+        if p10.get("nondet_blocked") is not None:
+            extra = (
+                f" · long-path=`{p10.get('attack_caught_long_path')}`"
+                f" · attach-imm=`{p10.get('attack_point_immutable')}`"
+                f" · nondet-blocked=`{p10.get('nondet_blocked')}`"
+                f" · sig-caught=`{p10.get('signal_caught')}`"
+            )
         lines.append(
-            f"| 10. eBPF Policy & Attestation | Declarative `[policy]` enforcement + reproducible artifacts + HMAC attestation | "
+            f"| 10. eBPF Policy & Attestation | Fail-closed `[policy]` + reproducible artifacts + `{alg}` attestation | "
             f"clean violations=`{p10.get('clean_violation_count', 0)}` · reproducible=`{p10.get('artifacts_reproducible')}` "
-            f"(`{p10.get('reproducible_artifact_count', 0)}` files) · HMAC verify=`{p10.get('attestation_verified')}` · "
+            f"(`{p10.get('reproducible_artifact_count', 0)}` files) · verify=`{p10.get('attestation_verified')}` · "
             f"tamper rejected=`{p10.get('tamper_rejected')}` · attack blocked=`{p10.get('attack_blocked')}` "
-            f"(write=`{p10.get('attack_caught_write')}`, exec=`{p10.get('attack_caught_exec')}`, connect=`{p10.get('attack_caught_connect')}`, frozen=`{p10.get('attack_frozen')}`) | {'PASS' if p10.get('passed') else 'FAIL'} |"
+            f"(write=`{p10.get('attack_caught_write')}`, exec=`{p10.get('attack_caught_exec')}`, connect=`{p10.get('attack_caught_connect')}`, frozen=`{p10.get('attack_frozen')}`{extra}) | {'PASS' if p10.get('passed') else 'FAIL'} |"
         )
     return "\n".join(lines)
 

@@ -18,7 +18,7 @@
       </svg>
       <div class="brand-copy">
         <span class="brand-title">KILN</span>
-        <span class="brand-sub">CoW MicroVM CI · Point Merkle Console</span>
+        <span class="brand-sub">v0.4.0 · CoW MicroVM CI · eBPF Supply-Chain Console</span>
       </div>
     </div>
 
@@ -63,6 +63,12 @@
         <div class="kpi-label">CoW DEDUP RATIO</div>
         <div class="kpi-value mono accent-sky" id="kpi-cow-ratio">—</div>
         <div class="kpi-meta mono" id="kpi-cow-meta">no smaps sample</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">eBPF POLICY</div>
+        <div class="kpi-value mono" id="kpi-policy-val">—</div>
+        <div class="kpi-meta mono" id="kpi-policy-meta">no policy telemetry</div>
       </article>
 
       <article class="kpi-card">
@@ -125,19 +131,150 @@
       </article>
     </section>
 
-    <!-- Row 3: Frozen Failure-Point Debugger Card -->
-    <section class="panel" id="debugger-panel" aria-labelledby="debugger-title">
+    <!-- Row 3: eBPF Runtime Policy & Violations Panel -->
+    <section class="panel" id="policy-panel" aria-labelledby="policy-title">
       <div class="panel-header">
         <div>
-          <h2 id="debugger-title" class="panel-title">Frozen Failure-Point Debugger</h2>
-          <p class="panel-subtitle">Inspect live preserved VM state on failed shards without rerunning upstream stages</p>
+          <h2 id="policy-title" class="panel-title">eBPF Runtime Policy &amp; Violations</h2>
+          <p class="panel-subtitle">Per-shard kernel syscall enforcement, triggered supply-chain rules, and reproducible artifact SHA-256 verification</p>
         </div>
-        <span id="debugger-badge" class="badge badge-emerald mono">ALL HEALTHY</span>
+        <span id="policy-badge" class="badge badge-neutral mono">N/A</span>
       </div>
-      <div id="debugger-body" class="debugger-body"></div>
+
+      <div class="policy-pills-bar" id="policy-shard-pills" aria-label="Per-shard policy status"></div>
+
+      <div class="policy-grid">
+        <div class="policy-subpanel">
+          <div class="subpanel-head">
+            <span class="subpanel-title">POLICY VIOLATIONS</span>
+            <span class="mono subpanel-meta" id="policy-viol-count">0 violations</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table data-table-compact">
+              <thead>
+                <tr>
+                  <th>SHARD</th>
+                  <th>RULE</th>
+                  <th>SEVERITY</th>
+                  <th>SEQ</th>
+                  <th>COMM</th>
+                  <th>TARGET</th>
+                  <th>DETAIL</th>
+                </tr>
+              </thead>
+              <tbody id="policy-viol-tbody"></tbody>
+            </table>
+            <div id="policy-viol-empty" class="empty-state empty-compact hidden">No runtime policy violations recorded for this run.</div>
+          </div>
+        </div>
+
+        <div class="policy-subpanel">
+          <div class="subpanel-head">
+            <span class="subpanel-title">REPRODUCIBLE ARTIFACT SHA-256</span>
+            <span class="mono subpanel-meta" id="policy-art-count">0 artifacts</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table data-table-compact">
+              <thead>
+                <tr>
+                  <th>ARTIFACT</th>
+                  <th>SHA-256</th>
+                  <th>SHARDS MATCHED</th>
+                </tr>
+              </thead>
+              <tbody id="policy-art-tbody"></tbody>
+            </table>
+            <div id="policy-art-empty" class="empty-state empty-compact hidden">No artifact digests reported for this run.</div>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- Row 4: Hermetic Egress & Fork-Security Provenance Table -->
+    <!-- Row 4: Supply-Chain Attestation Card & Frozen Failure-Point Debugger -->
+    <section class="two-col two-col-even">
+      <article class="panel" id="attestation-panel" aria-labelledby="attestation-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="attestation-title" class="panel-title">Cryptographic Supply-Chain Attestation</h2>
+            <p class="panel-subtitle" id="attestation-source">Signed kernel-to-artifact provenance statement</p>
+          </div>
+          <span id="attestation-badge" class="badge badge-neutral mono">—</span>
+        </div>
+        <div class="attest-body">
+          <div id="attestation-grid" class="attest-grid"></div>
+          <div id="attestation-meta" class="attest-meta mono"></div>
+        </div>
+      </article>
+
+      <article class="panel" id="debugger-panel" aria-labelledby="debugger-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="debugger-title" class="panel-title">Frozen Failure-Point Debugger</h2>
+            <p class="panel-subtitle">Inspect live preserved VM state on failed shards without rerunning upstream stages</p>
+          </div>
+          <span id="debugger-badge" class="badge badge-emerald mono">ALL HEALTHY</span>
+        </div>
+        <div id="debugger-body" class="debugger-body"></div>
+      </article>
+    </section>
+
+    <!-- Row 5: Fork Phase Breakdown & PG16+Valkey Scaling -->
+    <section class="two-col two-col-fork">
+      <article class="panel" id="fork-panel" aria-labelledby="fork-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="fork-title" class="panel-title">Fork Phase Breakdown</h2>
+            <p class="panel-subtitle">Per-phase microVM fork latency stack &amp; Proof 9 optimization comparison</p>
+          </div>
+          <span id="fork-badge" class="badge badge-sky mono">—</span>
+        </div>
+        <div class="phase-legend" aria-label="Fork phase legend">
+          <span class="legend-item"><span class="swatch swatch-indigo"></span>net_ms</span>
+          <span class="legend-item"><span class="swatch swatch-amber"></span>disk_copy_ms</span>
+          <span class="legend-item"><span class="swatch swatch-violet"></span>create_machine_ms</span>
+          <span class="legend-item"><span class="swatch swatch-sky"></span>wait_running_ms</span>
+          <span class="legend-item"><span class="swatch swatch-emerald"></span>post_boot_ms</span>
+        </div>
+        <div class="chart-stage chart-stage-compact">
+          <svg id="fork-svg" class="chart-svg" role="img" aria-label="Stacked horizontal bar chart of fork phases"></svg>
+          <div id="fork-proof9-note" class="phase-note mono"></div>
+          <div id="fork-empty" class="empty-state hidden">No fork phase breakdown available.</div>
+        </div>
+      </article>
+
+      <article class="panel" id="scaling-panel" aria-labelledby="scaling-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="scaling-title" class="panel-title">PG16 + Valkey CoW Scaling (1 → 16)</h2>
+            <p class="panel-subtitle" id="scaling-subtitle">Proof 7 real stateful workload scaling curve</p>
+          </div>
+          <span id="scaling-badge" class="badge badge-emerald mono">—</span>
+        </div>
+        <div class="chart-stage chart-stage-compact">
+          <svg id="scaling-svg" class="chart-svg" role="img" aria-label="RSS versus PSS scaling bar chart"></svg>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table data-table-compact">
+            <thead>
+              <tr>
+                <th>N</th>
+                <th>WALL</th>
+                <th>VS SEQ</th>
+                <th>VS MATRIX</th>
+                <th>RSS</th>
+                <th>PSS</th>
+                <th>DEDUP</th>
+              </tr>
+            </thead>
+            <tbody id="scaling-tbody"></tbody>
+          </table>
+          <div id="scaling-empty" class="empty-state empty-compact hidden">No Proof 7 scaling artifact loaded.</div>
+        </div>
+        <div id="scaling-meta" class="scaling-meta mono"></div>
+      </article>
+    </section>
+
+    <!-- Row 6: Hermetic Egress & Fork-Security Provenance Table -->
     <section class="panel" aria-labelledby="prov-title">
       <div class="panel-header prov-header">
         <div>
@@ -174,7 +311,7 @@
       </div>
     </section>
 
-    <!-- Row 5: Collapsible Results JSON Inspector -->
+    <!-- Row 7: Collapsible Results JSON Inspector -->
     <section class="panel">
       <details id="results-details" class="results-details">
         <summary class="results-summary">
@@ -187,7 +324,7 @@
   </main>
 
   <footer class="footer mono">
-    <span>kiln observability console · zero-dependency embedded telemetry ui</span>
+    <span>kiln observability console v0.4.0 · zero-dependency embedded telemetry ui</span>
     <span id="last-updated">last sync: —</span>
   </footer>
 
