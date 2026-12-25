@@ -53,6 +53,24 @@ file "dist/${GOARCH}/kiln" "dist/${GOARCH}/kiln-host" "dist/${GOARCH}/kiln-guest
 KILN_BIN="$REPO_ROOT/dist/${GOARCH}/kiln"
 INV_BIN="$REPO_ROOT/dist/${GOARCH}/inventorysvc"
 
+# Helper to invoke kiln with sudo when available so /proc/<vmm>/smaps_rollup CoW metrics are readable
+run_kiln() {
+  if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then
+    sudo env \
+      "PATH=$PATH" \
+      "VIRTAX_API=${VIRTAX_API:-}" \
+      "VIRTAX_API_KEY=${VIRTAX_API_KEY:-}" \
+      "VIRTAX_CA_CERT=${VIRTAX_CA_CERT:-}" \
+      "KILN_ADMIN_TOKEN=${KILN_ADMIN_TOKEN:-}" \
+      "KILN_SIGNING_KEY=${KILN_SIGNING_KEY:-}" \
+      "KILN_BROKER_URL=${KILN_BROKER_URL:-}" \
+      "KILN_STATE_DB=${KILN_STATE_DB:-}" \
+      "$KILN_BIN" "$@"
+  else
+    "$KILN_BIN" "$@"
+  fi
+}
+
 # 2. Generate ephemeral secrets for this live test run (never committed to git)
 KILN_ADMIN_TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 KILN_UPSTREAM_TOKEN="KILN_SECRET_CANARY_$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
@@ -172,19 +190,16 @@ echo "=== Step 4: Executing Proof 1 (Speedup & CoW Memory across ${TRIALS} trial
 EX_DIR="$REPO_ROOT/examples/stateful-service-ci"
 EX_CFG="$EX_DIR/kiln.toml"
 
-# Cold sequential baseline (bypass cache, execute deps + build + 4 shards sequentially simulated via --no-cache + sum of shard exec + build)
-"$KILN_BIN" run -f "$EX_CFG" --work-dir "$EX_DIR" --state-db "$STATE_DB" \
+# Cold sequential baseline (bypass cache, execute deps + build + 4 shards)
+run_kiln run -f "$EX_CFG" --work-dir "$EX_DIR" --state-db "$STATE_DB" \
   --no-cache --inject-file "bin/inventorysvc=${INV_BIN}" \
   --env "SEED_ROWS=${SEED_ROWS}" \
   --json-out /tmp/kiln-cold-1.json 2>&1 | tee /tmp/kiln-live-p1-cold.log
 
-# Inspect live virtax-vmm cmdline format if any VMM is running during tests
-# Trial runs: warm-deps (touch code file) and parallel-fork (cache hit on both deps & build)
-WARM_LIST=""
-FORK_LIST=""
+# Trial runs: parallel-fork (cache hit on both deps & build)
 for t in $(seq 1 "$TRIALS"); do
   echo "--- Parallel Fork Trial ${t}/${TRIALS} ---"
-  "$KILN_BIN" run -f "$EX_CFG" --work-dir "$EX_DIR" --state-db "$STATE_DB" \
+  run_kiln run -f "$EX_CFG" --work-dir "$EX_DIR" --state-db "$STATE_DB" \
     --inject-file "bin/inventorysvc=${INV_BIN}" \
     --json-out "/tmp/kiln-fork-${t}.json" 2>&1 | tee -a /tmp/kiln-live-p1-fork.log
 done
@@ -193,39 +208,37 @@ done
 WARM_DIR="$(mktemp -d)"
 cp -a "$EX_DIR/." "$WARM_DIR/"
 sed -i 's|// inventorysvc is|// inventorysvc (warm-deps test) is|' "$WARM_DIR/app/main.go"
-# Rewrite input globs to point relative to WARM_DIR? Just run with -f pointing to patched kiln.toml
 sed "s|examples/stateful-service-ci/||g" "$EX_CFG" > "$WARM_DIR/kiln.toml"
-# Prime warm cache once cleanly (note: reuse same workspace so deps hits!)
 echo "--- Running Proof 1b (warm-deps baseline + Proof 5 DAG cache invalidation) ---"
 WARM_DB="/tmp/kiln-p5.db"
 rm -f "$WARM_DB" "$WARM_DB-wal" "$WARM_DB-shm"
-"$KILN_BIN" run -f "$WARM_DIR/kiln.toml" --work-dir "$WARM_DIR" --state-db "$WARM_DB" \
+run_kiln run -f "$WARM_DIR/kiln.toml" --work-dir "$WARM_DIR" --state-db "$WARM_DB" \
   --skip-shards --inject-file "bin/inventorysvc=${INV_BIN}" \
   --env "SEED_ROWS=${SEED_ROWS}" \
   --json-out /tmp/kiln-p5-run1.json 2>&1 | tee /tmp/kiln-live-p5.log
 
 # Code-only change: deps MUST HIT, build MUST MISS
 echo "// code-only edit" >> "$WARM_DIR/app/main.go"
-"$KILN_BIN" run -f "$WARM_DIR/kiln.toml" --work-dir "$WARM_DIR" --state-db "$WARM_DB" \
+run_kiln run -f "$WARM_DIR/kiln.toml" --work-dir "$WARM_DIR" --state-db "$WARM_DB" \
   --skip-shards --inject-file "bin/inventorysvc=${INV_BIN}" \
   --env "SEED_ROWS=${SEED_ROWS}" \
   --json-out /tmp/kiln-p5-run2.json 2>&1 | tee -a /tmp/kiln-live-p5.log
 
 # Deps change: deps MUST MISS, build MUST MISS
 echo "// deps edit" >> "$WARM_DIR/app/go.mod"
-"$KILN_BIN" run -f "$WARM_DIR/kiln.toml" --work-dir "$WARM_DIR" --state-db "$WARM_DB" \
+run_kiln run -f "$WARM_DIR/kiln.toml" --work-dir "$WARM_DIR" --state-db "$WARM_DB" \
   --skip-shards --inject-file "bin/inventorysvc=${INV_BIN}" \
   --env "SEED_ROWS=${SEED_ROWS}" \
   --json-out /tmp/kiln-p5-run3.json 2>&1 | tee -a /tmp/kiln-live-p5.log
 
 # GC plan & apply (keep recent 1, keep failures, keep pinned)
-"$KILN_BIN" gc --state-db "$WARM_DB" --keep-recent 1 --keep-failures=true --keep-pinned=true --apply > /tmp/kiln-p5-gc.json
-"$KILN_BIN" dag --state-db "$WARM_DB" --json > /tmp/kiln-p5-dag-after.json
+run_kiln gc --state-db "$WARM_DB" --keep-recent 1 --keep-failures=true --keep-pinned=true --apply > /tmp/kiln-p5-gc.json
+run_kiln dag --state-db "$WARM_DB" --json > /tmp/kiln-p5-dag-after.json
 rm -rf "$WARM_DIR"
 
 echo "=== Step 5: Executing Proof 4 (Failure Point Freeze + Time-Travel Attach) ==="
 set +e
-"$KILN_BIN" run -f "$EX_CFG" --work-dir "$EX_DIR" --state-db "$STATE_DB" \
+run_kiln run -f "$EX_CFG" --work-dir "$EX_DIR" --state-db "$STATE_DB" \
   --shard-env "INJECT_SHARD2_BUG=1" \
   --inject-file "bin/inventorysvc=${INV_BIN}" \
   --json-out /tmp/kiln-p4-run.json 2>&1 | tee /tmp/kiln-live-p4.log
@@ -234,11 +247,11 @@ FAIL_RUN_ID="$(jq -r '.run_id' /tmp/kiln-p4-run.json)"
 FAIL_POINT_ID="$(jq -r '.shards[] | select(.index==2) | .point_id' /tmp/kiln-p4-run.json)"
 echo "Frozen failure run=$FAIL_RUN_ID point=$FAIL_POINT_ID"
 
-"$KILN_BIN" attach "$FAIL_RUN_ID" --shard 2 --state-db "$STATE_DB" \
+run_kiln attach "$FAIL_RUN_ID" --shard 2 --state-db "$STATE_DB" \
   --exec "wget -q -O - 'http://127.0.0.1:8080/item?sku=SKU-000042'; echo; wget -q -O - 'http://127.0.0.1:8080/health'; echo; wget -q -O /dev/null --post-data='' 'http://127.0.0.1:8080/category/delete?name=compute'" \
   > /tmp/kiln-p4-attach1.json
 
-"$KILN_BIN" attach "$FAIL_RUN_ID" --shard 2 --state-db "$STATE_DB" \
+run_kiln attach "$FAIL_RUN_ID" --shard 2 --state-db "$STATE_DB" \
   --exec "wget -q -O - 'http://127.0.0.1:8080/health'; echo; wget -q -O - 'http://127.0.0.1:8080/item?sku=SKU-000042'; echo" \
   > /tmp/kiln-p4-attach2.json
 

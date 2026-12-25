@@ -52,15 +52,7 @@ jobs:
           source "$HOME/virtax-one/virtax.env"
           export KILN_RESULTS_DIR="$GITHUB_WORKSPACE/results-ci-x86_64"
           mkdir -p "$KILN_RESULTS_DIR"
-          sudo -E env "PATH=$PATH" "HOME=$HOME" \
-            "VIRTAX_API=$VIRTAX_API" \
-            "VIRTAX_API_KEY=$VIRTAX_API_KEY" \
-            "VIRTAX_PRIMARY_IP=$VIRTAX_PRIMARY_IP" \
-            "VIRTAX_PRIMARY_NIC=$VIRTAX_PRIMARY_NIC" \
-            "VIRTAX_REGISTRY=$VIRTAX_REGISTRY" \
-            "VIRTAX_WORK_DIR=$VIRTAX_WORK_DIR" \
-            "KILN_RESULTS_DIR=$KILN_RESULTS_DIR" \
-            bash scripts/live-prove.sh
+          bash scripts/live-prove.sh
 
       - name: Upload live proof results
         if: always()
