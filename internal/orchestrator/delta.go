@@ -19,7 +19,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 )
 
-const defaultDeltaChunkBytes = 1 << 20 // 1 MiB per unary ApplyDelta call
+const defaultDeltaChunkBytes = 512 << 10 // 512 KiB per unary ApplyDelta call (fits inside 1 MiB Inside/Call chunk with protobuf overhead)
 
 // BuildDeltaArchive creates a deterministic zstd-compressed tar archive of rootDir,
 // skipping .git, .kiln, and .virtax-state directories. Returns archive bytes and SHA-256 hex.

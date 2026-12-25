@@ -116,18 +116,31 @@ func (r *HostedClientResolver) CallGuest(ctx context.Context, machineID, service
 		return nil, fmt.Errorf("hosted Call send start: %w", err)
 	}
 
-	for offset := 0; offset < len(reqBytes); offset += hostedCallChunkSize {
-		end := offset + hostedCallChunkSize
-		if end > len(reqBytes) {
-			end = len(reqBytes)
-		}
+	// Virtax's Hosted/Call -> init -> guest service bridge requires at least one Chunk frame
+	// even for empty unary protobuf requests; otherwise Go gRPC unary servers fail with Unknown "EOF".
+	if len(reqBytes) == 0 {
 		chunkMsg := &clusterpb.HostedCallRequest{
 			Request: &clusterpb.HostedCallRequest_Chunk{
-				Chunk: &clusterpb.HostedChunk{Bytes: reqBytes[offset:end]},
+				Chunk: &clusterpb.HostedChunk{Bytes: nil},
 			},
 		}
 		if err := stream.Send(chunkMsg); err != nil {
-			return nil, fmt.Errorf("hosted Call send chunk: %w", err)
+			return nil, fmt.Errorf("hosted Call send empty chunk: %w", err)
+		}
+	} else {
+		for offset := 0; offset < len(reqBytes); offset += hostedCallChunkSize {
+			end := offset + hostedCallChunkSize
+			if end > len(reqBytes) {
+				end = len(reqBytes)
+			}
+			chunkMsg := &clusterpb.HostedCallRequest{
+				Request: &clusterpb.HostedCallRequest_Chunk{
+					Chunk: &clusterpb.HostedChunk{Bytes: reqBytes[offset:end]},
+				},
+			}
+			if err := stream.Send(chunkMsg); err != nil {
+				return nil, fmt.Errorf("hosted Call send chunk: %w", err)
+			}
 		}
 	}
 

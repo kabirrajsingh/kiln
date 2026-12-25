@@ -437,7 +437,9 @@ func TestBrokerCASPermissionsAndIntegrity(t *testing.T) {
 
 type fakeHostedServer struct {
 	clusterpb.UnimplementedHostedServer
-	machines map[string]*clusterpb.Placed
+	machines   map[string]*clusterpb.Placed
+	mu         sync.Mutex
+	lastChunks int
 }
 
 func (f *fakeHostedServer) WhoIs(_ context.Context, req *clusterpb.WhoIsRequest) (*clusterpb.Placed, error) {
@@ -457,6 +459,7 @@ func (f *fakeHostedServer) Call(stream grpc.BidiStreamingServer[clusterpb.Hosted
 		return status.Error(codes.InvalidArgument, "missing start frame")
 	}
 	var payload bytes.Buffer
+	chunks := 0
 	for {
 		msg, err := stream.Recv()
 		if err == io.EOF {
@@ -465,8 +468,12 @@ func (f *fakeHostedServer) Call(stream grpc.BidiStreamingServer[clusterpb.Hosted
 		if err != nil {
 			return err
 		}
+		chunks++
 		payload.Write(msg.GetChunk().GetBytes())
 	}
+	f.mu.Lock()
+	f.lastChunks = chunks
+	f.mu.Unlock()
 	resp := append([]byte(start.GetMachine()+":"+start.GetService()+"/"+start.GetMethod()+":"), payload.Bytes()...)
 	return stream.Send(&clusterpb.HostedChunk{Bytes: resp})
 }
@@ -484,7 +491,7 @@ func TestHostedClientResolverUnixSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 	gs := grpc.NewServer()
-	clusterpb.RegisterHostedServer(gs, &fakeHostedServer{
+	hosted := &fakeHostedServer{
 		machines: map[string]*clusterpb.Placed{
 			"10.42.0.5": {
 				Id:    "m-123",
@@ -492,7 +499,8 @@ func TestHostedClientResolverUnixSocket(t *testing.T) {
 				Phase: machinepb.Phase_PHASE_RUNNING,
 			},
 		},
-	})
+	}
+	clusterpb.RegisterHostedServer(gs, hosted)
 	go func() { _ = gs.Serve(ln) }()
 	defer gs.Stop()
 
@@ -522,5 +530,20 @@ func TestHostedClientResolverUnixSocket(t *testing.T) {
 	}
 	if string(out) != "m-123:kiln.guest.v1.Runner/Status:hi" {
 		t.Fatalf("unexpected CallGuest reply: %q", string(out))
+	}
+
+	// Empty unary request must still send 1 Chunk frame for Virtax Hosted/Call bridge.
+	out, err = resolver.CallGuest(context.Background(), "m-123", "kiln-guest", "/kiln.guest.v1.Runner/Status", nil)
+	if err != nil {
+		t.Fatalf("CallGuest empty failed: %v", err)
+	}
+	hosted.mu.Lock()
+	emptyChunks := hosted.lastChunks
+	hosted.mu.Unlock()
+	if emptyChunks != 1 {
+		t.Fatalf("expected 1 chunk frame for empty CallGuest request, got %d", emptyChunks)
+	}
+	if string(out) != "m-123:kiln-guest//kiln.guest.v1.Runner/Status:" {
+		t.Fatalf("unexpected empty CallGuest reply: %q", string(out))
 	}
 }

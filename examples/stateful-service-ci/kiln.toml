@@ -16,7 +16,7 @@ scrub_paths = [
 
 [[stages]]
 name = "deps"
-inputs = ["examples/stateful-service-ci/app/go.mod", "examples/stateful-service-ci/scripts/deps.sh"]
+inputs = ["app/go.mod", "scripts/deps.sh"]
 command = "sh /workspace/scripts/deps.sh"
 lease_phase = "deps"
 network_policy = "proxy-only"
@@ -25,7 +25,7 @@ pin = true
 
 [[stages]]
 name = "build"
-inputs = ["examples/stateful-service-ci/app/**"]
+inputs = ["app/**"]
 command = "sh /workspace/scripts/build_and_warm.sh"
 lease_phase = "build"
 network_policy = "proxy-only"

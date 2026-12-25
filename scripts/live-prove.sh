@@ -278,16 +278,12 @@ p2_fork = None
 p2_pt = None
 p2_fork_disk = None
 try:
-    p2_src = vx_json("machine", "create", p2_base, "--name", "kiln-p2-build",
-        "--cpus", "1", "--memory", "512M",
-        "--net", f"eth0={p2_net}",
-        "--service", "kiln-guest",
-        "--command", "/bin/sh",
-        "--json", "--", "-c", "sleep 3600")["id"] if False else json.loads(
+    p2_src = json.loads(
         run(["vx", "machine", "create", p2_base, "--name", "kiln-p2-build",
              "--cpus", "1", "--memory", "512M",
              "--net", f"eth0={p2_net}",
              "--service", "kiln-guest",
+             "--config", 'kiln-guest={"workspace_dir":"/workspace","scrub_paths":["/run/kiln/ephemeral"]}',
              "--command", "/bin/sh",
              "--json", "--", "-c", "sleep 3600"]).stdout
     )["id"]
@@ -552,13 +548,13 @@ p5_res = {
 pathlib.Path("${RESULTS_DIR}/proof5_dag_cache_and_gc.json").write_text(json.dumps(p5_res, indent=2) + "\n")
 print("PROOF 5:", json.dumps(p5_res))
 
-    # Also save SQLite DAG DB + raw JSON snapshots for kiln ui & demo artifacts
-    import shutil
-    if pathlib.Path("${STATE_DB}").exists():
-        shutil.copy2("${STATE_DB}", "${RESULTS_DIR}/kiln-live-prove.db")
-    for fn in ["/tmp/kiln-cold-1.json", "/tmp/kiln-fork-1.json", "/tmp/kiln-p4-run.json", "/tmp/kiln-p4-attach1.json", "/tmp/kiln-p4-attach2.json", "/tmp/kiln-p5-gc.json"]:
-        if pathlib.Path(fn).exists():
-            shutil.copy2(fn, f"${RESULTS_DIR}/{pathlib.Path(fn).name}")
+# Also save SQLite DAG DB + raw JSON snapshots for kiln ui & demo artifacts
+import shutil
+if pathlib.Path("${STATE_DB}").exists():
+    shutil.copy2("${STATE_DB}", "${RESULTS_DIR}/kiln-live-prove.db")
+for fn in ["/tmp/kiln-cold-1.json", "/tmp/kiln-fork-1.json", "/tmp/kiln-p4-run.json", "/tmp/kiln-p4-attach1.json", "/tmp/kiln-p4-attach2.json", "/tmp/kiln-p5-gc.json"]:
+    if pathlib.Path(fn).exists():
+        shutil.copy2(fn, f"${RESULTS_DIR}/{pathlib.Path(fn).name}")
 
 all_pass = all([p1_res["passed"], p2_res["passed"], p3_res["passed"], p4_res["passed"], p5_res["passed"]])
 print("ALL_PROOFS_PASSED=" + str(all_pass))
