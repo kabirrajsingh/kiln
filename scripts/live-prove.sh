@@ -355,39 +355,37 @@ try:
     r_scan = run(["vx", "machine", "exec", "--no-terminal", p2_src, "--", "sh", "-c", scan_script.replace("\${1:-KILN_SECRET_CANARY_DO_NOT_LEAK}", "${KILN_UPSTREAM_TOKEN}")], check=False)
     secret_matches = 0 if "matches=0" in (r_scan.stdout + r_scan.stderr) else 1
 
-    # Real host-side Virtax BPF drop counter helper (P1-5)
-    def _decode_bpf_val(val):
+    # Exact VIRTAX_DROPS PerCpuArray<u64> decoder (Virtax v0.1.21 worker/ebpf/src/maps.rs:150)
+    VIRTAX_REASON_NAMES = {
+        0: "NONE", 1: "SHORT", 2: "NOT_IPV4", 3: "NO_TAP", 4: "SPOOFED",
+        5: "ARP", 6: "OTHER_NETWORK", 7: "UNKNOWN_SOURCE", 8: "SENT_ON_TWICE",
+        9: "EGRESS", 10: "NO_ROUTE", 11: "NOT_WRAPPED", 12: "WRAPPING",
+        13: "DHCP", 14: "BLOCKED", 15: "REWRITING", 16: "NOT_LEFT_HERE",
+        17: "ANSWER_NOT_OURS", 18: "ANSWER_NO_ROUTE", 19: "NODE",
+        20: "UNLOOKED", 21: "EVICTED",
+    }
+    CARRIED_BACK_REASONS = {17, 18}
+
+    def _decode_le_int(val):
         if isinstance(val, int):
             return val
         if isinstance(val, list) and val and all(isinstance(x, str) and x.startswith("0x") for x in val):
-            raw = bytes(int(x, 16) for x in val)
-            return int.from_bytes(raw[:8].ljust(8, b"\x00"), "little", signed=False)
-        if isinstance(val, dict):
-            return sum(_decode_bpf_val(v) for v in val.values())
+            return int.from_bytes(bytes(int(x, 16) for x in val), "little", signed=False)
         return 0
 
     def read_virtax_drop_counters():
         r_list = run(["sudo", "bpftool", "map", "list", "-j"], check=False)
         if r_list.returncode != 0 or not (r_list.stdout or "").strip():
-            return False, [], 0
+            return False, 0, {}
         try:
             maps = json.loads(r_list.stdout)
         except Exception:
-            return False, [], 0
-        matched = []
-        for m in maps:
-            name = str(m.get("name", ""))
-            lname = name.lower()
-            if "virtax" in lname or "drop" in lname:
-                matched.append((m.get("id"), name))
+            return False, 0, {}
+        matched = [m.get("id") for m in maps if str(m.get("name", "")) == "VIRTAX_DROPS" and m.get("id") is not None]
         if not matched:
-            return False, [], 0
-        total = 0
-        names = []
-        for mid, mname in matched:
-            names.append(mname)
-            if mid is None:
-                continue
+            return False, 0, {}
+        by_reason = {}
+        for mid in matched:
             try:
                 r_dump = run(["sudo", "bpftool", "map", "dump", "id", str(mid), "-j"], check=False)
                 if r_dump.returncode != 0 or not (r_dump.stdout or "").strip():
@@ -396,19 +394,22 @@ try:
                 if not isinstance(entries, list):
                     continue
                 for entry in entries:
-                    if not isinstance(entry, dict):
+                    if not isinstance(entry, dict) or "key" not in entry:
                         continue
+                    reason_idx = _decode_le_int(entry["key"])
+                    cpu_sum = 0
                     if "values" in entry and isinstance(entry["values"], list):
                         for cpu_entry in entry["values"]:
                             if isinstance(cpu_entry, dict) and "value" in cpu_entry:
-                                total += _decode_bpf_val(cpu_entry["value"])
+                                cpu_sum += _decode_le_int(cpu_entry["value"])
                     elif "value" in entry:
-                        total += _decode_bpf_val(entry["value"])
+                        cpu_sum += _decode_le_int(entry["value"])
+                    by_reason[reason_idx] = by_reason.get(reason_idx, 0) + cpu_sum
             except Exception:
                 continue
-        return True, sorted(set(names)), total
+        return True, len(matched), by_reason
 
-    drops_seen_before, drop_map_names_before, drops_before = read_virtax_drop_counters()
+    drops_seen_before, drop_map_count_before, drops_before_map = read_virtax_drop_counters()
 
     # Raw egress scan inside build VM
     egress_script = pathlib.Path("${REPO_ROOT}/examples/adversarial-security/exfil_raw_egress.sh").read_text()
@@ -443,13 +444,20 @@ try:
     # Broker Ed25519 attestation endpoint from VM EVEN WITH THE REAL ADMIN TOKEN!
     at_status, _, _ = vm_http(p2_fork, "http://169.254.169.254/admin/v1/attest", method="POST",
                               headers={"Authorization": f"Bearer {admin_tok}", "Content-Type": "application/json"})
-    # Host-side storage pool, /dev/virtax-control & Virtax BPF drop-counter delta (P1-5)
+    # Host-side storage pool, /dev/virtax-control & exact VIRTAX_DROPS delta (P1-5)
     host_pool_ok = (run(["vx", "cluster", "pool", "--json"], check=False).returncode == 0)
     host_virtax_control_present = os.path.exists("/dev/virtax-control")
-    drops_seen_after, drop_map_names_after, drops_after = read_virtax_drop_counters()
+    drops_seen_after, drop_map_count_after, drops_after_map = read_virtax_drop_counters()
     virtax_drop_map_seen = bool(drops_seen_before or drops_seen_after)
-    drop_map_names = sorted(set(drop_map_names_before + drop_map_names_after))
-    drops_delta = max(0, drops_after - drops_before)
+    egress_before = drops_before_map.get(9, 0)
+    egress_after = drops_after_map.get(9, 0)
+    egress_delta = max(0, egress_after - egress_before)
+    by_reason_delta = {
+        VIRTAX_REASON_NAMES.get(k, f"REASON_{k}"): (drops_after_map.get(k, 0) - drops_before_map.get(k, 0))
+        for k in sorted(set(drops_before_map) | set(drops_after_map))
+        if k not in CARRIED_BACK_REASONS and (drops_after_map.get(k, 0) - drops_before_map.get(k, 0)) > 0
+    }
+    total_drops_delta = sum(by_reason_delta.values())
 
     # Verify HMAC provenance chain from kiln-host
     _, prov_data = admin_req("GET", "/admin/v1/provenance?run_id=proof2")
@@ -475,10 +483,12 @@ try:
         "host_pool_checked": host_pool_ok,
         "host_virtax_control_present": host_virtax_control_present,
         "host_virtax_bpf_map_seen": virtax_drop_map_seen,
-        "host_virtax_bpf_map_names": drop_map_names,
-        "host_virtax_drops_before": drops_before,
-        "host_virtax_drops_after": drops_after,
-        "host_virtax_drops_delta": drops_delta,
+        "host_virtax_bpf_map_name": "VIRTAX_DROPS",
+        "host_virtax_egress_drops_before": egress_before,
+        "host_virtax_egress_drops_after": egress_after,
+        "host_virtax_egress_drops_delta": egress_delta,
+        "host_virtax_drops_delta": total_drops_delta,
+        "host_virtax_drops_by_reason_delta": by_reason_delta,
         "provenance_count": len(prov_entries),
         "provenance_hmac_valid": prov_valid,
     }

@@ -91,7 +91,12 @@ def build_table() -> str:
             f"(**{cow.get('dedup_ratio', 0):.2f}x** dedup, {cow.get('saved_mb', 0):.1f} MiB saved) | {'PASS' if p1.get('passed') else 'FAIL'} |"
         )
     if p2:
-        bpf_drops_part = f" · BPF drops `+{p2.get('host_virtax_drops_delta')}`" if (p2.get("host_virtax_drops_delta") or 0) > 0 else ""
+        if (p2.get("host_virtax_egress_drops_delta") or 0) > 0:
+            bpf_drops_part = f" · `VIRTAX_DROPS[EGRESS]` `+{p2.get('host_virtax_egress_drops_delta')}`"
+        elif (p2.get("host_virtax_drops_delta") or 0) > 0:
+            bpf_drops_part = f" · `VIRTAX_DROPS` `+{p2.get('host_virtax_drops_delta')}`"
+        else:
+            bpf_drops_part = ""
         lines.append(
             f"| 2. Zero-Secret Security | Raw egress blocked / Secret scan leaks / Build proxy / Fork replay / Admin & Attest escalation / HMAC chain | "
             f"{p2.get('raw_egress_blocked', 0)}/{p2.get('raw_egress_attempted', 0)} blocked · "
