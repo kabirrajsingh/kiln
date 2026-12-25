@@ -1,0 +1,50 @@
+[project]
+name = "stateful-service-ci"
+description = "Realistic HTTP + SQLite WAL microservice with 50k seeded rows, warm LRU cache, and 4 destructive parallel test shards"
+
+[cluster]
+base_image = "docker.io/library/alpine:3.21"
+cpus = 2
+memory = "1GiB"
+workspace = "/workspace"
+quiesce_cmds = [
+  "wget -q -O /dev/null --post-data='' http://127.0.0.1:8080/admin/checkpoint 2>/dev/null || true"
+]
+scrub_paths = [
+  "/run/kiln/ephemeral"
+]
+
+[[stages]]
+name = "deps"
+inputs = ["examples/stateful-service-ci/app/go.mod", "examples/stateful-service-ci/scripts/deps.sh"]
+command = "sh /workspace/scripts/deps.sh"
+lease_phase = "deps"
+network_policy = "proxy-only"
+cache = true
+pin = true
+
+[[stages]]
+name = "build"
+inputs = ["examples/stateful-service-ci/app/**"]
+command = "sh /workspace/scripts/build_and_warm.sh"
+lease_phase = "build"
+network_policy = "proxy-only"
+cache = true
+pin = true
+
+[shards]
+count = 4
+split_strategy = "list"
+freeze_on_failure = true
+lease_phase = "test"
+network_policy = "proxy-only"
+commands = [
+  "sh /workspace/scripts/test_shard.sh 0",
+  "sh /workspace/scripts/test_shard.sh 1",
+  "sh /workspace/scripts/test_shard.sh 2",
+  "sh /workspace/scripts/test_shard.sh 3",
+]
+
+[proxy]
+upstreams = ["upstream"]
+cacheable_prefixes = ["/v1/proxy/upstream/"]

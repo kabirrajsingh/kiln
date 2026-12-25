@@ -1,0 +1,20 @@
+name: Sample Stateful Service CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sh /workspace/scripts/deps.sh
+      - name: Build and seed database
+        run: sh /workspace/scripts/build_and_warm.sh
+      - name: Run integration shard
+        run: sh /workspace/scripts/test_shard.sh ${{ matrix.shard }}

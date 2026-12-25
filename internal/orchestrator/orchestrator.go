@@ -1,0 +1,954 @@
+package orchestrator
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	guestv1 "github.com/kabirrajsingh/kiln/gen/kiln/guest/v1"
+	machinepb "github.com/kabirrajsingh/kiln/gen/virtax/machine"
+	"github.com/kabirrajsingh/kiln/internal/dag"
+	"github.com/kabirrajsingh/kiln/internal/pipeline"
+	"github.com/kabirrajsingh/kiln/internal/telemetry"
+	"github.com/kabirrajsingh/kiln/internal/virtaxclient"
+)
+
+const (
+	defaultHostServiceAddr = "169.254.169.254"
+	defaultGuestService    = "kiln-guest"
+	defaultWorkspace       = "/workspace"
+	defaultReadyTimeout    = 3 * time.Minute
+	defaultExecTimeoutSec  = uint32(300)
+)
+
+// RunOptions controls a single kiln pipeline execution.
+type RunOptions struct {
+	ConfigPath   string
+	WorkDir      string
+	ExtraFiles   map[string][]byte // extra files injected into workspace delta (e.g. bin/inventorysvc)
+	NoCache      bool
+	ShardCount   int // overrides cfg.Shards.Count when > 0
+	InjectEnv    map[string]string
+	ShardEnv     map[string]string
+	SkipShards   bool
+	KeepVMs      bool
+	ProcRoot     string // defaults to /proc
+	Logf         func(format string, args ...any)
+	Broker       *BrokerAdminClient
+	OnRunCreated func(runID string)
+	// BeforeForkHook runs optionally right after shards are booted & running (for custom proof checks).
+	AfterShardsRunning func(ctx context.Context, shards []ActiveShard) error
+}
+
+// ActiveShard identifies a live running forked microVM shard.
+type ActiveShard struct {
+	Index      int
+	MachineID  string
+	NetworkID  string
+	BootDiskID string
+	Status     *guestv1.StatusReply
+}
+
+// Orchestrator drives Virtax microVM build pipelines, DAG caching, parallel forks,
+// lease scoping, CoW memory measurement, and failure freezing.
+type Orchestrator struct {
+	Virtax *virtaxclient.Client
+	Store  *dag.Store
+	Broker *BrokerAdminClient
+}
+
+// New constructs an Orchestrator.
+func New(vc *virtaxclient.Client, store *dag.Store, broker *BrokerAdminClient) *Orchestrator {
+	return &Orchestrator{
+		Virtax: vc,
+		Store:  store,
+		Broker: broker,
+	}
+}
+
+func newRunID() string {
+	var b [6]byte
+	_, _ = rand.Read(b[:])
+	return fmt.Sprintf("run-%s-%s", time.Now().UTC().Format("20060102T150405Z"), hex.EncodeToString(b[:]))
+}
+
+func guestConfigJSON(cfg *pipeline.Config) string {
+	ws := cfg.Cluster.Workspace
+	if ws == "" {
+		ws = defaultWorkspace
+	}
+	payload := map[string]any{
+		"workspace_dir": ws,
+		"quiesce_cmds":  cfg.Cluster.QuiesceCmds,
+		"scrub_paths":   cfg.Cluster.ScrubPaths,
+	}
+	raw, _ := json.Marshal(payload)
+	return string(raw)
+}
+
+func hostServiceAddr(cfg *pipeline.Config) string {
+	if strings.TrimSpace(cfg.Cluster.HostServiceAddr) != "" {
+		return strings.TrimSpace(cfg.Cluster.HostServiceAddr)
+	}
+	return defaultHostServiceAddr
+}
+
+func guestServiceName(cfg *pipeline.Config) string {
+	if strings.TrimSpace(cfg.Cluster.GuestService) != "" {
+		return strings.TrimSpace(cfg.Cluster.GuestService)
+	}
+	return defaultGuestService
+}
+
+func buildDevice(netID, policy, hostAddr string) *machinepb.Device {
+	var nd *machinepb.NetDevice
+	switch policy {
+	case "allow-all":
+		nd = virtaxclient.FullEgressNetDevice("eth0", netID, "")
+	case "none":
+		nd = virtaxclient.ZeroEgressNetDevice("eth0", netID, "", "")
+	default: // "proxy-only"
+		nd = virtaxclient.ZeroEgressNetDevice("eth0", netID, "", hostAddr)
+	}
+	return &machinepb.Device{Kind: &machinepb.Device_Net{Net: nd}}
+}
+
+func buildEgressSpec(policy, hostAddr string) *machinepb.Egress {
+	switch policy {
+	case "allow-all":
+		return &machinepb.Egress{Egress: &machinepb.Egress_Everything{Everything: true}}
+	case "none":
+		return virtaxclient.ZeroEgressNetDevice("eth0", "", "", "").GetEgress()
+	default:
+		return virtaxclient.ZeroEgressNetDevice("eth0", "", "", hostAddr).GetEgress()
+	}
+}
+
+func (o *Orchestrator) waitGuestReady(ctx context.Context, machineID, svc string, timeout time.Duration) (*guestv1.StatusReply, error) {
+	deadline := time.Now().Add(timeout)
+	var lastErr error
+	for time.Now().Before(deadline) {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		var st guestv1.StatusReply
+		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		err := o.Virtax.CallGuestService(cctx, machineID, svc, "/kiln.guest.v1.Runner/Status", &guestv1.StatusRequest{}, &st)
+		cancel()
+		if err == nil {
+			return &st, nil
+		}
+		lastErr = err
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(150 * time.Millisecond):
+		}
+	}
+	return nil, fmt.Errorf("guest service %s on %s not ready after %s: %w", svc, machineID, timeout, lastErr)
+}
+
+func (o *Orchestrator) cleanupMachine(ctx context.Context, machineID, bootDiskID, netID string) {
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	if machineID != "" {
+		_, _ = o.Virtax.StopMachine(cctx, machineID, true, 0)
+		_, _ = o.Virtax.WaitMachineStopped(cctx, machineID, 20*time.Second)
+		_, _ = o.Virtax.RemoveMachine(cctx, machineID)
+	}
+	if bootDiskID != "" {
+		for i := 0; i < 10; i++ {
+			if err := o.Virtax.RemoveDisk(cctx, bootDiskID); err == nil {
+				break
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+	}
+	if netID != "" {
+		_ = o.Virtax.RemoveNetwork(cctx, netID)
+	}
+}
+
+func (o *Orchestrator) pointAlive(ctx context.Context, pointID string) bool {
+	if pointID == "" {
+		return false
+	}
+	p, err := o.Virtax.GetPoint(ctx, pointID)
+	if err != nil {
+		return false
+	}
+	return p.GetReady() && p.GetFailed() == ""
+}
+
+func tailString(b []byte, maxLen int) string {
+	s := strings.TrimSpace(string(b))
+	if len(s) <= maxLen {
+		return s
+	}
+	return s[len(s)-maxLen:]
+}
+
+func (o *Orchestrator) detectWorkerArch(ctx context.Context) *machinepb.Architecture {
+	nodes, err := o.Virtax.Nodes(ctx)
+	if err != nil || nodes == nil {
+		return nil
+	}
+	for _, m := range nodes.GetMembers() {
+		if m.GetNode().GetWorker() == nil {
+			continue
+		}
+		if has := m.GetHas(); has != nil {
+			a := has.GetArchitecture()
+			return &a
+		}
+	}
+	return nil
+}
+
+func (o *Orchestrator) computeStageKeys(workDir string, cfg *pipeline.Config) ([]string, error) {
+	memBytes, err := cfg.Cluster.MemoryBytes()
+	if err != nil {
+		return nil, err
+	}
+	cfgHashSum := sha256.Sum256([]byte(guestConfigJSON(cfg)))
+	cfgHash := hex.EncodeToString(cfgHashSum[:])
+
+	keys := make([]string, len(cfg.Stages))
+	parentKey := ""
+	for i, st := range cfg.Stages {
+		spec := dag.StageHashSpec{
+			ParentKey:       parentKey,
+			BaseImage:       cfg.Cluster.BaseImage,
+			StageName:       st.Name,
+			Command:         st.Command,
+			EnvKeys:         st.EnvKeys(),
+			CPUs:            cfg.Cluster.CPUs,
+			Memory:          fmt.Sprintf("%d", memBytes),
+			GuestConfigHash: cfgHash,
+		}
+		k, err := dag.ComputeMerkleKey(workDir, st.Inputs, spec)
+		if err != nil {
+			return nil, fmt.Errorf("hash stage %q: %w", st.Name, err)
+		}
+		keys[i] = k
+		parentKey = k
+	}
+	return keys, nil
+}
+
+// Run executes the full pipeline: Merkle prefix cache lookup, sequential miss stages
+// with capability-scoped host-service leases, point capture & pinning, parallel N-shard
+// CoW fan-out, VMM RSS/PSS measurement, failure-point freezing, and signed provenance collection.
+func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.RunReport, error) {
+	logf := opts.Logf
+	if logf == nil {
+		logf = func(string, ...any) {}
+	}
+	broker := opts.Broker
+	if broker == nil {
+		broker = o.Broker
+	}
+	procRoot := opts.ProcRoot
+	if procRoot == "" {
+		procRoot = "/proc"
+	}
+
+	cfg, err := pipeline.Load(opts.ConfigPath)
+	if err != nil {
+		return nil, err
+	}
+	if opts.ShardCount > 0 {
+		cfg.Shards.Count = opts.ShardCount
+	}
+	workDir := opts.WorkDir
+	if workDir == "" {
+		workDir = filepath.Dir(opts.ConfigPath)
+	}
+	memBytes, err := cfg.Cluster.MemoryBytes()
+	if err != nil {
+		return nil, err
+	}
+	guestSvc := guestServiceName(cfg)
+	hostAddr := hostServiceAddr(cfg)
+	guestCfg := guestConfigJSON(cfg)
+	workspace := cfg.Cluster.Workspace
+	if workspace == "" {
+		workspace = defaultWorkspace
+	}
+
+	runID := newRunID()
+	if opts.OnRunCreated != nil {
+		opts.OnRunCreated(runID)
+	}
+	runStart := time.Now()
+	report := &telemetry.RunReport{
+		RunID:     runID,
+		Project:   cfg.Project.Name,
+		Status:    "running",
+		StartedAt: runStart,
+		Metadata: map[string]string{
+			"base_image": cfg.Cluster.BaseImage,
+			"guest_svc":  guestSvc,
+			"host_addr":  hostAddr,
+		},
+	}
+
+	if o.Store != nil {
+		_ = o.Store.SaveRun(ctx, &dag.RunRecord{
+			RunID:        runID,
+			PipelineName: cfg.Project.Name,
+			Status:       "running",
+			StartedAt:    runStart.UnixMilli(),
+		})
+	}
+
+	// 1. Compute stage Merkle keys and resolve deepest valid cached Point.
+	keys, err := o.computeStageKeys(workDir, cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	hitCount := 0
+	var deepestNode *dag.DAGNode
+	if !opts.NoCache && o.Store != nil && len(keys) > 0 {
+		hitCount, deepestNode, err = o.Store.ResolvePrefix(ctx, keys, func(pid string) bool {
+			return o.pointAlive(ctx, pid)
+		})
+		if err != nil {
+			return nil, fmt.Errorf("resolve DAG prefix: %w", err)
+		}
+	}
+
+	currentPointID := ""
+	currentBootDiskID := ""
+	currentParentKey := ""
+	if deepestNode != nil {
+		currentPointID = deepestNode.PointID
+		currentBootDiskID = deepestNode.BootDiskID
+		currentParentKey = deepestNode.CacheKey
+		logf("[kiln] DAG cache hit prefix: %d/%d stages (deepest point=%s)", hitCount, len(cfg.Stages), currentPointID)
+	} else {
+		logf("[kiln] DAG cache miss: executing all %d stages from base image %s", len(cfg.Stages), cfg.Cluster.BaseImage)
+	}
+
+	// Record cache-hit stages
+	for i := 0; i < hitCount; i++ {
+		st := cfg.Stages[i]
+		var node *dag.DAGNode
+		if o.Store != nil {
+			node, _ = o.Store.GetNode(ctx, keys[i])
+			_ = o.Store.RecordHit(ctx, keys[i])
+		}
+		sr := telemetry.StageResult{
+			Name:      st.Name,
+			CacheKey:  keys[i],
+			CacheHit:  true,
+			Pinned:    st.Pin,
+			Status:    "hit",
+			StartedAt: time.Now(),
+			CompletedAt: time.Now(),
+		}
+		if node != nil {
+			sr.PointID = node.PointID
+			sr.DiskID = node.BootDiskID
+			sr.ParentKey = node.ParentKey
+		}
+		report.Stages = append(report.Stages, sr)
+	}
+
+	// Build workspace delta once if any stage misses
+	var deltaBytes []byte
+	var deltaSHA string
+	if hitCount < len(cfg.Stages) {
+		deltaBytes, deltaSHA, err = BuildDeltaArchive(workDir, opts.ExtraFiles)
+		if err != nil {
+			return nil, fmt.Errorf("build workspace delta: %w", err)
+		}
+	}
+
+	// 2. Execute missed sequential stages.
+	var baseDiskToReuse string
+	for i := hitCount; i < len(cfg.Stages); i++ {
+		st := cfg.Stages[i]
+		stageStart := time.Now()
+		logf("[kiln] stage %q (MISS) starting...", st.Name)
+
+		net, err := o.Virtax.CreateNetwork(ctx, fmt.Sprintf("kiln-%s-%s", runID, st.Name), map[string]string{
+			"kiln.run":   runID,
+			"kiln.stage": st.Name,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("create network for stage %s: %w", st.Name, err)
+		}
+
+		var bootDiskID string
+		var stageMachineID string
+		cleanupStage := func() {
+			if !opts.KeepVMs {
+				o.cleanupMachine(ctx, stageMachineID, bootDiskID, net.GetId())
+			}
+		}
+
+		if currentPointID != "" {
+			copied, err := o.Virtax.CopyDisk(ctx, currentBootDiskID, fmt.Sprintf("kiln-%s-%s-boot", runID, st.Name), map[string]string{"kiln.run": runID})
+			if err != nil {
+				cleanupStage()
+				return nil, fmt.Errorf("copy boot disk from point %s: %w", currentPointID, err)
+			}
+			bootDiskID = copied.GetId()
+			if _, err := o.Virtax.WaitDiskReady(ctx, bootDiskID, defaultReadyTimeout); err != nil {
+				cleanupStage()
+				return nil, fmt.Errorf("wait copied disk %s: %w", bootDiskID, err)
+			}
+			m, err := o.Virtax.CreateMachine(ctx, virtaxclient.CreateMachineOpts{
+				FromPoint:  currentPointID,
+				BootDiskID: bootDiskID,
+				Name:       fmt.Sprintf("kiln-%s-%s", runID, st.Name),
+				Labels:     map[string]string{"kiln.run": runID, "kiln.stage": st.Name},
+			})
+			if err != nil {
+				cleanupStage()
+				return nil, fmt.Errorf("fork stage %s from point %s: %w", st.Name, currentPointID, err)
+			}
+			stageMachineID = m.GetId()
+			if _, err := o.Virtax.WaitMachinePhase(ctx, stageMachineID, machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
+				cleanupStage()
+				return nil, fmt.Errorf("wait stage %s running: %w", st.Name, err)
+			}
+			if len(m.GetShape().GetDevices()) > 0 {
+				for _, dev := range m.GetShape().GetDevices() {
+					if nd := dev.GetNet(); nd != nil {
+						_, _ = o.Virtax.SetEgress(ctx, stageMachineID, nd.GetName(), buildEgressSpec(st.NetworkPolicy, hostAddr))
+					}
+				}
+			}
+		} else {
+			if baseDiskToReuse == "" {
+				arch := o.detectWorkerArch(ctx)
+				bd, err := o.Virtax.CreateDiskFromImage(ctx, cfg.Cluster.BaseImage, fmt.Sprintf("kiln-%s-base", runID), map[string]string{"kiln.run": runID}, arch)
+				if err != nil {
+					cleanupStage()
+					return nil, fmt.Errorf("create base disk from %s: %w", cfg.Cluster.BaseImage, err)
+				}
+				if _, err := o.Virtax.WaitDiskReady(ctx, bd.GetId(), defaultReadyTimeout); err != nil {
+					_ = o.Virtax.RemoveDisk(ctx, bd.GetId())
+					cleanupStage()
+					return nil, fmt.Errorf("wait base disk ready: %w", err)
+				}
+				baseDiskToReuse = bd.GetId()
+			}
+			copied, err := o.Virtax.CopyDisk(ctx, baseDiskToReuse, fmt.Sprintf("kiln-%s-%s-boot", runID, st.Name), map[string]string{"kiln.run": runID})
+			if err != nil {
+				cleanupStage()
+				return nil, fmt.Errorf("copy base disk: %w", err)
+			}
+			bootDiskID = copied.GetId()
+			if _, err := o.Virtax.WaitDiskReady(ctx, bootDiskID, defaultReadyTimeout); err != nil {
+				cleanupStage()
+				return nil, fmt.Errorf("wait boot disk %s: %w", bootDiskID, err)
+			}
+			m, err := o.Virtax.CreateMachine(ctx, virtaxclient.CreateMachineOpts{
+				FromOci:     bootDiskID,
+				CPUs:        uint32(cfg.Cluster.CPUs),
+				MemoryBytes: uint64(memBytes),
+				Command:     []string{"/bin/sh", "-c", "sleep 86400"},
+				Workdir:     workspace,
+				Services:    []virtaxclient.ServiceRef{{Name: guestSvc, Config: guestCfg}},
+				Devices:     []*machinepb.Device{buildDevice(net.GetId(), st.NetworkPolicy, hostAddr)},
+				Name:        fmt.Sprintf("kiln-%s-%s", runID, st.Name),
+				Labels:      map[string]string{"kiln.run": runID, "kiln.stage": st.Name},
+			})
+			if err != nil {
+				cleanupStage()
+				return nil, fmt.Errorf("create stage %s machine: %w", st.Name, err)
+			}
+			stageMachineID = m.GetId()
+			if _, err := o.Virtax.WaitMachinePhase(ctx, stageMachineID, machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
+				cleanupStage()
+				return nil, fmt.Errorf("wait stage %s running: %w", st.Name, err)
+			}
+		}
+
+		// Wait for kiln-guest service inside VM
+		if _, err := o.waitGuestReady(ctx, stageMachineID, guestSvc, 45*time.Second); err != nil {
+			cleanupStage()
+			return nil, err
+		}
+
+		// Grant phase-scoped lease bound strictly to this stage's machine_id
+		leasePhase := st.LeasePhase
+		if leasePhase == "" {
+			leasePhase = st.Name
+		}
+		if broker != nil {
+			if err := broker.GrantLease(ctx, LeaseRequest{
+				MachineID:        stageMachineID,
+				Phase:            leasePhase,
+				RunID:            runID,
+				AllowedUpstreams: cfg.Proxy.Upstreams,
+				AllowCASRead:     true,
+				AllowCASWrite:    true,
+				TTLSeconds:       600,
+			}); err != nil {
+				cleanupStage()
+				return nil, fmt.Errorf("grant lease for stage %s: %w", st.Name, err)
+			}
+		}
+
+		// Push workspace delta on first missed stage
+		if i == hitCount && len(deltaBytes) > 0 {
+			if _, err := PushDelta(ctx, o.Virtax, stageMachineID, guestSvc, fmt.Sprintf("%s-%s", runID, st.Name), workspace, false, deltaBytes, deltaSHA); err != nil {
+				if broker != nil {
+					_ = broker.RevokeLease(ctx, stageMachineID)
+				}
+				cleanupStage()
+				return nil, err
+			}
+		}
+
+		// Execute stage step via kiln-guest RunStep
+		stepEnv := make(map[string]string, len(st.Env)+len(opts.InjectEnv)+2)
+		stepEnv["KILN_RUN_ID"] = runID
+		stepEnv["KILN_STAGE"] = st.Name
+		stepEnv["KILN_BROKER_URL"] = "http://" + hostAddr
+		for k, v := range st.Env {
+			stepEnv[k] = v
+		}
+		for k, v := range opts.InjectEnv {
+			stepEnv[k] = v
+		}
+
+		var stepResp guestv1.RunStepReply
+		err = o.Virtax.CallGuestService(ctx, stageMachineID, guestSvc, "/kiln.guest.v1.Runner/RunStep", &guestv1.RunStepRequest{
+			StepId:     st.Name,
+			Shell:      st.Command,
+			Cwd:        workspace,
+			Env:        stepEnv,
+			TimeoutSec: defaultExecTimeoutSec,
+		}, &stepResp)
+
+		// Immediately revoke build/deps lease before capturing Point!
+		if broker != nil {
+			_ = broker.RevokeLease(ctx, stageMachineID)
+		}
+
+		if err != nil {
+			cleanupStage()
+			return nil, fmt.Errorf("RunStep stage %s: %w", st.Name, err)
+		}
+		if stepResp.GetExitCode() != 0 {
+			cleanupStage()
+			report.Status = "failed"
+			report.CompletedAt = time.Now()
+			report.TotalDurationMS = float64(time.Since(runStart).Milliseconds())
+			return report, fmt.Errorf("stage %s failed (exit %d): %s\n%s", st.Name, stepResp.GetExitCode(), string(stepResp.GetStdout()), string(stepResp.GetStderr()))
+		}
+
+		// Capture Point (triggers kiln-guest HOOK_BEFORE_CAPTURE automatically!)
+		var ptID string
+		var ptBootDiskID string
+		if st.Cache || i == len(cfg.Stages)-1 {
+			pt, err := o.Virtax.CaptureMachine(ctx, stageMachineID, fmt.Sprintf("kiln-%s-%s", st.Name, keys[i][:12]), map[string]string{
+				"kiln.run":   runID,
+				"kiln.stage": st.Name,
+				"kiln.key":   keys[i],
+			}, []string{"kiln-cache"})
+			if err != nil {
+				cleanupStage()
+				return nil, fmt.Errorf("capture point for stage %s: %w", st.Name, err)
+			}
+			ptID = pt.GetId()
+			pt, err = o.Virtax.WaitPointReady(ctx, ptID, defaultReadyTimeout)
+			if err != nil {
+				cleanupStage()
+				return nil, fmt.Errorf("wait point %s ready: %w", ptID, err)
+			}
+			for _, pd := range pt.GetDisks() {
+				if pd.GetName() == "boot" || ptBootDiskID == "" {
+					ptBootDiskID = pd.GetDisk()
+				}
+			}
+			if st.Pin {
+				_, _ = o.Virtax.PinPoint(ctx, ptID, nil)
+			}
+			if o.Store != nil {
+				_ = o.Store.UpsertNode(ctx, &dag.DAGNode{
+					CacheKey:   keys[i],
+					StageName:  st.Name,
+					ParentKey:  currentParentKey,
+					PointID:    ptID,
+					BootDiskID: ptBootDiskID,
+					Pinned:     st.Pin,
+					RunID:      runID,
+					ShardIdx:   -1,
+					CreatedAt:  time.Now().UnixMilli(),
+					LastUsedAt: time.Now().UnixMilli(),
+				})
+			}
+			currentPointID = ptID
+			currentBootDiskID = ptBootDiskID
+			currentParentKey = keys[i]
+		}
+
+		stageDur := float64(time.Since(stageStart).Milliseconds())
+		report.Stages = append(report.Stages, telemetry.StageResult{
+			Name:        st.Name,
+			CacheKey:    keys[i],
+			ParentKey:   currentParentKey,
+			PointID:     ptID,
+			DiskID:      ptBootDiskID,
+			CacheHit:    false,
+			Pinned:      st.Pin,
+			DurationMS:  stageDur,
+			StartedAt:   stageStart,
+			CompletedAt: time.Now(),
+			ExitCode:    0,
+			Status:      "ok",
+		})
+		logf("[kiln] stage %q complete in %.0f ms (point=%s)", st.Name, stageDur, ptID)
+		cleanupStage()
+	}
+
+	if baseDiskToReuse != "" {
+		_ = o.Virtax.RemoveDisk(context.WithoutCancel(ctx), baseDiskToReuse)
+	}
+
+	// 3. Parallel N-shard fork fan-out from the post-build Point.
+	if !opts.SkipShards && cfg.Shards.Count > 0 && currentPointID != "" {
+		specs := cfg.PartitionShards()
+		logf("[kiln] forking %d isolated shards simultaneously from point %s...", len(specs), currentPointID)
+
+		active := make([]ActiveShard, len(specs))
+		shardResults := make([]telemetry.ShardResult, len(specs))
+		forkPhaseStart := time.Now()
+
+		// Fork all shards in parallel!
+		var bootWG sync.WaitGroup
+		bootErrs := make([]error, len(specs))
+		for idx, spec := range specs {
+			bootWG.Add(1)
+			go func(idx int, spec pipeline.ShardSpec) {
+				defer bootWG.Done()
+				t0 := time.Now()
+				net, err := o.Virtax.CreateNetwork(ctx, fmt.Sprintf("kiln-%s-s%d", runID, spec.Index), map[string]string{
+					"kiln.run":   runID,
+					"kiln.shard": fmt.Sprintf("%d", spec.Index),
+				})
+				if err != nil {
+					bootErrs[idx] = fmt.Errorf("shard %d network: %w", spec.Index, err)
+					return
+				}
+				copied, err := o.Virtax.CopyDisk(ctx, currentBootDiskID, fmt.Sprintf("kiln-%s-s%d-boot", runID, spec.Index), map[string]string{"kiln.run": runID})
+				if err != nil {
+					_ = o.Virtax.RemoveNetwork(context.WithoutCancel(ctx), net.GetId())
+					bootErrs[idx] = fmt.Errorf("shard %d copy disk: %w", spec.Index, err)
+					return
+				}
+				if _, err := o.Virtax.WaitDiskReady(ctx, copied.GetId(), defaultReadyTimeout); err != nil {
+					o.cleanupMachine(ctx, "", copied.GetId(), net.GetId())
+					bootErrs[idx] = fmt.Errorf("shard %d wait disk: %w", spec.Index, err)
+					return
+				}
+				m, err := o.Virtax.CreateMachine(ctx, virtaxclient.CreateMachineOpts{
+					FromPoint:  currentPointID,
+					BootDiskID: copied.GetId(),
+					Name:       fmt.Sprintf("kiln-%s-s%d", runID, spec.Index),
+					Labels: map[string]string{
+						"kiln.run":   runID,
+						"kiln.shard": fmt.Sprintf("%d", spec.Index),
+					},
+				})
+				if err != nil {
+					o.cleanupMachine(ctx, "", copied.GetId(), net.GetId())
+					bootErrs[idx] = fmt.Errorf("shard %d fork machine: %w", spec.Index, err)
+					return
+				}
+				if _, err := o.Virtax.WaitMachinePhase(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
+					o.cleanupMachine(ctx, m.GetId(), copied.GetId(), net.GetId())
+					bootErrs[idx] = fmt.Errorf("shard %d wait running: %w", spec.Index, err)
+					return
+				}
+				// Re-enforce zero-egress on every forked shard!
+				for _, dev := range m.GetShape().GetDevices() {
+					if nd := dev.GetNet(); nd != nil {
+						_, _ = o.Virtax.SetEgress(ctx, m.GetId(), nd.GetName(), buildEgressSpec(spec.NetworkPolicy, hostAddr))
+					}
+				}
+				st, err := o.waitGuestReady(ctx, m.GetId(), guestSvc, 45*time.Second)
+				if err != nil {
+					o.cleanupMachine(ctx, m.GetId(), copied.GetId(), net.GetId())
+					bootErrs[idx] = fmt.Errorf("shard %d guest ready: %w", spec.Index, err)
+					return
+				}
+				// Test shards receive read-only CAS lease ONLY (no upstream secret proxy, no CAS write!)
+				if broker != nil {
+					_ = broker.GrantLease(ctx, LeaseRequest{
+						MachineID:        m.GetId(),
+						Phase:            spec.LeasePhase,
+						RunID:            runID,
+						AllowedUpstreams: nil,
+						AllowCASRead:     true,
+						AllowCASWrite:    false,
+						TTLSeconds:       300,
+					})
+				}
+				forkMS := float64(time.Since(t0).Milliseconds())
+				active[idx] = ActiveShard{
+					Index:      spec.Index,
+					MachineID:  m.GetId(),
+					NetworkID:  net.GetId(),
+					BootDiskID: copied.GetId(),
+					Status:     st,
+				}
+				shardResults[idx] = telemetry.ShardResult{
+					Index:         spec.Index,
+					MachineID:     m.GetId(),
+					OffsetMS:      float64(time.Since(forkPhaseStart).Milliseconds()),
+					ForkLatencyMS: forkMS,
+					Status:        "running",
+				}
+			}(idx, spec)
+		}
+		bootWG.Wait()
+
+		// Ensure cleanup of all booted shards at the end of phase 3
+		defer func() {
+			if opts.KeepVMs {
+				return
+			}
+			var cwg sync.WaitGroup
+			for _, a := range active {
+				if a.MachineID == "" {
+					continue
+				}
+				cwg.Add(1)
+				go func(a ActiveShard) {
+					defer cwg.Done()
+					if broker != nil {
+						_ = broker.RevokeLease(context.WithoutCancel(ctx), a.MachineID)
+					}
+					o.cleanupMachine(ctx, a.MachineID, a.BootDiskID, a.NetworkID)
+				}(a)
+			}
+			cwg.Wait()
+		}()
+
+		for _, berr := range bootErrs {
+			if berr != nil {
+				report.Status = "failed"
+				return report, berr
+			}
+		}
+
+		// Measure REAL CoW memory dedup across all simultaneously running virtax-vmm processes!
+		mids := make([]string, 0, len(active))
+		for _, a := range active {
+			mids = append(mids, a.MachineID)
+		}
+		if cow, cowErr := telemetry.CollectVirtaxVMMs(procRoot, mids); cowErr == nil && cow.ShardCount > 0 {
+			report.CoW = &cow
+			byMid := make(map[string]telemetry.MemorySample, len(cow.Samples))
+			for _, sm := range cow.Samples {
+				byMid[sm.MachineID] = sm
+			}
+			for i := range shardResults {
+				if sm, ok := byMid[shardResults[i].MachineID]; ok {
+					shardResults[i].RSSKB = sm.RSSKB
+					shardResults[i].PSSKB = sm.PSSKB
+				}
+			}
+			logf("[kiln] CoW memory (%d live VMMs): RSS=%.1f MiB PSS=%.1f MiB (%.2fx dedup, %.1f MiB saved)",
+				cow.ShardCount, float64(cow.TotalRSSKB)/1024.0, float64(cow.TotalPSSKB)/1024.0, cow.DedupRatio, float64(cow.SavedKB)/1024.0)
+		} else if cowErr != nil {
+			logf("[kiln] note: CoW smaps_rollup unavailable (%v)", cowErr)
+		}
+
+		if opts.AfterShardsRunning != nil {
+			if err := opts.AfterShardsRunning(ctx, active); err != nil {
+				return report, fmt.Errorf("after-shards hook: %w", err)
+			}
+		}
+
+		// Execute all shard test commands in parallel!
+		var runWG sync.WaitGroup
+		anyFailed := false
+		var failMu sync.Mutex
+		for idx, spec := range specs {
+			runWG.Add(1)
+			go func(idx int, spec pipeline.ShardSpec) {
+				defer runWG.Done()
+				a := active[idx]
+				t0 := time.Now()
+				env := make(map[string]string, len(spec.Env)+len(opts.ShardEnv)+2)
+				env["KILN_RUN_ID"] = runID
+				env["KILN_BROKER_URL"] = "http://" + hostAddr
+				for k, v := range spec.Env {
+					env[k] = v
+				}
+				for k, v := range opts.ShardEnv {
+					env[k] = v
+				}
+				var stepResp guestv1.RunStepReply
+				err := o.Virtax.CallGuestService(ctx, a.MachineID, guestSvc, "/kiln.guest.v1.Runner/RunStep", &guestv1.RunStepRequest{
+					StepId:     fmt.Sprintf("shard-%d", spec.Index),
+					Shell:      spec.Command,
+					Cwd:        workspace,
+					Env:        env,
+					TimeoutSec: defaultExecTimeoutSec,
+				}, &stepResp)
+				execMS := time.Since(t0).Milliseconds()
+				shardResults[idx].DurationMS = float64(execMS)
+				if err != nil {
+					shardResults[idx].Status = "error"
+					shardResults[idx].ExitCode = -1
+					shardResults[idx].Error = err.Error()
+					failMu.Lock()
+					anyFailed = true
+					failMu.Unlock()
+					return
+				}
+				shardResults[idx].ExitCode = int(stepResp.GetExitCode())
+				if stepResp.GetExitCode() == 0 {
+					shardResults[idx].Status = "passed"
+				} else {
+					shardResults[idx].Status = "failed"
+					shardResults[idx].Error = tailString(append(stepResp.GetStdout(), stepResp.GetStderr()...), 1024)
+					failMu.Lock()
+					anyFailed = true
+					failMu.Unlock()
+					// Freeze live failing shard as an immutable Virtax Point!
+					if cfg.Shards.FreezeOnFailure {
+						fp, fpErr := o.Virtax.CaptureMachine(ctx, a.MachineID, fmt.Sprintf("kiln-fail-%s-s%d", runID, spec.Index), map[string]string{
+							"kiln.run":     runID,
+							"kiln.shard":   fmt.Sprintf("%d", spec.Index),
+							"kiln.failure": "true",
+						}, []string{"kiln-failure"})
+						if fpErr == nil {
+							fp, fpErr = o.Virtax.WaitPointReady(ctx, fp.GetId(), defaultReadyTimeout)
+							if fpErr == nil {
+								var fpDisk string
+								for _, pd := range fp.GetDisks() {
+									if pd.GetName() == "boot" || fpDisk == "" {
+										fpDisk = pd.GetDisk()
+									}
+								}
+								shardResults[idx].PointID = fp.GetId()
+								shardResults[idx].Frozen = true
+								shardResults[idx].AttachCmd = fmt.Sprintf("kiln attach %s --shard %d", runID, spec.Index)
+								if o.Store != nil {
+									_ = o.Store.UpsertNode(ctx, &dag.DAGNode{
+										CacheKey:   fmt.Sprintf("fail:%s:%d", runID, spec.Index),
+										StageName:  fmt.Sprintf("fail-shard-%d", spec.Index),
+										ParentKey:  currentParentKey,
+										PointID:    fp.GetId(),
+										BootDiskID: fpDisk,
+										IsFailure:  true,
+										RunID:      runID,
+										ShardIdx:   spec.Index,
+										CreatedAt:  time.Now().UnixMilli(),
+										LastUsedAt: time.Now().UnixMilli(),
+									})
+								}
+								logf("[kiln] FROZE failing shard %d -> point %s (attach: kiln attach %s --shard %d)",
+									spec.Index, fp.GetId(), runID, spec.Index)
+							}
+						}
+					}
+				}
+				if o.Store != nil {
+					var fpDisk string
+					if shardResults[idx].PointID != "" {
+						if p, perr := o.Virtax.GetPoint(ctx, shardResults[idx].PointID); perr == nil {
+							for _, pd := range p.GetDisks() {
+								if pd.GetName() == "boot" || fpDisk == "" {
+									fpDisk = pd.GetDisk()
+								}
+							}
+						}
+					}
+					_ = o.Store.SaveShard(ctx, &dag.ShardRecord{
+						RunID:             runID,
+						ShardIdx:          spec.Index,
+						MachineID:         a.MachineID,
+						Status:            shardResults[idx].Status,
+						ExitCode:          shardResults[idx].ExitCode,
+						ForkMS:            int64(shardResults[idx].ForkLatencyMS),
+						ExecMS:            execMS,
+						FailurePointID:    shardResults[idx].PointID,
+						FailureBootDiskID: fpDisk,
+						ShardNonce:        stepResp.GetShardNonceHex(),
+						StdoutTail:        tailString(append(stepResp.GetStdout(), stepResp.GetStderr()...), 2048),
+					})
+				}
+			}(idx, spec)
+		}
+		runWG.Wait()
+		report.Shards = shardResults
+		if anyFailed {
+			report.Status = "failed"
+		} else {
+			report.Status = "passed"
+		}
+	} else {
+		report.Status = "passed"
+	}
+
+	// 4. Collect HMAC-signed provenance from kiln-host
+	if broker != nil {
+		if prov, err := broker.GetProvenance(ctx, runID); err == nil && prov != nil {
+			for _, pe := range prov.Entries {
+				ts, _ := time.Parse(time.RFC3339Nano, pe.Timestamp)
+				te := telemetry.ProvenanceEntry{
+					Seq:              pe.Seq,
+					RunID:            pe.RunID,
+					Timestamp:        ts,
+					Method:           pe.Method,
+					Target:           pe.Path,
+					StatusCode:       pe.Status,
+					Decision:         "ALLOW",
+					CacheStatus:      pe.CacheStatus,
+					Reason:           pe.Reason,
+					BytesTransferred: pe.Bytes,
+					PrevHMAC:         pe.PrevHash,
+					HMAC:             pe.EntryHash,
+				}
+				if pe.Status >= 400 {
+					te.Decision = "DENY"
+				}
+				report.Provenance = append(report.Provenance, te)
+				if o.Store != nil {
+					raw, _ := json.Marshal(pe)
+					_ = o.Store.SaveProvenance(ctx, &dag.ProvenanceRef{
+						RunID:     runID,
+						Seq:       pe.Seq,
+						EntryJSON: string(raw),
+					})
+				}
+			}
+		}
+	}
+
+	report.CompletedAt = time.Now()
+	report.TotalDurationMS = float64(time.Since(runStart).Milliseconds())
+	if o.Store != nil {
+		sumRaw, _ := json.Marshal(report)
+		_ = o.Store.UpdateRun(ctx, &dag.RunRecord{
+			RunID:        runID,
+			PipelineName: cfg.Project.Name,
+			Status:       report.Status,
+			StartedAt:    runStart.UnixMilli(),
+			FinishedAt:   report.CompletedAt.UnixMilli(),
+			SummaryJSON:  string(sumRaw),
+		})
+	}
+	sort.Slice(report.Shards, func(i, j int) bool { return report.Shards[i].Index < report.Shards[j].Index })
+	return report, nil
+}

@@ -1,0 +1,24 @@
+# Secrets and Virtax installer state
+.virtax-state/
+*.pem
+*.key
+.env
+*.secret
+
+# Build outputs
+bin/
+dist/
+*.tar
+*.tar.gz
+*.img
+
+# Local runtime state
+.kiln/
+*.db
+*.db-wal
+*.db-shm
+tmp/
+/kiln
+/kiln-host
+/kiln-guest
+/demo/*.tmp.*

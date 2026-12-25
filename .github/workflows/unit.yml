@@ -1,0 +1,52 @@
+name: Unit Tests & Cross-Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: true
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test with race detector
+        run: go test -race -count=1 ./...
+
+      - name: Build static linux/amd64 binaries
+        run: |
+          mkdir -p dist/amd64
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/amd64/kiln ./cmd/kiln
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/amd64/kiln-host ./cmd/kiln-host
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/amd64/kiln-guest ./cmd/kiln-guest
+          file dist/amd64/*
+
+      - name: Build static linux/arm64 binaries
+        run: |
+          mkdir -p dist/arm64
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/arm64/kiln ./cmd/kiln
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/arm64/kiln-host ./cmd/kiln-host
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/arm64/kiln-guest ./cmd/kiln-guest
+          file dist/arm64/*
+
+      - name: Build example inventorysvc (static)
+        run: |
+          cd examples/stateful-service-ci/app
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../../../dist/amd64/inventorysvc .
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../../../dist/arm64/inventorysvc .
+
+      - name: Verify README metrics match results/*.json
+        run: python3 scripts/generate-results-table.py --check

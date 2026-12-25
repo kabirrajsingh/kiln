@@ -1,0 +1,32 @@
+vmType: "vz"
+arch: "aarch64"
+cpus: 6
+memory: "8GiB"
+disk: "110GiB"
+
+nestedVirtualization: true
+
+images:
+  - location: "https://cloud-images.ubuntu.com/releases/resolute/release-20261129/ubuntu-26.04-server-cloudimg-arm64.img"
+    arch: "aarch64"
+    digest: "sha256:acb311a9343b123eab094ffd2bc21ba29dea96a39d40f24f0aff3feef1492a89"
+  - location: "https://cloud-images.ubuntu.com/releases/resolute/release/ubuntu-26.04-server-cloudimg-arm64.img"
+    arch: "aarch64"
+
+mounts:
+  - location: "/Users/kabirrajsingh/Developer/kiln"
+    mountPoint: "/workspace/kiln"
+    writable: true
+
+param:
+  internal_netplanOptional: "true"
+
+provision:
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -euxo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -qq
+      apt-get install -y -qq jq curl ca-certificates sqlite3 openssh-server git build-essential protobuf-compiler
+      systemctl enable --now ssh

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiln · Systems Telemetry Console</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <rect x="2" y="2" width="20" height="20" rx="5" class="mark-box"></rect>
+        <path d="M7 15.5L12 6.5L17 15.5H7Z" class="mark-flame"></path>
+        <circle cx="12" cy="13.5" r="1.6" class="mark-core"></circle>
+      </svg>
+      <div class="brand-copy">
+        <span class="brand-title">KILN</span>
+        <span class="brand-sub">CoW MicroVM CI · Point Merkle Console</span>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="status-pill" id="live-pill">
+        <span class="status-dot" id="live-dot"></span>
+        <span id="live-label">SYNCING</span>
+      </div>
+
+      <label class="control-group" for="run-select">
+        <span class="control-label">RUN</span>
+        <select id="run-select" class="select-input" aria-label="Select run"></select>
+      </label>
+
+      <button type="button" id="autorefresh-btn" class="btn btn-ghost" aria-pressed="true">
+        AUTO 5s
+      </button>
+      <button type="button" id="refresh-btn" class="btn btn-primary">
+        REFRESH
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="error-banner" class="error-banner hidden" role="alert"></div>
+
+    <!-- KPI Strip -->
+    <section class="kpi-grid" aria-label="Summary metrics">
+      <article class="kpi-card">
+        <div class="kpi-label">POINT MERKLE DAG</div>
+        <div class="kpi-value mono" id="kpi-dag-count">—</div>
+        <div class="kpi-meta mono" id="kpi-dag-meta">0 pinned · 0 hits</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">FORK SPEEDUP</div>
+        <div class="kpi-value mono accent-emerald" id="kpi-speedup">—</div>
+        <div class="kpi-meta mono" id="kpi-speedup-meta">waiting for run</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">CoW DEDUP RATIO</div>
+        <div class="kpi-value mono accent-sky" id="kpi-cow-ratio">—</div>
+        <div class="kpi-meta mono" id="kpi-cow-meta">no smaps sample</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">EGRESS PROVENANCE</div>
+        <div class="kpi-value mono" id="kpi-prov-count">—</div>
+        <div class="kpi-meta mono" id="kpi-prov-meta">0 allowed · 0 denied</div>
+      </article>
+    </section>
+
+    <!-- Row 1: Interactive Point Merkle DAG -->
+    <section class="panel" aria-labelledby="dag-title">
+      <div class="panel-header">
+        <div>
+          <h2 id="dag-title" class="panel-title">Point Merkle DAG</h2>
+          <p class="panel-subtitle">Content-addressed VM snapshot lineage · hover or focus any node for full key &amp; disk metadata</p>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch swatch-emerald"></span>HIT / OK</span>
+          <span class="legend-item"><span class="swatch swatch-amber"></span>PINNED / MISS</span>
+          <span class="legend-item"><span class="swatch swatch-rose"></span>FAIL</span>
+        </div>
+      </div>
+
+      <div class="dag-stage" id="dag-stage">
+        <svg id="dag-svg" class="dag-svg" role="img" aria-label="Point Merkle DAG visualization"></svg>
+        <div id="dag-empty" class="empty-state hidden">No DAG nodes reported yet.</div>
+        <div id="dag-tooltip" class="dag-tooltip hidden" role="tooltip"></div>
+      </div>
+    </section>
+
+    <!-- Row 2: Parallel Shard Fork Waterfall & CoW Memory Chart -->
+    <section class="two-col">
+      <article class="panel" aria-labelledby="waterfall-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="waterfall-title" class="panel-title">Parallel Shard Fork Waterfall</h2>
+            <p class="panel-subtitle">Sequential cold baseline vs. single build &amp; simultaneous N-shard fork</p>
+          </div>
+          <span id="waterfall-badge" class="badge badge-neutral mono">—</span>
+        </div>
+        <div class="chart-stage" id="waterfall-stage">
+          <svg id="waterfall-svg" class="chart-svg" role="img" aria-label="Parallel shard fork waterfall chart"></svg>
+          <div id="waterfall-empty" class="empty-state hidden">No run timeline data available.</div>
+        </div>
+      </article>
+
+      <article class="panel" aria-labelledby="cow-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="cow-title" class="panel-title">CoW Memory Deduplication</h2>
+            <p class="panel-subtitle">Aggregate RSS vs. PSS from Linux /proc/&lt;pid&gt;/smaps_rollup</p>
+          </div>
+          <span id="cow-badge" class="badge badge-sky mono">—</span>
+        </div>
+        <div class="chart-stage" id="cow-stage">
+          <svg id="cow-svg" class="chart-svg" role="img" aria-label="CoW memory deduplication bar chart"></svg>
+          <div id="cow-stats" class="cow-stats"></div>
+          <div id="cow-empty" class="empty-state hidden">No CoW memory telemetry available.</div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Row 3: Frozen Failure-Point Debugger Card -->
+    <section class="panel" id="debugger-panel" aria-labelledby="debugger-title">
+      <div class="panel-header">
+        <div>
+          <h2 id="debugger-title" class="panel-title">Frozen Failure-Point Debugger</h2>
+          <p class="panel-subtitle">Inspect live preserved VM state on failed shards without rerunning upstream stages</p>
+        </div>
+        <span id="debugger-badge" class="badge badge-emerald mono">ALL HEALTHY</span>
+      </div>
+      <div id="debugger-body" class="debugger-body"></div>
+    </section>
+
+    <!-- Row 4: Hermetic Egress & Fork-Security Provenance Table -->
+    <section class="panel" aria-labelledby="prov-title">
+      <div class="panel-header prov-header">
+        <div>
+          <div class="title-row">
+            <h2 id="prov-title" class="panel-title">Hermetic Egress &amp; Fork-Security Provenance</h2>
+            <span id="hmac-badge" class="badge badge-neutral mono">HMAC UNVERIFIED</span>
+          </div>
+          <p class="panel-subtitle">Append-only proxy audit trail verifying CAS isolation and fork-lease enforcement</p>
+        </div>
+
+        <div class="filter-group" role="group" aria-label="Filter provenance entries">
+          <button type="button" class="filter-btn active" data-filter="ALL" id="filter-all">ALL (0)</button>
+          <button type="button" class="filter-btn" data-filter="ALLOWED" id="filter-allowed">ALLOWED (0)</button>
+          <button type="button" class="filter-btn" data-filter="DENIED" id="filter-denied">DENIED (0)</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>TIME</th>
+              <th>SHARD</th>
+              <th>METHOD</th>
+              <th>TARGET</th>
+              <th>VERDICT</th>
+              <th>DETAIL / HMAC</th>
+            </tr>
+          </thead>
+          <tbody id="prov-tbody"></tbody>
+        </table>
+        <div id="prov-empty" class="empty-state hidden">No provenance entries match this filter.</div>
+      </div>
+    </section>
+
+    <!-- Row 5: Collapsible Results JSON Inspector -->
+    <section class="panel">
+      <details id="results-details" class="results-details">
+        <summary class="results-summary">
+          <span class="panel-title">Raw Benchmark &amp; Report Artifacts</span>
+          <span class="badge badge-neutral mono" id="results-count">0 files</span>
+        </summary>
+        <div id="results-container" class="results-container"></div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="footer mono">
+    <span>kiln observability console · zero-dependency embedded telemetry ui</span>
+    <span id="last-updated">last sync: —</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

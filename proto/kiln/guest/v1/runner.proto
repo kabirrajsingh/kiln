@@ -1,0 +1,132 @@
+syntax = "proto3";
+
+package kiln.guest.v1;
+
+option go_package = "github.com/kabirrajsingh/kiln/gen/kiln/guest/v1;guestv1";
+
+// Runner is served by the kiln-guest native Virtax guest service inside every
+// oci microVM over the Unix socket named by virtax-init.
+//
+// All RPCs are intentionally unary so they are 100% compatible with both
+// Virtax Control API Inside/Call and worker Hosted/Call framed byte streams.
+service Runner {
+  // Status returns live identity, hook execution audit trail, entropy state,
+  // and resource metrics from inside the microVM.
+  rpc Status(StatusRequest) returns (StatusReply);
+
+  // ApplyDelta receives one zstd-compressed tar chunk and extracts atomically
+  // once the final chunk arrives. Splitting payloads >2 MiB across sequential
+  // unary calls avoids Virtax's 4 MiB framing edge cases.
+  rpc ApplyDelta(ApplyDeltaRequest) returns (ApplyDeltaReply);
+
+  // RunStep executes a build/test command with stdout/stderr capture, timeout,
+  // and real POSIX rusage metrics.
+  rpc RunStep(RunStepRequest) returns (RunStepReply);
+
+  // CollectArtifacts tars + zstd-compresses requested glob paths with SHA-256 manifest.
+  rpc CollectArtifacts(CollectArtifactsRequest) returns (CollectArtifactsReply);
+
+  // Quiesce runs the same pre-capture flush + scratch scrub triggered by
+  // virtax.init.Guest/Hook(HOOK_BEFORE_CAPTURE), useful for testing and manual snapshots.
+  rpc Quiesce(QuiesceRequest) returns (QuiesceReply);
+}
+
+message HookEvent {
+  string moment = 1;
+  int64 timestamp_unix_ms = 2;
+  int64 duration_ms = 3;
+  string detail = 4;
+  bool ok = 5;
+}
+
+message StatusRequest {}
+
+message StatusReply {
+  string machine_id = 1;
+  string hostname = 2;
+  string shard_nonce_hex = 3;
+  uint64 fork_generation = 4;
+  bool entropy_stirred = 5;
+  string workspace_dir = 6;
+  string config_json = 7;
+  repeated HookEvent hook_events = 8;
+  uint64 mem_rss_kb = 9;
+  int32 pid = 10;
+  int64 uptime_ms = 11;
+  repeated string scrubbed_paths = 12;
+  string boot_id = 13;
+}
+
+message ApplyDeltaRequest {
+  string transfer_id = 1;
+  uint32 chunk_index = 2;
+  uint32 total_chunks = 3;
+  string target_dir = 4;
+  bool reset_dir = 5;
+  string expected_sha256 = 6;
+  bytes data = 7;
+}
+
+message ApplyDeltaReply {
+  bool complete = 1;
+  uint32 received_chunks = 2;
+  uint64 bytes_written = 3;
+  uint32 files_extracted = 4;
+  string actual_sha256 = 5;
+}
+
+message RunStepRequest {
+  string step_id = 1;
+  repeated string command = 2;
+  string shell = 3;
+  string cwd = 4;
+  map<string, string> env = 5;
+  uint32 timeout_sec = 6;
+  uint32 max_output_bytes = 7;
+}
+
+message RunStepReply {
+  string step_id = 1;
+  int32 exit_code = 2;
+  bool timed_out = 3;
+  bytes stdout = 4;
+  bytes stderr = 5;
+  bool stdout_truncated = 6;
+  bool stderr_truncated = 7;
+  int64 duration_ms = 8;
+  int64 user_ms = 9;
+  int64 sys_ms = 10;
+  int64 max_rss_kb = 11;
+  string machine_id = 12;
+  string shard_nonce_hex = 13;
+}
+
+message CollectArtifactsRequest {
+  string base_dir = 1;
+  repeated string globs = 2;
+  uint32 max_bytes = 3;
+}
+
+message ArtifactEntry {
+  string path = 1;
+  uint64 size = 2;
+  string sha256 = 3;
+}
+
+message CollectArtifactsReply {
+  repeated ArtifactEntry entries = 1;
+  bytes zstd_tar = 2;
+  string archive_sha256 = 3;
+}
+
+message QuiesceRequest {
+  repeated string extra_commands = 1;
+  repeated string extra_scrub_paths = 2;
+}
+
+message QuiesceReply {
+  bool ok = 1;
+  int64 duration_ms = 2;
+  repeated string command_results = 3;
+  repeated string scrubbed_paths = 4;
+}

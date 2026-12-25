@@ -1,0 +1,73 @@
+name: Live E2E Proofs on Real Virtax v0.1.20 (x86_64 KVM)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VIRTAX_VERSION: "0.1.20"
+
+jobs:
+  live-proofs:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: true
+
+      - name: Host hardware & KVM info
+        run: |
+          . /etc/os-release
+          echo "$PRETTY_NAME | $(uname -m) | $(uname -r)"
+          lscpu | grep -E '^(Model name|CPU\(s\)|Hypervisor)' || true
+          free -h | head -n 2
+          df -h /
+          ls -l /dev/kvm
+
+      - name: Install utilities
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq jq curl sqlite3 file openssh-server
+          sudo systemctl enable --now ssh || true
+
+      - name: Bootstrap Virtax v0.1.20 single-node cluster
+        run: bash scripts/bootstrap-virtax-one.sh
+
+      - name: Run all 5 live Kiln proof suites
+        run: |
+          source "$HOME/virtax-one/virtax.env"
+          export KILN_RESULTS_DIR="$GITHUB_WORKSPACE/results-ci-x86_64"
+          mkdir -p "$KILN_RESULTS_DIR"
+          sudo -E env "PATH=$PATH" "HOME=$HOME" \
+            "VIRTAX_API=$VIRTAX_API" \
+            "VIRTAX_API_KEY=$VIRTAX_API_KEY" \
+            "VIRTAX_PRIMARY_IP=$VIRTAX_PRIMARY_IP" \
+            "VIRTAX_PRIMARY_NIC=$VIRTAX_PRIMARY_NIC" \
+            "VIRTAX_REGISTRY=$VIRTAX_REGISTRY" \
+            "VIRTAX_WORK_DIR=$VIRTAX_WORK_DIR" \
+            "KILN_RESULTS_DIR=$KILN_RESULTS_DIR" \
+            bash scripts/live-prove.sh
+
+      - name: Upload live proof results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kiln-live-proofs-x86_64
+          path: |
+            results-ci-x86_64/
+            /tmp/kiln-live-*.log
+          if-no-files-found: warn

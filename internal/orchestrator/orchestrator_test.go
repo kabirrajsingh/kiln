@@ -1,0 +1,66 @@
+package orchestrator
+
+import (
+	"context"
+	"testing"
+
+	"github.com/kabirrajsingh/kiln/internal/dag"
+	"github.com/kabirrajsingh/kiln/internal/ui"
+)
+
+func TestBuildDeltaArchiveAndUIDataSource(t *testing.T) {
+	dir := t.TempDir()
+	arch, sha, err := BuildDeltaArchive(dir, map[string][]byte{
+		"bin/tool":      []byte("binary-content"),
+		"scripts/hi.sh": []byte("#!/bin/sh\necho hi\n"),
+	})
+	if err != nil {
+		t.Fatalf("BuildDeltaArchive: %v", err)
+	}
+	if len(arch) == 0 || len(sha) != 64 {
+		t.Fatalf("unexpected archive len=%d sha=%q", len(arch), sha)
+	}
+
+	dbPath := t.TempDir() + "/kiln.db"
+	store, err := dag.Open(dbPath)
+	if err != nil {
+		t.Fatalf("dag.Open: %v", err)
+	}
+	defer store.Close()
+
+	ctx := context.Background()
+	if err := store.UpsertNode(ctx, &dag.DAGNode{
+		CacheKey:   "key-deps",
+		StageName:  "deps",
+		PointID:    "pnt_deps",
+		BootDiskID: "dsk_deps",
+		Pinned:     true,
+		HitCount:   3,
+		CreatedAt:  1000,
+		LastUsedAt: 2000,
+	}); err != nil {
+		t.Fatalf("UpsertNode: %v", err)
+	}
+	if err := store.SaveRun(ctx, &dag.RunRecord{
+		RunID:        "run-test-1",
+		PipelineName: "demo",
+		Status:       "passed",
+		StartedAt:    1000,
+		FinishedAt:   2500,
+		SummaryJSON:  `{"run_id":"run-test-1","project":"demo","status":"passed","total_duration_ms":1500}`,
+	}); err != nil {
+		t.Fatalf("SaveRun: %v", err)
+	}
+
+	src := &UIDataSource{Store: store, ResultsDir: dir}
+	nodes, err := src.DAGNodes(ctx)
+	if err != nil || len(nodes) != 1 || nodes[0].PointID != "pnt_deps" {
+		t.Fatalf("DAGNodes mismatch: %+v err=%v", nodes, err)
+	}
+	runs, err := src.Runs(ctx)
+	if err != nil || len(runs) != 1 || runs[0].RunID != "run-test-1" {
+		t.Fatalf("Runs mismatch: %+v err=%v", runs, err)
+	}
+	// Ensure UIDataSource satisfies ui.DataSource
+	var _ ui.DataSource = src
+}
