@@ -547,3 +547,30 @@ func TestHostedClientResolverUnixSocket(t *testing.T) {
 		t.Fatalf("unexpected empty CallGuest reply: %q", string(out))
 	}
 }
+
+func TestBrokerStrictJSONNegativeTTLAndPrefixBoundary(t *testing.T) {
+	if matchesAnyPrefix("/api2/secret", []string{"/api"}) {
+		t.Fatalf("prefix /api must not match /api2/secret")
+	}
+	if !matchesAnyPrefix("/api", []string{"/api"}) || !matchesAnyPrefix("/api/v1", []string{"/api"}) {
+		t.Fatalf("prefix /api must match /api and /api/v1")
+	}
+	if !matchesAnyPrefix("/api/v1", []string{"/api/"}) {
+		t.Fatalf("prefix /api/ must match /api/v1")
+	}
+
+	srv := newTestBroker(t, newFakeResolver(), nil, nil, nil)
+	// Unknown JSON field (e.g. ttl_seconds instead of ttl_sec) must fail loudly with 400.
+	rec := doReq(srv, http.MethodPost, "/admin/v1/leases", "127.0.0.1:9999", "Bearer admin-super-secret",
+		[]byte(`{"machine_id":"m-1","phase":"build","ttl_seconds":30}`))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for unknown field ttl_seconds, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Negative ttl_sec must be rejected with 400.
+	rec = doReq(srv, http.MethodPost, "/admin/v1/leases", "127.0.0.1:9999", "Bearer admin-super-secret",
+		[]byte(`{"machine_id":"m-1","phase":"build","ttl_sec":-10}`))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for negative ttl_sec, got %d %s", rec.Code, rec.Body.String())
+	}
+}

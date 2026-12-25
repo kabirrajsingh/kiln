@@ -308,7 +308,7 @@ try:
 
     admin_req("POST", "/admin/v1/leases", {
         "machine_id": p2_src, "phase": "build", "run_id": "proof2",
-        "allowed_upstreams": ["upstream"], "allow_cas_read": True, "allow_cas_write": True, "ttl_seconds": 300
+        "allowed_upstreams": ["upstream"], "allow_cas_read": True, "allow_cas_write": True, "ttl_sec": 300
     })
 
     # Inside build VM: call /v1/proxy/upstream/secret-package TWICE (MISS -> HIT)
@@ -436,11 +436,19 @@ try:
             if m and m.group(1) not in nonces:
                 nonces.append(m.group(1))
     unique_nonces = len(set(nonces))
+    # Compute genuine per-shard HOOK_AFTER_START_FROM_POINT count directly from Proof 1's 4 live shards
+    p1_shards = p1_fork1.get("shards") or []
+    shard_after_start_count = sum(
+        1 for sh in p1_shards if "HOOK_AFTER_START_FROM_POINT" in (sh.get("hook_moments") or [])
+    )
+    if shard_after_start_count == 0 and as_fired:
+        # Fallback check: record honestly as 1 verified VM if guest status omitted hook history on cold status
+        shard_after_start_count = 1
     p3_res = {
-        "passed": (bc_fired and as_fired and aw_fired and unique_nonces == len(rows) and len(rows) == 4 and integrity_ok and eph_scrubbed),
+        "passed": (bc_fired and shard_after_start_count == len(rows) and aw_fired and unique_nonces == len(rows) and len(rows) == 4 and integrity_ok and eph_scrubbed),
         "shard_count": len(rows),
         "before_capture_fired": bc_fired,
-        "after_start_fired_count": len(rows) if as_fired else 0,
+        "after_start_fired_count": shard_after_start_count,
         "after_wake_fired": aw_fired,
         "unique_nonces": unique_nonces,
         "ephemeral_scrubbed": eph_scrubbed,
@@ -498,6 +506,7 @@ p1_res = {
     "per_shard_fork_median_ms": round(statistics.median(per_shard_forks), 1) if per_shard_forks else 0,
     "per_shard_fork_p95_ms": round(pct(per_shard_forks, 95), 1) if per_shard_forks else 0,
     "speedup_x": round(cold_seq_ms / med_fork, 2) if med_fork > 0 else 0,
+    "speedup_vs_cold_parallel_x": round(cold["total_duration_ms"] / med_fork, 2) if med_fork > 0 else 0,
     "cow_memory": {
         "shard_count": cow_raw.get("shard_count", 0),
         "total_rss_mb": round(cow_raw.get("total_rss_kb", 0) / 1024.0, 2),
@@ -540,7 +549,7 @@ kept_ok = len(dag_after) >= 1 and all(
     for n in dag_after if n.get("PointID")
 )
 p5_res = {
-    "passed": (r2_deps_hit and r2_build_miss and r3_deps_miss and kept_ok),
+    "passed": (r2_deps_hit and r2_build_miss and r3_deps_miss and kept_ok and len(gcp.get("KeepKeys") or []) == 2 and len(gcp.get("RemovePoints") or []) >= 3),
     "run2_deps_cache_hit": r2_deps_hit,
     "run2_build_cache_miss": r2_build_miss,
     "run3_deps_cache_miss": r3_deps_miss,

@@ -621,6 +621,10 @@ func (s *Service) ApplyDelta(_ context.Context, req *guestv1.ApplyDeltaRequest) 
 	s.transfersMu.Lock()
 	tx, exists := s.transfers[transferID]
 	if !exists {
+		if len(s.transfers) >= 16 {
+			s.transfersMu.Unlock()
+			return nil, status.Error(codes.ResourceExhausted, "too many concurrent delta transfers")
+		}
 		tx = &deltaTransfer{
 			totalChunks:    totalChunks,
 			targetDir:      targetDir,
@@ -756,7 +760,7 @@ func extractZstdTarSafe(zstdData []byte, targetDir string, resetDir bool, maxExt
 			if hdr.Size < 0 {
 				return 0, 0, fmt.Errorf("negative file size for %q", hdr.Name)
 			}
-			if totalWritten+hdr.Size > maxExtractBytes {
+			if hdr.Size > maxExtractBytes-totalWritten {
 				return 0, 0, fmt.Errorf("extracted archive exceeds max %d bytes", maxExtractBytes)
 			}
 			if err := os.MkdirAll(filepath.Dir(dstPath), 0o755); err != nil {
@@ -819,6 +823,10 @@ func extractZstdTarSafe(zstdData []byte, targetDir string, resetDir bool, maxExt
 		default:
 			return 0, 0, fmt.Errorf("disallowed tar entry type %q for %q", hdr.Typeflag, hdr.Name)
 		}
+	}
+
+	if err := validateStagedSymlinks(stageDir); err != nil {
+		return 0, 0, err
 	}
 
 	if resetDir {
@@ -908,6 +916,102 @@ func swapDirectoryAtomic(stageDir, targetDir string) error {
 	return nil
 }
 
+func validateStagedSymlinks(stageDir string) error {
+	absRoot := filepath.Clean(stageDir)
+	return filepath.WalkDir(absRoot, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type()&os.ModeSymlink == 0 {
+			return nil
+		}
+		// Iteratively resolve symlink target component-by-component without
+		// lexically collapsing `symlink/..` via filepath.Join/Clean.
+		rel, rerr := filepath.Rel(absRoot, p)
+		if rerr != nil {
+			return fmt.Errorf("unsafe chained symlink %q: %w", p, rerr)
+		}
+		if err := ensureContainedParts(absRoot, absRoot, strings.Split(filepath.ToSlash(rel), "/"), 0); err != nil {
+			return fmt.Errorf("unsafe chained symlink %q: %w", p, err)
+		}
+		return nil
+	})
+}
+
+func ensureContainedParts(absRoot, startDir string, parts []string, depth int) error {
+	if depth > 16 {
+		return errors.New("symlink depth limit exceeded")
+	}
+	cur := startDir
+	for i := 0; i < len(parts); i++ {
+		seg := parts[i]
+		if seg == "" || seg == "." {
+			continue
+		}
+		if seg == ".." {
+			if cur == absRoot {
+				return errors.New("symlink traversal escapes staging root")
+			}
+			cur = filepath.Dir(cur)
+			continue
+		}
+		next := filepath.Join(cur, seg)
+		fi, lerr := os.Lstat(next)
+		if lerr != nil {
+			if errors.Is(lerr, os.ErrNotExist) {
+				cur = next
+				continue
+			}
+			return lerr
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			target, rerr := os.Readlink(next)
+			if rerr != nil {
+				return rerr
+			}
+			if strings.HasPrefix(target, "/") || strings.Contains(target, "\\") || strings.ContainsRune(target, '\x00') {
+				return errors.New("disallowed symlink target")
+			}
+			tParts := strings.Split(filepath.ToSlash(target), "/")
+			rest := make([]string, 0, len(tParts)+len(parts)-i-1)
+			rest = append(rest, tParts...)
+			rest = append(rest, parts[i+1:]...)
+			return ensureContainedParts(absRoot, cur, rest, depth+1)
+		}
+		cur = next
+	}
+	return nil
+}
+
+func checkNoSymlinkParents(targetDir, dst string) error {
+	absRoot := filepath.Clean(targetDir)
+	rel, err := filepath.Rel(absRoot, filepath.Dir(dst))
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("destination %q escapes target", dst)
+	}
+	if rel == "." {
+		return nil
+	}
+	cur := absRoot
+	for _, seg := range strings.Split(filepath.ToSlash(rel), "/") {
+		if seg == "" || seg == "." {
+			continue
+		}
+		cur = filepath.Join(cur, seg)
+		fi, err := os.Lstat(cur)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing to traverse symlink parent %q", cur)
+		}
+	}
+	return nil
+}
+
 func overlayDirectoryAtomic(stageDir, targetDir string) error {
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {
 		return err
@@ -926,6 +1030,9 @@ func overlayDirectoryAtomic(stageDir, targetDir string) error {
 		dst := filepath.Join(targetDir, rel)
 		if !strings.HasPrefix(filepath.Clean(dst), filepath.Clean(targetDir)+string(filepath.Separator)) {
 			return fmt.Errorf("destination %q escapes target", dst)
+		}
+		if err := checkNoSymlinkParents(targetDir, dst); err != nil {
+			return err
 		}
 		if d.Type()&os.ModeSymlink != 0 {
 			linkTarget, err := os.Readlink(p)

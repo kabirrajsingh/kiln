@@ -195,7 +195,7 @@ func (s *Store) UpsertNode(ctx context.Context, node *DAGNode) error {
 		return fmt.Errorf("upsert node: cache_key must not be empty")
 	}
 
-	now := time.Now().UnixNano()
+	now := time.Now().UnixMilli()
 	createdAt := node.CreatedAt
 	if createdAt == 0 {
 		createdAt = now
@@ -267,7 +267,7 @@ WHERE cache_key = ?
 
 // RecordHit increments hit_count and updates last_used_at for the given cache key.
 func (s *Store) RecordHit(ctx context.Context, cacheKey string) error {
-	now := time.Now().UnixNano()
+	now := time.Now().UnixMilli()
 	res, err := s.db.ExecContext(ctx,
 		`UPDATE dag_nodes SET hit_count = hit_count + 1, last_used_at = ? WHERE cache_key = ?`,
 		now, cacheKey,
@@ -362,7 +362,7 @@ func (s *Store) SaveRun(ctx context.Context, run *RunRecord) error {
 	}
 	startedAt := run.StartedAt
 	if startedAt == 0 {
-		startedAt = time.Now().UnixNano()
+		startedAt = time.Now().UnixMilli()
 	}
 
 	const q = `

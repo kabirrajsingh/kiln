@@ -275,9 +275,11 @@ func cmdGC(ctx context.Context, args []string) error {
 			return err
 		}
 		defer vc.Close()
+		failedPoints := make(map[string]bool)
 		for _, pid := range plan.RemovePoints {
-			if err := vc.RemovePoint(ctx, pid); err != nil {
+			if err := vc.RemovePoint(ctx, pid); err != nil && !strings.Contains(strings.ToLower(err.Error()), "notfound") && !strings.Contains(strings.ToLower(err.Error()), "not found") {
 				fmt.Fprintf(os.Stderr, "warn: remove point %s: %v\n", pid, err)
+				failedPoints[pid] = true
 			}
 		}
 		for _, did := range plan.RemoveDisks {
@@ -286,6 +288,10 @@ func cmdGC(ctx context.Context, args []string) error {
 			}
 		}
 		for _, key := range plan.RemoveKeys {
+			if node, gerr := store.GetNode(ctx, key); gerr == nil && node.PointID != "" && failedPoints[node.PointID] {
+				fmt.Fprintf(os.Stderr, "warn: keeping DB node %s because remote point %s removal failed\n", key, node.PointID)
+				continue
+			}
 			_ = store.DeleteNode(ctx, key)
 		}
 	}

@@ -376,6 +376,11 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 
 	// 2. Execute missed sequential stages.
 	var baseDiskToReuse string
+	defer func() {
+		if baseDiskToReuse != "" {
+			_ = o.Virtax.RemoveDisk(context.WithoutCancel(ctx), baseDiskToReuse)
+		}
+	}()
 	for i := hitCount; i < len(cfg.Stages); i++ {
 		st := cfg.Stages[i]
 		stageStart := time.Now()
@@ -427,7 +432,10 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 			if len(m.GetShape().GetDevices()) > 0 {
 				for _, dev := range m.GetShape().GetDevices() {
 					if nd := dev.GetNet(); nd != nil {
-						_, _ = o.Virtax.SetEgress(ctx, stageMachineID, nd.GetName(), buildEgressSpec(st.NetworkPolicy, hostAddr))
+						if _, err := o.Virtax.SetEgress(ctx, stageMachineID, nd.GetName(), buildEgressSpec(st.NetworkPolicy, hostAddr)); err != nil {
+							cleanupStage()
+							return nil, fmt.Errorf("enforce egress on stage %s: %w", st.Name, err)
+						}
 					}
 				}
 			}
@@ -542,8 +550,22 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 		}
 
 		if err != nil {
+			report.Status = "failed"
+			report.CompletedAt = time.Now()
+			report.TotalDurationMS = float64(time.Since(runStart).Milliseconds())
+			if o.Store != nil {
+				sumRaw, _ := json.Marshal(report)
+				_ = o.Store.UpdateRun(context.WithoutCancel(ctx), &dag.RunRecord{
+					RunID:        runID,
+					PipelineName: cfg.Project.Name,
+					Status:       "failed",
+					StartedAt:    runStart.UnixMilli(),
+					FinishedAt:   report.CompletedAt.UnixMilli(),
+					SummaryJSON:  string(sumRaw),
+				})
+			}
 			cleanupStage()
-			return nil, fmt.Errorf("RunStep stage %s: %w", st.Name, err)
+			return report, fmt.Errorf("RunStep stage %s: %w", st.Name, err)
 		}
 		if stepResp.GetExitCode() != 0 {
 			cleanupStage()
@@ -594,9 +616,28 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 					LastUsedAt: time.Now().UnixMilli(),
 				})
 			}
+			prevParentKey := currentParentKey
 			currentPointID = ptID
 			currentBootDiskID = ptBootDiskID
 			currentParentKey = keys[i]
+			stageDur := float64(time.Since(stageStart).Milliseconds())
+			report.Stages = append(report.Stages, telemetry.StageResult{
+				Name:        st.Name,
+				CacheKey:    keys[i],
+				ParentKey:   prevParentKey,
+				PointID:     ptID,
+				DiskID:      ptBootDiskID,
+				CacheHit:    false,
+				Pinned:      st.Pin,
+				DurationMS:  stageDur,
+				StartedAt:   stageStart,
+				CompletedAt: time.Now(),
+				ExitCode:    0,
+				Status:      "ok",
+			})
+			logf("[kiln] stage %q complete in %.0f ms (point=%s)", st.Name, stageDur, ptID)
+			cleanupStage()
+			continue
 		}
 
 		stageDur := float64(time.Since(stageStart).Milliseconds())
@@ -620,6 +661,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 
 	if baseDiskToReuse != "" {
 		_ = o.Virtax.RemoveDisk(context.WithoutCancel(ctx), baseDiskToReuse)
+		baseDiskToReuse = ""
 	}
 
 	// 3. Parallel N-shard fork fan-out from the post-build Point.
@@ -678,10 +720,14 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 					bootErrs[idx] = fmt.Errorf("shard %d wait running: %w", spec.Index, err)
 					return
 				}
-				// Re-enforce zero-egress on every forked shard!
+				// Re-enforce zero-egress on every forked shard (fail closed on error)!
 				for _, dev := range m.GetShape().GetDevices() {
 					if nd := dev.GetNet(); nd != nil {
-						_, _ = o.Virtax.SetEgress(ctx, m.GetId(), nd.GetName(), buildEgressSpec(spec.NetworkPolicy, hostAddr))
+						if _, err := o.Virtax.SetEgress(ctx, m.GetId(), nd.GetName(), buildEgressSpec(spec.NetworkPolicy, hostAddr)); err != nil {
+							o.cleanupMachine(ctx, m.GetId(), copied.GetId(), net.GetId())
+							bootErrs[idx] = fmt.Errorf("shard %d enforce egress: %w", spec.Index, err)
+							return
+						}
 					}
 				}
 				st, err := o.waitGuestReady(ctx, m.GetId(), guestSvc, 45*time.Second)
@@ -692,7 +738,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 				}
 				// Test shards receive read-only CAS lease ONLY (no upstream secret proxy, no CAS write!)
 				if broker != nil {
-					_ = broker.GrantLease(ctx, LeaseRequest{
+					if err := broker.GrantLease(ctx, LeaseRequest{
 						MachineID:        m.GetId(),
 						Phase:            spec.LeasePhase,
 						RunID:            runID,
@@ -700,7 +746,17 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 						AllowCASRead:     true,
 						AllowCASWrite:    false,
 						TTLSeconds:       300,
-					})
+					}); err != nil {
+						o.cleanupMachine(ctx, m.GetId(), copied.GetId(), net.GetId())
+						bootErrs[idx] = fmt.Errorf("shard %d grant lease: %w", spec.Index, err)
+						return
+					}
+				}
+				var hooks []string
+				for _, ev := range st.GetHookEvents() {
+					if ev.GetOk() {
+						hooks = append(hooks, ev.GetMoment())
+					}
 				}
 				forkMS := float64(time.Since(t0).Milliseconds())
 				active[idx] = ActiveShard{
@@ -716,6 +772,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 					OffsetMS:      float64(time.Since(forkPhaseStart).Milliseconds()),
 					ForkLatencyMS: forkMS,
 					Status:        "running",
+					HookMoments:   hooks,
 				}
 			}(idx, spec)
 		}
@@ -828,13 +885,14 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 					failMu.Unlock()
 					// Freeze live failing shard as an immutable Virtax Point!
 					if cfg.Shards.FreezeOnFailure {
-						fp, fpErr := o.Virtax.CaptureMachine(ctx, a.MachineID, fmt.Sprintf("kiln-fail-%s-s%d", runID, spec.Index), map[string]string{
+						fpCtx, fpCancel := context.WithTimeout(context.WithoutCancel(ctx), 60*time.Second)
+						fp, fpErr := o.Virtax.CaptureMachine(fpCtx, a.MachineID, fmt.Sprintf("kiln-fail-%s-s%d", runID, spec.Index), map[string]string{
 							"kiln.run":     runID,
 							"kiln.shard":   fmt.Sprintf("%d", spec.Index),
 							"kiln.failure": "true",
 						}, []string{"kiln-failure"})
 						if fpErr == nil {
-							fp, fpErr = o.Virtax.WaitPointReady(ctx, fp.GetId(), defaultReadyTimeout)
+							fp, fpErr = o.Virtax.WaitPointReady(fpCtx, fp.GetId(), defaultReadyTimeout)
 							if fpErr == nil {
 								var fpDisk string
 								for _, pd := range fp.GetDisks() {
@@ -846,7 +904,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 								shardResults[idx].Frozen = true
 								shardResults[idx].AttachCmd = fmt.Sprintf("kiln attach %s --shard %d", runID, spec.Index)
 								if o.Store != nil {
-									_ = o.Store.UpsertNode(ctx, &dag.DAGNode{
+									_ = o.Store.UpsertNode(fpCtx, &dag.DAGNode{
 										CacheKey:   fmt.Sprintf("fail:%s:%d", runID, spec.Index),
 										StageName:  fmt.Sprintf("fail-shard-%d", spec.Index),
 										ParentKey:  currentParentKey,
@@ -863,6 +921,7 @@ func (o *Orchestrator) Run(ctx context.Context, opts RunOptions) (*telemetry.Run
 									spec.Index, fp.GetId(), runID, spec.Index)
 							}
 						}
+						fpCancel()
 					}
 				}
 				if o.Store != nil {

@@ -37,7 +37,7 @@ type LeaseRequest struct {
 	AllowedUpstreams []string `json:"allowed_upstreams,omitempty"`
 	AllowCASRead     bool     `json:"allow_cas_read"`
 	AllowCASWrite    bool     `json:"allow_cas_write"`
-	TTLSeconds       int      `json:"ttl_seconds"`
+	TTLSeconds       int      `json:"ttl_sec"`
 }
 
 // ProvenanceRecord mirrors kiln-host's HMAC-chained provenance entry.
@@ -61,9 +61,8 @@ type ProvenanceRecord struct {
 
 // ProvenanceResponse wraps the list and chain verification result from /admin/v1/provenance.
 type ProvenanceResponse struct {
-	Entries    []ProvenanceRecord `json:"entries"`
-	ChainValid bool               `json:"chain_valid"`
-	Count      int                `json:"count"`
+	Entries  []ProvenanceRecord `json:"entries"`
+	Verified bool               `json:"verified"`
 }
 
 func (b *BrokerAdminClient) do(ctx context.Context, method, path string, body any, out any) error {

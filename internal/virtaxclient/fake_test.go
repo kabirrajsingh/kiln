@@ -27,6 +27,7 @@ import (
 	machinemodelpb "github.com/kabirrajsingh/kiln/gen/virtax/machine"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -1493,5 +1494,30 @@ func TestContextCancellation(t *testing.T) {
 	defer cancel3()
 	if _, err := c.Exec(ctx3, vm.GetId(), ExecOpts{Command: []string{"sleep", "60"}}); err == nil {
 		t.Fatal("Exec expected cancellation error, got nil")
+	}
+}
+
+func TestDiscoverLeaderRefusesTLSDowngrade(t *testing.T) {
+	fake := newCleanFakeServer(t, "")
+	fake.mu.Lock()
+	fake.leaderName = "ctl-evil"
+	fake.leaderAt = "http://" + fake.addr
+	fake.mu.Unlock()
+
+	c := &Client{
+		cfg:      Config{Endpoint: "https://" + fake.addr, APIKey: testAPIKey, Timeout: 2 * time.Second},
+		endpoint: fake.addr,
+		useTLS:   true,
+	}
+	conn, err := grpc.NewClient("passthrough:///"+fake.addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	c.setConn(conn, fake.addr, "", true)
+
+	err = c.discoverLeader(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "refusing TLS downgrade") {
+		t.Fatalf("expected TLS downgrade refusal error, got %v", err)
 	}
 }

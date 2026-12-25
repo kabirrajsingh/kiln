@@ -1029,7 +1029,7 @@
       els.hmacBadge.textContent = "HMAC CHAIN INVALID";
       els.hmacBadge.className = "badge badge-rose mono";
     } else {
-      els.hmacBadge.textContent = "HMAC UNVERIFIED";
+      els.hmacBadge.textContent = "NO KEY LOADED";
       els.hmacBadge.className = "badge badge-neutral mono";
     }
 

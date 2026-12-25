@@ -113,7 +113,7 @@ func Connect(ctx context.Context, cfg Config) (*Client, error) {
 		useTLS:   useTLS,
 		endpoint: target,
 	}
-	c.setConn(conn, target, "")
+	c.setConn(conn, target, "", useTLS)
 
 	if err := c.discoverLeader(ctx); err != nil {
 		// Surface explicit auth errors immediately instead of hiding bad keys.
@@ -238,6 +238,10 @@ func (c *Client) discoverLeader(ctx context.Context) error {
 	curTLS := c.useTLS
 	c.mu.RUnlock()
 
+	if curTLS && !leaderTLS {
+		return fmt.Errorf("virtaxclient: refusing TLS downgrade from https to http leader %q", leader.GetAt())
+	}
+
 	if leaderTarget == curEndpoint && leaderTLS == curTLS {
 		c.mu.Lock()
 		c.leader = leader.GetName()
@@ -254,23 +258,21 @@ func (c *Client) discoverLeader(ctx context.Context) error {
 		return err
 	}
 
-	oldConn := c.setConn(newConn, leaderTarget, leader.GetName())
-	c.mu.Lock()
-	c.useTLS = leaderTLS
-	c.mu.Unlock()
+	oldConn := c.setConn(newConn, leaderTarget, leader.GetName(), leaderTLS)
 	if oldConn != nil {
 		_ = oldConn.Close()
 	}
 	return nil
 }
 
-func (c *Client) setConn(conn *grpc.ClientConn, target, leader string) *grpc.ClientConn {
+func (c *Client) setConn(conn *grpc.ClientConn, target, leader string, useTLS bool) *grpc.ClientConn {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	old := c.conn
 	c.conn = conn
 	c.endpoint = target
 	c.leader = leader
+	c.useTLS = useTLS
 	c.Cluster = clusterctlpb.NewClusterClient(conn)
 	c.Machine = machinepb.NewMachineClient(conn)
 	c.Disk = diskpb.NewDiskClient(conn)

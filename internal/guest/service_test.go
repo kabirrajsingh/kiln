@@ -425,3 +425,51 @@ func TestRunStepCollectArtifactsAndQuiesce(t *testing.T) {
 		t.Fatalf("expected extra.tmp scrubbed")
 	}
 }
+
+func TestApplyDeltaChainedSymlinkAndOverlayParentGuard(t *testing.T) {
+	svc := NewService()
+
+	// Chained symlink attack: sub/x -> .. (stays in root), sub/y -> x/../.. (escapes via x!).
+	chainDir := filepath.Join(t.TempDir(), "chain-safe")
+	chainArchive, chainSHA := makeZstdTar(t, []tarItem{
+		{name: "sub/x", typeflag: tar.TypeSymlink, linkname: ".."},
+		{name: "sub/y", typeflag: tar.TypeSymlink, linkname: "x/.."},
+	})
+	if _, err := svc.ApplyDelta(context.Background(), &guestv1.ApplyDeltaRequest{
+		TransferId:     "tx-chain",
+		ChunkIndex:     0,
+		TotalChunks:    1,
+		TargetDir:      chainDir,
+		ExpectedSha256: chainSHA,
+		Data:           chainArchive,
+	}); err == nil {
+		t.Fatalf("expected chained symlink escape to be rejected")
+	}
+
+	// Overlay into existing dir containing intermediate symlink pointing outside targetDir must fail.
+	outside := t.TempDir()
+	target := filepath.Join(t.TempDir(), "overlay-safe")
+	if err := os.MkdirAll(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(target, "sub")); err != nil {
+		t.Fatal(err)
+	}
+	overlayArchive, overlaySHA := makeZstdTar(t, []tarItem{
+		{name: "sub/pwned.txt", body: []byte("escaped")},
+	})
+	if _, err := svc.ApplyDelta(context.Background(), &guestv1.ApplyDeltaRequest{
+		TransferId:     "tx-overlay-sym",
+		ChunkIndex:     0,
+		TotalChunks:    1,
+		TargetDir:      target,
+		ResetDir:       false,
+		ExpectedSha256: overlaySHA,
+		Data:           overlayArchive,
+	}); err == nil {
+		t.Fatalf("expected overlay through symlink parent to be rejected")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "pwned.txt")); !os.IsNotExist(err) {
+		t.Fatalf("escaped file must not exist outside targetDir")
+	}
+}

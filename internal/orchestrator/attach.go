@@ -91,10 +91,12 @@ func (o *Orchestrator) Attach(ctx context.Context, runID string, shardIdx int, e
 	if _, err := o.Virtax.WaitMachinePhase(ctx, m.GetId(), machinepb.Phase_PHASE_RUNNING, defaultReadyTimeout); err != nil {
 		return nil, fmt.Errorf("wait attach machine running: %w", err)
 	}
-	// Ensure zero-egress on debug clone too
+	// Ensure zero-egress on debug clone too (fail closed on error).
 	for _, dev := range m.GetShape().GetDevices() {
 		if nd := dev.GetNet(); nd != nil {
-			_, _ = o.Virtax.SetEgress(ctx, m.GetId(), nd.GetName(), buildEgressSpec("none", ""))
+			if _, err := o.Virtax.SetEgress(ctx, m.GetId(), nd.GetName(), buildEgressSpec("none", "")); err != nil {
+				return nil, fmt.Errorf("enforce zero-egress on attach clone %s: %w", m.GetId(), err)
+			}
 		}
 	}
 	forkMS := time.Since(t0).Milliseconds()

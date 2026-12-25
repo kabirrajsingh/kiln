@@ -65,13 +65,16 @@ def build_table() -> str:
         lines.append("| Proof | Metric | Measured Result | Status |")
         lines.append("| :--- | :--- | :--- | :--- |")
         lines.append(
-            f"| 1. Fork Speedup | Cold sequential baseline (median) | {fmt_s(p1.get('cold_sequential_median_ms'))} | {'PASS' if p1.get('passed') else 'FAIL'} |"
+            f"| 1. Fork Speedup | Cold uncached run (4 parallel shards) | {fmt_s(p1.get('cold_parallel_actual_ms'))} ({p1.get('speedup_vs_cold_parallel_x', 0):.2f}x slower than warm fork) | {'PASS' if p1.get('passed') else 'FAIL'} |"
         )
         lines.append(
-            f"| 1. Fork Speedup | Warm-deps Point run (median) | {fmt_s(p1.get('warm_deps_median_ms'))} | {'PASS' if p1.get('passed') else 'FAIL'} |"
+            f"| 1. Fork Speedup | Cold sequential baseline (synthesized from 1 run) | {fmt_s(p1.get('cold_sequential_median_ms'))} ({p1.get('speedup_x', 0):.2f}x slower than warm fork) | {'PASS' if p1.get('passed') else 'FAIL'} |"
         )
         lines.append(
-            f"| 1. Fork Speedup | 4-shard parallel fork from Build Point (median / p95) | {fmt_s(p1.get('parallel_fork_total_median_ms'))} / {fmt_s(p1.get('parallel_fork_total_p95_ms'))} ({p1.get('speedup_x', 0):.2f}x faster) | {'PASS' if p1.get('passed') else 'FAIL'} |"
+            f"| 1. Fork Speedup | Warm-deps build-only (1 run, shards skipped) | {fmt_s(p1.get('warm_deps_median_ms'))} | {'PASS' if p1.get('passed') else 'FAIL'} |"
+        )
+        lines.append(
+            f"| 1. Fork Speedup | 4-shard parallel fork from Build Point (median / p95) | {fmt_s(p1.get('parallel_fork_total_median_ms'))} / {fmt_s(p1.get('parallel_fork_total_p95_ms'))} | {'PASS' if p1.get('passed') else 'FAIL'} |"
         )
         lines.append(
             f"| 1. Fork Latency | Per-shard fork-to-ready (median / p95) | {fmt_ms(p1.get('per_shard_fork_median_ms'))} / {fmt_ms(p1.get('per_shard_fork_p95_ms'))} | {'PASS' if p1.get('passed') else 'FAIL'} |"
@@ -90,7 +93,7 @@ def build_table() -> str:
             f"build `{p2.get('build_proxy_first_status')}` (`{p2.get('build_proxy_first_cache')}`) → `{p2.get('build_proxy_second_status')}` (`{p2.get('build_proxy_second_cache')}`) · "
             f"fork replay `{p2.get('fork_replay_status')}` · "
             f"admin `{p2.get('admin_from_vm_status')}` · "
-            f"HMAC `{p2.get('provenance_hmac_valid')}` | {'PASS' if p2.get('passed') else 'FAIL'} |"
+            f"HMAC `{p2.get('provenance_hmac_valid')}` ({p2.get('provenance_count', 0)} entries) | {'PASS' if p2.get('passed') else 'FAIL'} |"
         )
     if p3:
         lines.append(
@@ -109,7 +112,7 @@ def build_table() -> str:
         lines.append(
             f"| 5. DAG Cache & Safe GC | Code-only deps hit / Deps invalidation / Lineage-safe GC | "
             f"deps hit=`{p5.get('run2_deps_cache_hit')}` · invalidation=`{p5.get('run3_deps_cache_miss')}` · "
-            f"removed `{p5.get('gc_removed_points')}` points · pinned & failure point bootable=`{p5.get('gc_preserved_bootable')}` | {'PASS' if p5.get('passed') else 'FAIL'} |"
+            f"removed `{p5.get('gc_removed_points')}` points · kept `{p5.get('gc_kept_keys')}` keys (leaf + CoW ancestor) bootable=`{p5.get('gc_preserved_bootable')}` | {'PASS' if p5.get('passed') else 'FAIL'} |"
         )
     return "\n".join(lines)
 

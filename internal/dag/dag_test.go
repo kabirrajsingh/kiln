@@ -10,6 +10,7 @@ import (
 	"sort"
 	"sync"
 	"testing"
+	"time"
 )
 
 func writeTestFile(t *testing.T, root, rel, content string, mode os.FileMode) string {
@@ -542,5 +543,53 @@ func TestPlanGCSharedPointProtectionAndCycleSafety(t *testing.T) {
 	}
 	if len(plan.RemoveKeys) != 3 {
 		t.Fatalf("expected 3 removable keys (stale, cyc-1, cyc-2), got %v", plan.RemoveKeys)
+	}
+}
+
+func TestRecordHitAndGCKeepNewestLeafWithAncestor(t *testing.T) {
+	ctx := context.Background()
+	st, err := Open(filepath.Join(t.TempDir(), "gc-ts.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer st.Close()
+
+	now := time.Now().UnixMilli()
+	for _, n := range []*DAGNode{
+		{CacheKey: "deps-1", StageName: "deps", PointID: "p-d1", BootDiskID: "d-d1", CreatedAt: now, LastUsedAt: now},
+		{CacheKey: "build-1", StageName: "build", ParentKey: "deps-1", PointID: "p-b1", BootDiskID: "d-b1", CreatedAt: now, LastUsedAt: now},
+	} {
+		if err := st.UpsertNode(ctx, n); err != nil {
+			t.Fatalf("UpsertNode %s: %v", n.CacheKey, err)
+		}
+	}
+	time.Sleep(5 * time.Millisecond)
+	if err := st.RecordHit(ctx, "deps-1"); err != nil {
+		t.Fatalf("RecordHit deps-1: %v", err)
+	}
+	time.Sleep(5 * time.Millisecond)
+	later := time.Now().UnixMilli()
+	for _, n := range []*DAGNode{
+		{CacheKey: "deps-3", StageName: "deps", PointID: "p-d3", BootDiskID: "d-d3", CreatedAt: later, LastUsedAt: later},
+		{CacheKey: "build-3", StageName: "build", ParentKey: "deps-3", PointID: "p-b3", BootDiskID: "d-b3", CreatedAt: later, LastUsedAt: later},
+	} {
+		if err := st.UpsertNode(ctx, n); err != nil {
+			t.Fatalf("UpsertNode %s: %v", n.CacheKey, err)
+		}
+	}
+
+	plan, err := st.PlanGC(ctx, GCOptions{KeepRecent: 1, KeepFailures: true, KeepPinned: false})
+	if err != nil {
+		t.Fatalf("PlanGC: %v", err)
+	}
+	if len(plan.KeepKeys) != 2 {
+		t.Fatalf("expected 2 kept keys (build-3 + CoW ancestor deps-3), got %v (remove=%v)", plan.KeepKeys, plan.RemoveKeys)
+	}
+	kept := map[string]bool{}
+	for _, k := range plan.KeepKeys {
+		kept[k] = true
+	}
+	if !kept["build-3"] || !kept["deps-3"] {
+		t.Fatalf("expected build-3 and deps-3 kept, got %v", plan.KeepKeys)
 	}
 }

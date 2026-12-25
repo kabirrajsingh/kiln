@@ -786,6 +786,10 @@ func (s *Server) handleAdminGrantLease(w http.ResponseWriter, r *http.Request, s
 		writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("invalid json: %v", err))
 		return
 	}
+	if req.TTLSec < 0 {
+		writeJSONError(w, http.StatusBadRequest, "ttl_sec must be >= 0")
+		return
+	}
 	expiresAt := req.ExpiresAt
 	if expiresAt.IsZero() && req.TTLSec > 0 {
 		expiresAt = time.Now().UTC().Add(time.Duration(req.TTLSec) * time.Second)
@@ -940,7 +944,11 @@ func matchesAnyPrefix(p string, prefixes []string) bool {
 		if !strings.HasPrefix(norm, "/") {
 			norm = "/" + norm
 		}
-		if strings.HasPrefix(p, norm) {
+		if strings.HasSuffix(norm, "/") {
+			if strings.HasPrefix(p, norm) {
+				return true
+			}
+		} else if p == norm || strings.HasPrefix(p, norm+"/") {
 			return true
 		}
 	}
@@ -1030,6 +1038,7 @@ func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
 	defer r.Body.Close()
 	limited := http.MaxBytesReader(w, r.Body, maxAdminRequestBodyBytes)
 	dec := json.NewDecoder(limited)
+	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		return err
 	}

@@ -60,8 +60,9 @@ type ShardResult struct {
 	Frozen        bool    `json:"frozen,omitempty"`
 	AttachCmd     string  `json:"attach_cmd,omitempty"`
 	Error         string  `json:"error,omitempty"`
-	RSSKB         uint64  `json:"rss_kb,omitempty"`
-	PSSKB         uint64  `json:"pss_kb,omitempty"`
+	RSSKB         uint64   `json:"rss_kb,omitempty"`
+	PSSKB         uint64   `json:"pss_kb,omitempty"`
+	HookMoments   []string `json:"hook_moments,omitempty"`
 }
 
 // ProvenanceEntry records an egress/proxy audit event chained with HMAC digests.

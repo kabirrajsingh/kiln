@@ -22,15 +22,16 @@ Every figure below is generated strictly from raw machine JSON under [`results/`
 
 | Proof | Metric | Measured Result | Status |
 | :--- | :--- | :--- | :--- |
-| 1. Fork Speedup | Cold sequential baseline (median) | 12.37 s | PASS |
-| 1. Fork Speedup | Warm-deps Point run (median) | 2.02 s | PASS |
-| 1. Fork Speedup | 4-shard parallel fork from Build Point (median / p95) | 1.63 s / 1.63 s (7.58x faster) | PASS |
+| 1. Fork Speedup | Cold uncached run (4 parallel shards) | 8.04 s (0.00x slower than warm fork) | PASS |
+| 1. Fork Speedup | Cold sequential baseline (synthesized from 1 run) | 12.37 s (7.58x slower than warm fork) | PASS |
+| 1. Fork Speedup | Warm-deps build-only (1 run, shards skipped) | 2.02 s | PASS |
+| 1. Fork Speedup | 4-shard parallel fork from Build Point (median / p95) | 1.63 s / 1.63 s | PASS |
 | 1. Fork Latency | Per-shard fork-to-ready (median / p95) | 794 ms / 802 ms | PASS |
 | 1. CoW Memory | Sum(RSS) vs Sum(PSS) across 4 live VMMs | 197.3 MiB RSS vs 63.9 MiB PSS (**3.09x** dedup, 133.5 MiB saved) | PASS |
-| 2. Zero-Secret Security | Raw egress blocked / Secret scan leaks / Build proxy / Fork replay / Admin escalation / HMAC chain | 3/3 blocked · 0 leaks · build `200` (`MISS`) → `200` (`HIT`) · fork replay `403` · admin `403` · HMAC `True` | PASS |
+| 2. Zero-Secret Security | Raw egress blocked / Secret scan leaks / Build proxy / Fork replay / Admin escalation / HMAC chain | 3/3 blocked · 0 leaks · build `200` (`MISS`) → `200` (`HIT`) · fork replay `403` · admin `403` · HMAC `True` (3 entries) | PASS |
 | 3. Guest Hooks | `before-capture` / `after-start-from-point` / `after-wake` / unique nonces / SQLite integrity | `True` · `4/4` · `True` · `4/4` nonces · ephemeral scrubbed `True` · integrity `True` | PASS |
 | 4. Failure Point Debug | Freeze + time-travel `kiln attach` #1 & immutability check #2 | attach #1 `363 ms` (poisoned=`True`) · attach #2 `366 ms` (immutable=`True`) | PASS |
-| 5. DAG Cache & Safe GC | Code-only deps hit / Deps invalidation / Lineage-safe GC | deps hit=`True` · invalidation=`True` · removed `4` points · pinned & failure point bootable=`True` | PASS |
+| 5. DAG Cache & Safe GC | Code-only deps hit / Deps invalidation / Lineage-safe GC | deps hit=`True` · invalidation=`True` · removed `4` points · kept `1` keys (leaf + CoW ancestor) bootable=`True` | PASS |
 <!-- KILN_RESULTS_END -->
 
 ---
@@ -73,7 +74,7 @@ flowchart LR
 | **`Network` + eBPF egress rules** | Fresh private network per stage and per shard; explicit `ACTION_ALLOW 169.254.169.254/32` then `ACTION_DENY 0.0.0.0/0` blocks all raw internet egress. |
 | **`Point` + `Pin`** | Content-addressed Merkle prefix cache (`deps` → `build`) pinned on workers, plus immutable Failure Points frozen on shard exit ≠ 0. |
 | **`[[cluster.host_services]]` (`kiln-host`)** | Listens on `169.254.169.254:80`, calls `virtax.cluster.Hosted/WhoIs` and `Call`, enforces per-`machine_id` phase leases (forked VMs lose parent leases immediately), serves a worker-local SHA-256 CAS cache, injects secrets from Virtax Secret Stores only on outbound requests, hard-blocks `/admin/v1/*` from all VMs, and maintains an HMAC-SHA256 chained provenance log. |
-| **`[[cluster.guest_services]]` (`kiln-guest`)** | Implements `virtax.init.Guest` (`Configure` + all 3 hooks: `before-capture`, `after-start-from-point`, `after-wake`) with a strict 4 s internal budget (under `virtax-init`'s 5 s `HOOK_WAIT` cutoff in `v0.1.20`), plus unary `kiln.guest.v1.Runner` RPCs (`Status`, `ApplyDelta`, `RunStep`, `CollectArtifacts`, `Quiesce`). |
+| **`[[cluster.guest_services]]` (`kiln-guest`)** | Implements `virtax.init.Guest` (`Configure` + all 3 hooks: `before-capture`, `after-start-from-point`, `after-wake`) with a strict 4 s internal budget (under `virtax-init`'s 5 s `HOOK_WAIT` cutoff in `guest/init/src/services.rs` of `boxd-sh/virtax` `v0.1.20`), plus unary `kiln.guest.v1.Runner` RPCs (`Status`, `ApplyDelta`, `RunStep`, `CollectArtifacts`, `Quiesce`). |
 | **Virtax Secret Stores** | Holds `KILN_ADMIN_TOKEN`, `KILN_UPSTREAM_TOKEN`, and `KILN_SIGNING_KEY` solely for `kiln-host`; zero secret bytes ever enter any microVM. |
 
 ## Quickstart & Commands
@@ -130,7 +131,7 @@ python3 scripts/generate-results-table.py --check
 ## Known Limits & Design Trade-offs
 
 - **Single-worker live proof vs. multi-worker pin spread:** Both local Apple M5 Lima (`arm64`) and GitHub Actions `ubuntu-26.04` (`x86_64`) run single-node Virtax clusters (`ctl-0`, `worker-0`, `ingress-0`). Point pinning works and is verified on `worker-0`, while cross-worker live migration/pin fan-out requires a multi-worker bare-metal cluster.
-- **Worker-side `smaps_rollup` privilege boundary:** `kiln-host` runs unprivileged (`virtax-kiln-host`) by Virtax's design, so it cannot read root-owned `/proc/<vmm>/smaps_rollup`. CoW RSS/PSS telemetry is collected on the host by the `kiln` CLI / proof harness during live parallel shard execution.
+- **Worker-side `smaps_rollup` privilege boundary & dedicated-worker scoping:** `kiln-host` runs unprivileged (`virtax-kiln-host`) by Virtax's design, so it cannot read root-owned `/proc/<vmm>/smaps_rollup`. CoW RSS/PSS telemetry is collected on the host by the `kiln` CLI / proof harness during live parallel shard execution. Because `virtax-vmm` cmdlines in `v0.1.20` omit `mch_<id>`, the fallback collector attributes active VMMs mapping `/dev/virtax-memory` assuming a dedicated worker.
 - **Guest PRNG re-stirring:** `HOOK_AFTER_START_FROM_POINT` always computes a fresh 256-bit per-shard nonce (`/run/kiln/shard_nonce`) and attempts a non-fatal write to `/dev/urandom`, avoiding any hard dependency on root-only `RNDADDENTROPY` ioctls inside unprivileged guest contexts.
 - **Static binaries:** `kiln`, `kiln-host`, `kiln-guest`, and `inventorysvc` are built with `CGO_ENABLED=0` so they run unchanged on any glibc host and any minimal Alpine/BusyBox guest rootfs.
 
