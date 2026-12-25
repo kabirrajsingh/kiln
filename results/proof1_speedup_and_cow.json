@@ -6,19 +6,20 @@
     "kernel": "7.0.0-1024-azure"
   },
   "trials": 3,
-  "cold_sequential_median_ms": 12366,
-  "cold_parallel_actual_ms": 8038,
-  "warm_deps_median_ms": 2017,
-  "parallel_fork_total_median_ms": 1632,
-  "parallel_fork_total_p95_ms": 1632.9,
-  "per_shard_fork_median_ms": 794.0,
-  "per_shard_fork_p95_ms": 801.9,
-  "speedup_x": 7.58,
+  "cold_sequential_median_ms": 13038,
+  "cold_parallel_actual_ms": 10171,
+  "warm_deps_median_ms": 2653,
+  "parallel_fork_total_median_ms": 1484,
+  "parallel_fork_total_p95_ms": 1486.7,
+  "per_shard_fork_median_ms": 782.5,
+  "per_shard_fork_p95_ms": 788.5,
+  "speedup_x": 8.79,
+  "speedup_vs_cold_parallel_x": 6.85,
   "cow_memory": {
     "shard_count": 4,
-    "total_rss_mb": 197.32,
-    "total_pss_mb": 63.85,
-    "saved_mb": 133.47,
-    "dedup_ratio": 3.09
+    "total_rss_mb": 176.99,
+    "total_pss_mb": 56.44,
+    "saved_mb": 120.55,
+    "dedup_ratio": 3.14
   }
 }

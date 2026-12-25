@@ -3,7 +3,7 @@
   "run2_deps_cache_hit": true,
   "run2_build_cache_miss": true,
   "run3_deps_cache_miss": true,
-  "gc_removed_points": 4,
-  "gc_kept_keys": 1,
+  "gc_removed_points": 3,
+  "gc_kept_keys": 2,
   "gc_preserved_bootable": true
 }

@@ -13,7 +13,7 @@ Built for the **Virtax Holiday Hackathon** (December 21, 2026 – January 2, 202
 
 ## Live Results (Measured on Real Virtax `v0.1.20`)
 
-Every figure below is generated strictly from raw machine JSON under [`results/`](results/) by [`scripts/generate-results-table.py`](scripts/generate-results-table.py) and verified in CI with `--check`. Measured on real `x86_64` KVM in [CI run `51771130248`](https://github.com/kabirrajsingh/kiln/actions/runs/51771130248).
+Every figure below is generated strictly from raw machine JSON under [`results/`](results/) by [`scripts/generate-results-table.py`](scripts/generate-results-table.py) and verified in CI with `--check`. Measured on real `x86_64` KVM in [CI run `51772798033`](https://github.com/kabirrajsingh/kiln/actions/runs/51772798033).
 
 > **Demo video (2m28s, 1080p H.264):** [`demo/kiln-demo.mp4`](demo/kiln-demo.mp4) — live Virtax `v0.1.20` output, real `kiln ui` console loaded from `kiln-live-prove.db`, and all 5 passing proofs.
 
@@ -22,16 +22,16 @@ Every figure below is generated strictly from raw machine JSON under [`results/`
 
 | Proof | Metric | Measured Result | Status |
 | :--- | :--- | :--- | :--- |
-| 1. Fork Speedup | Cold uncached run (4 parallel shards) | 8.04 s (0.00x slower than warm fork) | PASS |
-| 1. Fork Speedup | Cold sequential baseline (synthesized from 1 run) | 12.37 s (7.58x slower than warm fork) | PASS |
-| 1. Fork Speedup | Warm-deps build-only (1 run, shards skipped) | 2.02 s | PASS |
-| 1. Fork Speedup | 4-shard parallel fork from Build Point (median / p95) | 1.63 s / 1.63 s | PASS |
-| 1. Fork Latency | Per-shard fork-to-ready (median / p95) | 794 ms / 802 ms | PASS |
-| 1. CoW Memory | Sum(RSS) vs Sum(PSS) across 4 live VMMs | 197.3 MiB RSS vs 63.9 MiB PSS (**3.09x** dedup, 133.5 MiB saved) | PASS |
+| 1. Fork Speedup | Cold uncached run (4 parallel shards) | 10.17 s (6.85x slower than warm fork) | PASS |
+| 1. Fork Speedup | Cold sequential baseline (synthesized from 1 run) | 13.04 s (8.79x slower than warm fork) | PASS |
+| 1. Fork Speedup | Warm-deps build-only (1 run, shards skipped) | 2.65 s | PASS |
+| 1. Fork Speedup | 4-shard parallel fork from Build Point (median / p95) | 1.48 s / 1.49 s | PASS |
+| 1. Fork Latency | Per-shard fork-to-ready (median / p95) | 782 ms / 788 ms | PASS |
+| 1. CoW Memory | Sum(RSS) vs Sum(PSS) across 4 live VMMs | 177.0 MiB RSS vs 56.4 MiB PSS (**3.14x** dedup, 120.5 MiB saved) | PASS |
 | 2. Zero-Secret Security | Raw egress blocked / Secret scan leaks / Build proxy / Fork replay / Admin escalation / HMAC chain | 3/3 blocked · 0 leaks · build `200` (`MISS`) → `200` (`HIT`) · fork replay `403` · admin `403` · HMAC `True` (3 entries) | PASS |
 | 3. Guest Hooks | `before-capture` / `after-start-from-point` / `after-wake` / unique nonces / SQLite integrity | `True` · `4/4` · `True` · `4/4` nonces · ephemeral scrubbed `True` · integrity `True` | PASS |
-| 4. Failure Point Debug | Freeze + time-travel `kiln attach` #1 & immutability check #2 | attach #1 `363 ms` (poisoned=`True`) · attach #2 `366 ms` (immutable=`True`) | PASS |
-| 5. DAG Cache & Safe GC | Code-only deps hit / Deps invalidation / Lineage-safe GC | deps hit=`True` · invalidation=`True` · removed `4` points · kept `1` keys (leaf + CoW ancestor) bootable=`True` | PASS |
+| 4. Failure Point Debug | Freeze + time-travel `kiln attach` #1 & immutability check #2 | attach #1 `365 ms` (poisoned=`True`) · attach #2 `362 ms` (immutable=`True`) | PASS |
+| 5. DAG Cache & Safe GC | Code-only deps hit / Deps invalidation / Lineage-safe GC | deps hit=`True` · invalidation=`True` · removed `3` points · kept `2` keys (leaf + CoW ancestor) bootable=`True` | PASS |
 <!-- KILN_RESULTS_END -->
 
 ---
