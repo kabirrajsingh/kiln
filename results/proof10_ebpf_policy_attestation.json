@@ -1,0 +1,40 @@
+{
+  "passed": true,
+  "env": {
+    "virtax_version": "0.1.20",
+    "arch": "amd64",
+    "kernel": "7.0.0-1024-azure"
+  },
+  "clean_status": "passed",
+  "clean_violation_count": 0,
+  "artifacts_reproducible": true,
+  "reproducible_artifact_count": 2,
+  "reproducible_artifacts": {
+    "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
+    "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
+  },
+  "bpf_prog_ids": [
+    2,
+    3,
+    4
+  ],
+  "guest_kernel_release": "6.18.66",
+  "attestation_verified": true,
+  "statement_sha256": "17b1788e719e4199d4467ab258560d0ba7402412a0c129cf0832d2217c2ada89",
+  "tamper_rejected": true,
+  "attack_exit_code": 1,
+  "attack_blocked": true,
+  "attack_shard1_status": "policy_violation",
+  "attack_shard1_exit_code": 0,
+  "attack_rules_triggered": [
+    "unauthorized_connect",
+    "unauthorized_write",
+    "unexpected_exec"
+  ],
+  "attack_violation_count": 4,
+  "attack_caught_write": true,
+  "attack_caught_exec": true,
+  "attack_caught_connect": true,
+  "attack_frozen": true,
+  "attack_failure_point_id": "pnt_f667401c4a5a4e95fbae"
+}

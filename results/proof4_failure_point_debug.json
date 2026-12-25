@@ -1,9 +1,9 @@
 {
   "passed": true,
-  "run_id": "run-20261225T115756Z-b8ba4f139861",
-  "failure_point_id": "pnt_240d739142cc321ce583",
-  "attach1_ms": 844,
+  "run_id": "run-20261225T175743Z-809ae122bca2",
+  "failure_point_id": "pnt_2c2491559cf6b526b0a1",
+  "attach1_ms": 258,
   "attach1_saw_corrupt_state": true,
-  "attach2_ms": 762,
+  "attach2_ms": 259,
   "point_immutable": true
 }

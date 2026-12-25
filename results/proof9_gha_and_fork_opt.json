@@ -1,0 +1,46 @@
+{
+  "passed": true,
+  "env": {
+    "virtax_version": "0.1.20",
+    "arch": "amd64",
+    "kernel": "7.0.0-1024-azure"
+  },
+  "trials": 3,
+  "legacy_per_shard_median_ms": 815.0,
+  "legacy_per_shard_p95_ms": 1040.3,
+  "legacy_total_median_ms": 1712.0,
+  "legacy_phases_median": {
+    "net_ms": 2.0,
+    "disk_copy_ms": 4.0,
+    "create_machine_ms": 3.0,
+    "wait_running_ms": 762.0,
+    "egress_ms": 2.0,
+    "guest_ready_ms": 37.5,
+    "lease_ms": 0.0,
+    "post_boot_ms": 41.5,
+    "total_fork_ms": 815.0
+  },
+  "opt_per_shard_median_ms": 648.0,
+  "opt_per_shard_p95_ms": 752.2,
+  "opt_total_median_ms": 1601.0,
+  "opt_phases_median": {
+    "net_ms": 3.0,
+    "disk_copy_ms": 4.0,
+    "create_machine_ms": 4.0,
+    "wait_running_ms": 607.0,
+    "egress_ms": 2.5,
+    "guest_ready_ms": 31.0,
+    "lease_ms": 3.0,
+    "post_boot_ms": 32.0,
+    "total_fork_ms": 648.0
+  },
+  "ms_saved": 167.0,
+  "total_ms_saved": 111.0,
+  "reduction_pct": 20.5,
+  "gha_workflow": "examples/stateful-service-ci/.github/workflows/sample-ci.yml",
+  "gha_project": "sample-stateful-service-ci",
+  "gha_stages": 2,
+  "gha_shards": 4,
+  "gha_total_ms": 5450.0,
+  "gha_run_passed": true
+}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none';">
-<title>kiln Forensic Diff: pnt_95541a74fb83d034a9a2 → pnt_348ae4d2486d67432bb6 · kiln forensic report</title>
+<title>kiln Forensic Diff: pnt_ad8b61cbdcd0407f5f4f → pnt_7419e932e48dfdb9fb7c · kiln forensic report</title>
 <style>
   :root {
     --bg: #0a0e14;
@@ -501,17 +501,17 @@
         <span class="brand-mark"><span class="brand-dot"></span>kiln forensic report</span>
         <span class="badge badge-rose">FROZEN · FAILURE POINT</span>
       </div>
-      <h1>kiln Forensic Diff: pnt_95541a74fb83d034a9a2 → pnt_348ae4d2486d67432bb6</h1>
+      <h1>kiln Forensic Diff: pnt_ad8b61cbdcd0407f5f4f → pnt_7419e932e48dfdb9fb7c</h1>
       <div class="meta-line">
         
-        <span><span class="meta-key">diff:</span> pnt_95541a74fb83d034a9a2 → pnt_348ae4d2486d67432bb6</span>
+        <span><span class="meta-key">diff:</span> pnt_ad8b61cbdcd0407f5f4f → pnt_7419e932e48dfdb9fb7c</span>
         <span><span class="meta-key">kernel:</span> 6.18.66</span>
-        <span><span class="meta-key">generated:</span> 2026-12-25T11:58:27Z</span>
+        <span><span class="meta-key">generated:</span> 2026-12-25T17:58:10Z</span>
       </div>
     </div>
     <div class="header-right">
       
-      <div class="point-pill">Failure Point: pnt_348ae4d2486d67432bb6</div>
+      <div class="point-pill">Failure Point: pnt_7419e932e48dfdb9fb7c</div>
       
     </div>
   </header>
@@ -520,9 +520,9 @@
   <section class="attach-bar" aria-label="Time-travel attach command">
     <div>
       <div class="attach-label">Interactive Time-Travel Attach (Non-Mutating Clone)</div>
-      <div class="attach-cmd" id="attach-cmd-text">kiln attach &lt;run-id&gt; --shard &lt;N&gt;  # point pnt_348ae4d2486d67432bb6</div>
+      <div class="attach-cmd" id="attach-cmd-text">kiln attach &lt;run-id&gt; --shard &lt;N&gt;  # point pnt_7419e932e48dfdb9fb7c</div>
     </div>
-    <button type="button" class="copy-btn" id="copy-attach-btn" data-cmd="kiln attach &lt;run-id&gt; --shard &lt;N&gt;  # point pnt_348ae4d2486d67432bb6">Copy command</button>
+    <button type="button" class="copy-btn" id="copy-attach-btn" data-cmd="kiln attach &lt;run-id&gt; --shard &lt;N&gt;  # point pnt_7419e932e48dfdb9fb7c">Copy command</button>
   </section>
   
 
@@ -537,7 +537,7 @@
       <div class="kpi-row">
         <div class="kpi">
           <div class="kpi-label">Total Events</div>
-          <div class="kpi-val val-cyan">28</div>
+          <div class="kpi-val val-cyan">27</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Dropped</div>
@@ -572,11 +572,11 @@
       </div>
       <div class="health-grid">
         <div class="health-box ">
-          <div class="health-label">Point A · pnt_95541a74fb83d034a9a2</div>
+          <div class="health-label">Point A · pnt_ad8b61cbdcd0407f5f4f</div>
           <div class="health-text">—</div>
         </div>
         <div class="health-box ">
-          <div class="health-label">Point B · pnt_348ae4d2486d67432bb6</div>
+          <div class="health-label">Point B · pnt_7419e932e48dfdb9fb7c</div>
           <div class="health-text">—</div>
         </div>
       </div>
@@ -624,15 +624,15 @@
   <section class="card">
     <div class="card-head">
       <h2 class="card-title">Kernel eBPF Causal Event Timeline</h2>
-      <span class="visible-count" id="event-visible-count">Showing 28 of 28 events</span>
+      <span class="visible-count" id="event-visible-count">Showing 27 of 27 events</span>
     </div>
     <div class="toolbar">
       <div class="pill-group" role="tablist" aria-label="Filter events by category">
-        <button type="button" class="filter-pill active" data-filter="ALL" aria-pressed="true">ALL <span class="pill-count">28</span></button>
+        <button type="button" class="filter-pill active" data-filter="ALL" aria-pressed="true">ALL <span class="pill-count">27</span></button>
         <button type="button" class="filter-pill" data-filter="EXECVE" aria-pressed="false">EXECVE <span class="pill-count">7</span></button>
         <button type="button" class="filter-pill" data-filter="FILE_WRITE" aria-pressed="false">FILE_WRITE <span class="pill-count">12</span></button>
         <button type="button" class="filter-pill" data-filter="CONNECT" aria-pressed="false">CONNECT <span class="pill-count">2</span></button>
-        <button type="button" class="filter-pill" data-filter="SIGNAL" aria-pressed="false">SIGNAL <span class="pill-count">7</span></button>
+        <button type="button" class="filter-pill" data-filter="SIGNAL" aria-pressed="false">SIGNAL <span class="pill-count">6</span></button>
       </div>
       <div class="search-wrap">
         <input type="search" id="event-search" class="search-input" placeholder="Filter comm, target, PID, errno, signal..." aria-label="Search eBPF events">
@@ -668,13 +668,13 @@
             <td class="val-muted">—</td>
           </tr>
           
-          <tr class="" data-category="FILE_WRITE" data-search="2 70 63 file_write file_write kiln-guest /run/kiln/.flight-checkpoint-1645420137.tmp — 0 —">
+          <tr class="" data-category="FILE_WRITE" data-search="2 69 63 file_write file_write kiln-guest /run/kiln/.flight-checkpoint-886886705.tmp — 0 —">
             <td class="val-muted">2</td>
-            <td class="val-muted">&#43;2.121s</td>
-            <td>70/63</td>
+            <td class="val-muted">&#43;2.426s</td>
+            <td>69/63</td>
             <td><span class="badge badge-amber">FILE_WRITE</span></td>
             <td class="val-cyan">kiln-guest</td>
-            <td class="cell-target">/run/kiln/.flight-checkpoint-1645420137.tmp</td>
+            <td class="cell-target">/run/kiln/.flight-checkpoint-886886705.tmp</td>
             <td>—</td>
             <td class="val-emerald">0</td>
             <td class="val-muted">—</td>
@@ -682,7 +682,7 @@
           
           <tr class="" data-category="EXECVE" data-search="3 73 73 execve execve tokio-rt-worker /bin/echo — 0 —">
             <td class="val-muted">3</td>
-            <td class="val-muted">&#43;2.899s</td>
+            <td class="val-muted">&#43;2.610s</td>
             <td>73/73</td>
             <td><span class="badge badge-cyan">EXECVE</span></td>
             <td class="val-cyan">tokio-rt-worker</td>
@@ -694,7 +694,7 @@
           
           <tr class="" data-category="EXECVE" data-search="4 75 75 execve execve tokio-rt-worker /bin/sh — 0 —">
             <td class="val-muted">4</td>
-            <td class="val-muted">&#43;2.919s</td>
+            <td class="val-muted">&#43;2.635s</td>
             <td>75/75</td>
             <td><span class="badge badge-cyan">EXECVE</span></td>
             <td class="val-cyan">tokio-rt-worker</td>
@@ -706,7 +706,7 @@
           
           <tr class="" data-category="FILE_WRITE" data-search="5 75 75 file_write file_write sh /workspace/corrupt.dat — 0 —">
             <td class="val-muted">5</td>
-            <td class="val-muted">&#43;2.921s</td>
+            <td class="val-muted">&#43;2.639s</td>
             <td>75/75</td>
             <td><span class="badge badge-amber">FILE_WRITE</span></td>
             <td class="val-cyan">sh</td>
@@ -718,7 +718,7 @@
           
           <tr class="" data-category="EXECVE" data-search="6 75 75 execve execve sh /bin/sync — 0 —">
             <td class="val-muted">6</td>
-            <td class="val-muted">&#43;2.925s</td>
+            <td class="val-muted">&#43;2.643s</td>
             <td>75/75</td>
             <td><span class="badge badge-cyan">EXECVE</span></td>
             <td class="val-cyan">sh</td>
@@ -730,7 +730,7 @@
           
           <tr class="" data-category="EXECVE" data-search="7 77 77 execve execve tokio-rt-worker /bin/sh — 0 —">
             <td class="val-muted">7</td>
-            <td class="val-muted">&#43;2.940s</td>
+            <td class="val-muted">&#43;2.659s</td>
             <td>77/77</td>
             <td><span class="badge badge-cyan">EXECVE</span></td>
             <td class="val-cyan">tokio-rt-worker</td>
@@ -742,7 +742,7 @@
           
           <tr class="" data-category="EXECVE" data-search="8 78 78 execve execve sh /usr/bin/wget — 0 —">
             <td class="val-muted">8</td>
-            <td class="val-muted">&#43;2.944s</td>
+            <td class="val-muted">&#43;2.665s</td>
             <td>78/78</td>
             <td><span class="badge badge-cyan">EXECVE</span></td>
             <td class="val-cyan">sh</td>
@@ -754,7 +754,7 @@
           
           <tr class="" data-category="CONNECT" data-search="9 78 78 connect_attempt connect wget 1.1.1.1 80 0 —">
             <td class="val-muted">9</td>
-            <td class="val-muted">&#43;2.946s</td>
+            <td class="val-muted">&#43;2.668s</td>
             <td>78/78</td>
             <td><span class="badge badge-emerald">CONNECT_ATTEMPT</span></td>
             <td class="val-cyan">wget</td>
@@ -764,33 +764,9 @@
             <td class="val-muted">—</td>
           </tr>
           
-          <tr class="" data-category="SIGNAL" data-search="10 0 0 signal signal swapper/0  — — sigalrm">
+          <tr class="" data-category="SIGNAL" data-search="10 65 63 kill signal kiln-guest  — — sigurg">
             <td class="val-muted">10</td>
-            <td class="val-muted">&#43;4.946s</td>
-            <td>0/0</td>
-            <td><span class="badge badge-rose">SIGNAL</span></td>
-            <td class="val-cyan">swapper/0</td>
-            <td class="cell-target"></td>
-            <td>—</td>
-            <td class="val-muted">—</td>
-            <td class="val-amber">SIGALRM</td>
-          </tr>
-          
-          <tr class="row-danger" data-category="CONNECT" data-search="11 78 78 connect_result connect wget 1.1.1.1 80 -512 (erestartsys) —">
-            <td class="val-muted">11</td>
-            <td class="val-muted">&#43;4.946s</td>
-            <td>78/78</td>
-            <td><span class="badge badge-emerald">CONNECT_RESULT</span></td>
-            <td class="val-cyan">wget</td>
-            <td class="cell-target">1.1.1.1</td>
-            <td>80</td>
-            <td class="val-rose">-512 (ERESTARTSYS)</td>
-            <td class="val-muted">—</td>
-          </tr>
-          
-          <tr class="" data-category="SIGNAL" data-search="12 65 63 kill signal kiln-guest  — — sigurg">
-            <td class="val-muted">12</td>
-            <td class="val-muted">&#43;4.947s</td>
+            <td class="val-muted">&#43;2.670s</td>
             <td>65/63</td>
             <td><span class="badge badge-rose">KILL</span></td>
             <td class="val-cyan">kiln-guest</td>
@@ -800,9 +776,33 @@
             <td class="val-amber">SIGURG</td>
           </tr>
           
+          <tr class="" data-category="SIGNAL" data-search="11 0 0 signal signal swapper/0  — — sigalrm">
+            <td class="val-muted">11</td>
+            <td class="val-muted">&#43;4.666s</td>
+            <td>0/0</td>
+            <td><span class="badge badge-rose">SIGNAL</span></td>
+            <td class="val-cyan">swapper/0</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIGALRM</td>
+          </tr>
+          
+          <tr class="row-danger" data-category="CONNECT" data-search="12 78 78 connect_result connect wget 1.1.1.1 80 -512 (erestartsys) —">
+            <td class="val-muted">12</td>
+            <td class="val-muted">&#43;4.667s</td>
+            <td>78/78</td>
+            <td><span class="badge badge-emerald">CONNECT_RESULT</span></td>
+            <td class="val-cyan">wget</td>
+            <td class="cell-target">1.1.1.1</td>
+            <td>80</td>
+            <td class="val-rose">-512 (ERESTARTSYS)</td>
+            <td class="val-muted">—</td>
+          </tr>
+          
           <tr class="" data-category="EXECVE" data-search="13 80 80 execve execve tokio-rt-worker /bin/sh — 0 —">
             <td class="val-muted">13</td>
-            <td class="val-muted">&#43;4.955s</td>
+            <td class="val-muted">&#43;4.677s</td>
             <td>80/80</td>
             <td><span class="badge badge-cyan">EXECVE</span></td>
             <td class="val-cyan">tokio-rt-worker</td>
@@ -814,7 +814,7 @@
           
           <tr class="" data-category="EXECVE" data-search="14 81 81 execve execve sh /bin/sh — 0 —">
             <td class="val-muted">14</td>
-            <td class="val-muted">&#43;4.956s</td>
+            <td class="val-muted">&#43;4.679s</td>
             <td>81/81</td>
             <td><span class="badge badge-cyan">EXECVE</span></td>
             <td class="val-cyan">sh</td>
@@ -826,7 +826,7 @@
           
           <tr class="row-danger" data-category="SIGNAL" data-search="15 81 81 kill signal sh  — — sigabrt">
             <td class="val-muted">15</td>
-            <td class="val-muted">&#43;4.957s</td>
+            <td class="val-muted">&#43;4.680s</td>
             <td>81/81</td>
             <td><span class="badge badge-rose">KILL</span></td>
             <td class="val-cyan">sh</td>
@@ -838,7 +838,7 @@
           
           <tr class="row-danger" data-category="SIGNAL" data-search="16 81 81 signal signal sh  — — sigabrt">
             <td class="val-muted">16</td>
-            <td class="val-muted">&#43;4.957s</td>
+            <td class="val-muted">&#43;4.680s</td>
             <td>81/81</td>
             <td><span class="badge badge-rose">SIGNAL</span></td>
             <td class="val-cyan">sh</td>
@@ -848,45 +848,21 @@
             <td class="val-rose">SIGABRT</td>
           </tr>
           
-          <tr class="" data-category="SIGNAL" data-search="17 65 63 kill signal kiln-guest  — — sigurg">
+          <tr class="" data-category="FILE_WRITE" data-search="17 69 63 file_write file_write kiln-guest /run/kiln/.flight-checkpoint-304237270.tmp — 0 —">
             <td class="val-muted">17</td>
-            <td class="val-muted">&#43;5.980s</td>
-            <td>65/63</td>
-            <td><span class="badge badge-rose">KILL</span></td>
-            <td class="val-cyan">kiln-guest</td>
-            <td class="cell-target"></td>
-            <td>—</td>
-            <td class="val-muted">—</td>
-            <td class="val-amber">SIGURG</td>
-          </tr>
-          
-          <tr class="" data-category="SIGNAL" data-search="18 65 63 kill signal kiln-guest  — — sigurg">
-            <td class="val-muted">18</td>
-            <td class="val-muted">&#43;5.981s</td>
-            <td>65/63</td>
-            <td><span class="badge badge-rose">KILL</span></td>
-            <td class="val-cyan">kiln-guest</td>
-            <td class="cell-target"></td>
-            <td>—</td>
-            <td class="val-muted">—</td>
-            <td class="val-amber">SIGURG</td>
-          </tr>
-          
-          <tr class="" data-category="FILE_WRITE" data-search="19 68 63 file_write file_write kiln-guest /run/kiln/.flight-checkpoint-588466185.tmp — 0 —">
-            <td class="val-muted">19</td>
-            <td class="val-muted">&#43;5.984s</td>
-            <td>68/63</td>
+            <td class="val-muted">&#43;5.703s</td>
+            <td>69/63</td>
             <td><span class="badge badge-amber">FILE_WRITE</span></td>
             <td class="val-cyan">kiln-guest</td>
-            <td class="cell-target">/run/kiln/.flight-checkpoint-588466185.tmp</td>
+            <td class="cell-target">/run/kiln/.flight-checkpoint-304237270.tmp</td>
             <td>—</td>
             <td class="val-emerald">0</td>
             <td class="val-muted">—</td>
           </tr>
           
-          <tr class="" data-category="FILE_WRITE" data-search="20 56 1 file_write file_write tokio-rt-worker /dev/kmsg — 0 —">
-            <td class="val-muted">20</td>
-            <td class="val-muted">&#43;6.023s</td>
+          <tr class="" data-category="FILE_WRITE" data-search="18 56 1 file_write file_write tokio-rt-worker /dev/kmsg — 0 —">
+            <td class="val-muted">18</td>
+            <td class="val-muted">&#43;5.754s</td>
             <td>56/1</td>
             <td><span class="badge badge-amber">FILE_WRITE</span></td>
             <td class="val-cyan">tokio-rt-worker</td>
@@ -896,9 +872,9 @@
             <td class="val-muted">—</td>
           </tr>
           
-          <tr class="" data-category="FILE_WRITE" data-search="21 57 1 file_write file_write tokio-rt-worker /dev/kmsg — 0 —">
-            <td class="val-muted">21</td>
-            <td class="val-muted">&#43;6.041s</td>
+          <tr class="" data-category="FILE_WRITE" data-search="19 57 1 file_write file_write tokio-rt-worker /dev/kmsg — 0 —">
+            <td class="val-muted">19</td>
+            <td class="val-muted">&#43;5.790s</td>
             <td>57/1</td>
             <td><span class="badge badge-amber">FILE_WRITE</span></td>
             <td class="val-cyan">tokio-rt-worker</td>
@@ -908,9 +884,9 @@
             <td class="val-muted">—</td>
           </tr>
           
-          <tr class="" data-category="FILE_WRITE" data-search="22 57 1 file_write file_write tokio-rt-worker /etc/hostname.virtax — 0 —">
-            <td class="val-muted">22</td>
-            <td class="val-muted">&#43;6.045s</td>
+          <tr class="" data-category="FILE_WRITE" data-search="20 57 1 file_write file_write tokio-rt-worker /etc/hostname.virtax — 0 —">
+            <td class="val-muted">20</td>
+            <td class="val-muted">&#43;5.797s</td>
             <td>57/1</td>
             <td><span class="badge badge-amber">FILE_WRITE</span></td>
             <td class="val-cyan">tokio-rt-worker</td>
@@ -920,9 +896,9 @@
             <td class="val-muted">—</td>
           </tr>
           
-          <tr class="" data-category="FILE_WRITE" data-search="23 57 1 file_write file_write tokio-rt-worker /etc/hosts.virtax — 0 —">
-            <td class="val-muted">23</td>
-            <td class="val-muted">&#43;6.051s</td>
+          <tr class="" data-category="FILE_WRITE" data-search="21 57 1 file_write file_write tokio-rt-worker /etc/hosts.virtax — 0 —">
+            <td class="val-muted">21</td>
+            <td class="val-muted">&#43;5.805s</td>
             <td>57/1</td>
             <td><span class="badge badge-amber">FILE_WRITE</span></td>
             <td class="val-cyan">tokio-rt-worker</td>
@@ -932,9 +908,9 @@
             <td class="val-muted">—</td>
           </tr>
           
-          <tr class="" data-category="FILE_WRITE" data-search="24 57 1 file_write file_write tokio-rt-worker /etc/.resolv.conf.virtax — 0 —">
-            <td class="val-muted">24</td>
-            <td class="val-muted">&#43;6.051s</td>
+          <tr class="" data-category="FILE_WRITE" data-search="22 57 1 file_write file_write tokio-rt-worker /etc/.resolv.conf.virtax — 0 —">
+            <td class="val-muted">22</td>
+            <td class="val-muted">&#43;5.807s</td>
             <td>57/1</td>
             <td><span class="badge badge-amber">FILE_WRITE</span></td>
             <td class="val-cyan">tokio-rt-worker</td>
@@ -944,9 +920,9 @@
             <td class="val-muted">—</td>
           </tr>
           
-          <tr class="" data-category="SIGNAL" data-search="25 65 63 kill signal kiln-guest  — — sigurg">
-            <td class="val-muted">25</td>
-            <td class="val-muted">&#43;6.111s</td>
+          <tr class="" data-category="SIGNAL" data-search="23 65 63 kill signal kiln-guest  — — sigurg">
+            <td class="val-muted">23</td>
+            <td class="val-muted">&#43;5.826s</td>
             <td>65/63</td>
             <td><span class="badge badge-rose">KILL</span></td>
             <td class="val-cyan">kiln-guest</td>
@@ -956,10 +932,10 @@
             <td class="val-amber">SIGURG</td>
           </tr>
           
-          <tr class="" data-category="FILE_WRITE" data-search="26 69 63 file_write file_write kiln-guest /dev/urandom — 0 —">
-            <td class="val-muted">26</td>
-            <td class="val-muted">&#43;6.129s</td>
-            <td>69/63</td>
+          <tr class="" data-category="FILE_WRITE" data-search="24 66 63 file_write file_write kiln-guest /dev/urandom — 0 —">
+            <td class="val-muted">24</td>
+            <td class="val-muted">&#43;5.845s</td>
+            <td>66/63</td>
             <td><span class="badge badge-amber">FILE_WRITE</span></td>
             <td class="val-cyan">kiln-guest</td>
             <td class="cell-target">/dev/urandom</td>
@@ -968,28 +944,40 @@
             <td class="val-muted">—</td>
           </tr>
           
-          <tr class="" data-category="FILE_WRITE" data-search="27 69 63 file_write file_write kiln-guest /run/kiln/.tmp-2693257251 — 0 —">
-            <td class="val-muted">27</td>
-            <td class="val-muted">&#43;6.130s</td>
-            <td>69/63</td>
+          <tr class="" data-category="FILE_WRITE" data-search="25 66 63 file_write file_write kiln-guest /run/kiln/.tmp-882983222 — 0 —">
+            <td class="val-muted">25</td>
+            <td class="val-muted">&#43;5.846s</td>
+            <td>66/63</td>
             <td><span class="badge badge-amber">FILE_WRITE</span></td>
             <td class="val-cyan">kiln-guest</td>
-            <td class="cell-target">/run/kiln/.tmp-2693257251</td>
+            <td class="cell-target">/run/kiln/.tmp-882983222</td>
             <td>—</td>
             <td class="val-emerald">0</td>
             <td class="val-muted">—</td>
           </tr>
           
-          <tr class="" data-category="FILE_WRITE" data-search="28 69 63 file_write file_write kiln-guest /run/kiln/.tmp-3469071736 — 0 —">
-            <td class="val-muted">28</td>
-            <td class="val-muted">&#43;6.132s</td>
-            <td>69/63</td>
+          <tr class="" data-category="FILE_WRITE" data-search="26 66 63 file_write file_write kiln-guest /run/kiln/.tmp-3047148457 — 0 —">
+            <td class="val-muted">26</td>
+            <td class="val-muted">&#43;5.847s</td>
+            <td>66/63</td>
             <td><span class="badge badge-amber">FILE_WRITE</span></td>
             <td class="val-cyan">kiln-guest</td>
-            <td class="cell-target">/run/kiln/.tmp-3469071736</td>
+            <td class="cell-target">/run/kiln/.tmp-3047148457</td>
             <td>—</td>
             <td class="val-emerald">0</td>
             <td class="val-muted">—</td>
+          </tr>
+          
+          <tr class="" data-category="SIGNAL" data-search="27 65 63 kill signal kiln-guest  — — sigurg">
+            <td class="val-muted">27</td>
+            <td class="val-muted">&#43;5.894s</td>
+            <td>65/63</td>
+            <td><span class="badge badge-rose">KILL</span></td>
+            <td class="val-cyan">kiln-guest</td>
+            <td class="cell-target"></td>
+            <td>—</td>
+            <td class="val-muted">—</td>
+            <td class="val-amber">SIGURG</td>
           </tr>
           
         </tbody>
@@ -1001,7 +989,7 @@
 
   <footer class="footer">
     <span>kiln forensic console · self-contained offline HTML artifact (zero external CDN/fonts/assets)</span>
-    <span>28 kernel events recorded</span>
+    <span>27 kernel events recorded</span>
   </footer>
 </div>
 <script>

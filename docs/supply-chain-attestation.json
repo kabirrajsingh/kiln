@@ -1,0 +1,93 @@
+{
+  "version": "kiln.attestation/v1",
+  "run_id": "run-20261225T175936Z-0d6638d74b83",
+  "project": "supply-chain-policy",
+  "generated_at": "2026-12-25T17:59:39.716591393Z",
+  "stage_merkle_keys": {
+    "build": "bc6382dc482bda60b5443dbfb195b0de52a2781cd787ff944a277a66d3422248",
+    "deps": "23d73eadeaf4cc5696296be495822197c0a780d7737cc36dd2ba2c366644e41d"
+  },
+  "base_point_id": "pnt_9da76e95c1c9b80622de",
+  "kernel_release": "6.18.66",
+  "bpf_prog_ids": [
+    2,
+    3,
+    4
+  ],
+  "policy_enforced": true,
+  "policy_passed": true,
+  "artifacts_reproducible": true,
+  "reproducible_artifacts": {
+    "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
+    "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
+  },
+  "provenance_chain_head": "c5bf9f97416795e78f79140ff77a608c2718136d1ee0710c0e41a1058b43ad89",
+  "shards": [
+    {
+      "index": 0,
+      "machine_id": "mch_bdf7e473a138d6d78e53",
+      "status": "passed",
+      "policy_passed": true,
+      "violation_count": 0,
+      "artifacts": {
+        "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
+        "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "index": 1,
+      "machine_id": "mch_6abee2046a768c2fabc3",
+      "status": "passed",
+      "policy_passed": true,
+      "violation_count": 0,
+      "artifacts": {
+        "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
+        "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "index": 2,
+      "machine_id": "mch_41894ae52175f7f61c16",
+      "status": "passed",
+      "policy_passed": true,
+      "violation_count": 0,
+      "artifacts": {
+        "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
+        "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "index": 3,
+      "machine_id": "mch_18a18be95cc8d655a53f",
+      "status": "passed",
+      "policy_passed": true,
+      "violation_count": 0,
+      "artifacts": {
+        "dist/manifest.txt": "f18a683873fc357b8ea81a00c2e68ca5d16904195440924deb134ec4d246e934",
+        "dist/release.bin": "af3f3cbf3362a67d943952c8011df3be656536f71ff190c8789d78d5a4a334c1"
+      },
+      "bpf_prog_ids": [
+        2,
+        3,
+        4
+      ]
+    }
+  ],
+  "statement_sha256": "17b1788e719e4199d4467ab258560d0ba7402412a0c129cf0832d2217c2ada89",
+  "hmac_sha256": "86f2a06a729a93178052b03942a0faceab3a50b3352c42ff7029036de651fd7a"
+}
