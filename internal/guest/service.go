@@ -75,6 +75,7 @@ type Options struct {
 	BootIDPath     string
 	UrandomPath    string
 	SkipGlobalSync bool
+	DisableEBPF    bool
 }
 
 // Service implements both virtax.init.GuestServer and kiln.guest.v1.RunnerServer.
@@ -101,6 +102,8 @@ type Service struct {
 	bootIDPath     string
 	urandomPath    string
 	skipGlobalSync bool
+
+	recorder *FlightRecorder
 
 	transfersMu sync.Mutex
 	transfers   map[string]*deltaTransfer
@@ -131,6 +134,12 @@ func NewService(opts ...Options) *Service {
 		o.UrandomPath = "/dev/urandom"
 	}
 
+	rec := NewFlightRecorder(4096)
+	_ = rec.LoadPersisted(filepath.Join(o.RunDir, "flight_recorder.jsonl"))
+	if !o.DisableEBPF {
+		_ = rec.Start()
+	}
+
 	return &Service{
 		cfg: Config{
 			WorkspaceDir: defaultWorkspaceDir,
@@ -143,8 +152,17 @@ func NewService(opts ...Options) *Service {
 		bootIDPath:     o.BootIDPath,
 		urandomPath:    o.UrandomPath,
 		skipGlobalSync: o.SkipGlobalSync,
+		recorder:       rec,
 		transfers:      make(map[string]*deltaTransfer),
 	}
+}
+
+// Close releases background kernel eBPF resources owned by the guest service.
+func (s *Service) Close() error {
+	if s.recorder != nil {
+		return s.recorder.Close()
+	}
+	return nil
 }
 
 // Configure parses the JSON config and updates machine identity.
@@ -187,6 +205,9 @@ func (s *Service) Hook(ctx context.Context, req *initpb.HookRequest) (*initpb.Ho
 
 	switch moment {
 	case initpb.Hook_HOOK_BEFORE_CAPTURE:
+		if s.recorder != nil {
+			_ = s.recorder.Checkpoint(filepath.Join(s.runDir, "flight_recorder.jsonl"))
+		}
 		cmdResults, scrubbed, err := s.quiesceAndScrub(hookCtx, nil, nil)
 		if err != nil {
 			ok = false
@@ -295,6 +316,9 @@ func (s *Service) afterStartFromPoint(_ context.Context) (nonceHex string, nextG
 	s.bootID = bootID
 	s.entropyStirred = stirred
 	s.mu.Unlock()
+	if s.recorder != nil {
+		s.recorder.SetContext(nextGen, nonceHex)
+	}
 
 	if lastWriteErr != nil {
 		return nonceHex, nextGen, stirred, "", lastWriteErr
@@ -596,7 +620,38 @@ func (s *Service) Status(_ context.Context, _ *guestv1.StatusRequest) (*guestv1.
 		BootId:         s.bootID,
 	}
 	s.mu.RUnlock()
+	if s.recorder != nil {
+		_, total, _ := s.recorder.Snapshot(0, true)
+		reply.EbpfActive = s.recorder.Active()
+		reply.BpfProgIds = s.recorder.ProgIDs()
+		reply.EbpfError = s.recorder.Error()
+		reply.FlightEventsCaptured = total
+	}
 	return reply, nil
+}
+
+// GetFlightLog returns kernel-level eBPF raw-tracepoint events captured inside this microVM.
+func (s *Service) GetFlightLog(_ context.Context, req *guestv1.GetFlightLogRequest) (*guestv1.GetFlightLogReply, error) {
+	if s.recorder == nil {
+		return &guestv1.GetFlightLogReply{
+			EbpfActive: false,
+			EbpfError:  "flight recorder disabled",
+		}, nil
+	}
+	maxEvents := int(req.GetMaxEvents())
+	if maxEvents <= 0 {
+		maxEvents = 256
+	}
+	events, total, dropped := s.recorder.Snapshot(maxEvents, req.GetIncludePersisted())
+	return &guestv1.GetFlightLogReply{
+		EbpfActive:    s.recorder.Active(),
+		BpfProgIds:    s.recorder.ProgIDs(),
+		EbpfError:     s.recorder.Error(),
+		KernelRelease: s.recorder.KernelRelease(),
+		TotalCaptured: total,
+		DroppedEvents: dropped,
+		Events:        events,
+	}, nil
 }
 
 // ApplyDelta buffers chunked zstd-compressed tar payloads and extracts safely

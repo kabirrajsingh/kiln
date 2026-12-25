@@ -17,6 +17,7 @@ import (
 	"github.com/kabirrajsingh/kiln/internal/telemetry"
 	"github.com/kabirrajsingh/kiln/internal/ui"
 	"github.com/kabirrajsingh/kiln/internal/virtaxclient"
+	"golang.org/x/term"
 )
 
 func defaultStateDB() string {
@@ -80,6 +81,14 @@ func main() {
 		err = cmdRun(ctx, os.Args[2:])
 	case "attach":
 		err = cmdAttach(ctx, os.Args[2:])
+	case "flake-check":
+		err = cmdFlakeCheck(ctx, os.Args[2:])
+	case "bisect":
+		err = cmdBisect(ctx, os.Args[2:])
+	case "diff":
+		err = cmdDiff(ctx, os.Args[2:])
+	case "report":
+		err = cmdReport(os.Args[2:])
 	case "dag":
 		err = cmdDAG(ctx, os.Args[2:])
 	case "gc":
@@ -91,7 +100,7 @@ func main() {
 	case "status":
 		err = cmdStatus(ctx, os.Args[2:])
 	case "version":
-		fmt.Println("kiln v0.1.0 (Virtax v0.1.20 compatible)")
+		fmt.Println("kiln v0.2.0 (Virtax v0.1.20 compatible)")
 	default:
 		usage()
 		os.Exit(2)
@@ -107,7 +116,11 @@ func usage() {
 
 Usage:
   kiln run [-f kiln.toml] [--work-dir DIR] [--no-cache] [--shards N] [--json-out PATH] [--inject-file dst=src] [--env K=V] [--shard-env K=V]
-  kiln attach <run-id> --shard N [--exec "cmd"]
+  kiln attach <run-id> --shard N [--exec "cmd"] [--pty]
+  kiln flake-check [-f kiln.toml] [--runs 8] [--cmd "cmd"] [--base-point ID] [--base-disk ID] [--json-out PATH]
+  kiln bisect --base-point ID --base-disk ID --candidates candidates.json --cmd "cmd" [--workspace /workspace] [--json-out PATH]
+  kiln diff <point-A> <point-B> [--workspace /workspace] [--health-url URL] [--html-out PATH] [--md-out PATH] [--json-out PATH]
+  kiln report --diff diff.json [--html-out report.html] [--md-out pr-comment.md]
   kiln dag [--state-db PATH] [--json]
   kiln gc [--keep-recent N] [--keep-failures=true] [--keep-pinned=true] [--apply]
   kiln import-gha <workflow.yml> [-o kiln.toml]
@@ -184,12 +197,13 @@ func cmdRun(ctx context.Context, args []string) error {
 
 func cmdAttach(ctx context.Context, args []string) error {
 	if len(args) < 1 {
-		return fmt.Errorf("usage: kiln attach <run-id> --shard N [--exec cmd]")
+		return fmt.Errorf("usage: kiln attach <run-id> --shard N [--exec cmd] [--pty]")
 	}
 	runID := args[0]
 	fs := flag.NewFlagSet("attach", flag.ContinueOnError)
 	shardIdx := fs.Int("shard", 0, "shard index")
 	execCmd := fs.String("exec", "", "command to run inside frozen failure VM")
+	forcePTY := fs.Bool("pty", false, "attach interactive streaming PTY shell")
 	stateDB := fs.String("state-db", defaultStateDB(), "path to SQLite DAG state DB")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
@@ -205,6 +219,16 @@ func cmdAttach(ctx context.Context, args []string) error {
 	}
 	defer vc.Close()
 	orch := orchestrator.New(vc, store, newBrokerClient())
+	if *forcePTY || (*execCmd == "" && term.IsTerminal(int(os.Stdin.Fd()))) {
+		res, err := orch.AttachInteractive(ctx, runID, *shardIdx, *execCmd, os.Stdin, os.Stdout, os.Stderr)
+		if err != nil {
+			return err
+		}
+		if res.ExitCode != 0 {
+			os.Exit(int(res.ExitCode))
+		}
+		return nil
+	}
 	res, err := orch.Attach(ctx, runID, *shardIdx, *execCmd)
 	if err != nil {
 		return err
@@ -212,6 +236,291 @@ func cmdAttach(ctx context.Context, args []string) error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(res)
+}
+
+func cmdFlakeCheck(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("flake-check", flag.ContinueOnError)
+	cfgPath := fs.String("f", "kiln.toml", "path to kiln.toml")
+	workDir := fs.String("work-dir", "", "workspace directory")
+	runs := fs.Int("runs", 8, "number of simultaneous CoW forks")
+	cmd := fs.String("cmd", "", "test command to execute in every fork")
+	basePoint := fs.String("base-point", "", "warm Virtax Point ID to fork from")
+	baseDisk := fs.String("base-disk", "", "boot disk ID paired with --base-point")
+	stateDB := fs.String("state-db", defaultStateDB(), "path to SQLite DAG state DB")
+	jsonOut := fs.String("json-out", "", "write JSON FlakeReport to path")
+	var injectFiles multiFlag
+	fs.Var(&injectFiles, "inject-file", "extra file dst=src injected into forks")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	extras := make(map[string][]byte)
+	for _, spec := range injectFiles {
+		dst, src, ok := strings.Cut(spec, "=")
+		if !ok {
+			return fmt.Errorf("invalid --inject-file %q (expected dst=src)", spec)
+		}
+		raw, err := os.ReadFile(src)
+		if err != nil {
+			return err
+		}
+		extras[dst] = raw
+	}
+	var store *dag.Store
+	if *stateDB != "" {
+		var err error
+		store, err = dag.Open(*stateDB)
+		if err != nil {
+			return err
+		}
+		defer store.Close()
+	}
+	vc, err := connectVirtax(ctx)
+	if err != nil {
+		return err
+	}
+	defer vc.Close()
+	orch := orchestrator.New(vc, store, newBrokerClient())
+	rep, err := orch.FlakeCheck(ctx, orchestrator.FlakeCheckOpts{
+		ConfigPath:     *cfgPath,
+		WorkDir:        *workDir,
+		Command:        *cmd,
+		Runs:           *runs,
+		BasePointID:    *basePoint,
+		BaseBootDiskID: *baseDisk,
+		ExtraFiles:     extras,
+		Logf:           func(format string, a ...any) { fmt.Fprintf(os.Stderr, format+"\n", a...) },
+	})
+	if rep != nil && *jsonOut != "" {
+		if werr := telemetry.WriteJSONAtomic(*jsonOut, rep); werr != nil {
+			return werr
+		}
+	}
+	if rep != nil {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(rep)
+	}
+	return err
+}
+
+func cmdBisect(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("bisect", flag.ContinueOnError)
+	basePoint := fs.String("base-point", "", "warm Virtax Point ID")
+	baseDisk := fs.String("base-disk", "", "boot disk ID paired with --base-point")
+	candFile := fs.String("candidates", "", "JSON array of BisectCandidate entries")
+	cmd := fs.String("cmd", "", "test command to run for each probe")
+	workspace := fs.String("workspace", "/workspace", "workspace directory inside VM")
+	cfgPath := fs.String("f", "", "optional kiln.toml for guest service config")
+	jsonOut := fs.String("json-out", "", "write JSON BisectReport to path")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *candFile == "" || *basePoint == "" || *baseDisk == "" || *cmd == "" {
+		return fmt.Errorf("usage: kiln bisect --base-point ID --base-disk ID --candidates file.json --cmd \"...\"")
+	}
+	raw, err := os.ReadFile(*candFile)
+	if err != nil {
+		return err
+	}
+	type jsonCandidate struct {
+		CommitID     string            `json:"commit_id"`
+		Description  string            `json:"description"`
+		OverlayFiles map[string]string `json:"overlay_files"`
+	}
+	var rawCands []jsonCandidate
+	if err := json.Unmarshal(raw, &rawCands); err != nil {
+		return fmt.Errorf("parse candidates: %w", err)
+	}
+	cands := make([]orchestrator.BisectCandidate, 0, len(rawCands))
+	for _, rc := range rawCands {
+		ov := make(map[string][]byte, len(rc.OverlayFiles))
+		for k, v := range rc.OverlayFiles {
+			ov[k] = []byte(v)
+		}
+		cands = append(cands, orchestrator.BisectCandidate{
+			CommitID:     rc.CommitID,
+			Description:  rc.Description,
+			OverlayFiles: ov,
+		})
+	}
+	var guestSvc, hostAddr, netPolicy string
+	if *cfgPath != "" {
+		cfg, err := pipeline.Load(*cfgPath)
+		if err != nil {
+			return err
+		}
+		guestSvc = cfg.Cluster.GuestService
+		hostAddr = cfg.Cluster.HostServiceAddr
+		netPolicy = cfg.Shards.NetworkPolicy
+	}
+	vc, err := connectVirtax(ctx)
+	if err != nil {
+		return err
+	}
+	defer vc.Close()
+	orch := orchestrator.New(vc, nil, newBrokerClient())
+	rep, err := orch.Bisect(ctx, orchestrator.BisectOpts{
+		BasePointID:    *basePoint,
+		BaseBootDiskID: *baseDisk,
+		WorkspaceDir:   *workspace,
+		GuestService:   guestSvc,
+		HostAddr:       hostAddr,
+		NetworkPolicy:  netPolicy,
+		Command:        *cmd,
+		Candidates:     cands,
+		Logf:           func(format string, a ...any) { fmt.Fprintf(os.Stderr, format+"\n", a...) },
+	})
+	if rep != nil && *jsonOut != "" {
+		if werr := telemetry.WriteJSONAtomic(*jsonOut, rep); werr != nil {
+			return werr
+		}
+	}
+	if rep != nil {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(rep)
+	}
+	return err
+}
+
+func buildForensicInput(rep *orchestrator.PointDiffReport) telemetry.ForensicReportInput {
+	in := telemetry.ForensicReportInput{
+		Title:          fmt.Sprintf("kiln Forensic Diff: %s → %s", rep.PointA, rep.PointB),
+		PointA:         rep.PointA,
+		PointB:         rep.PointB,
+		FailurePointID: rep.PointB,
+		AttachCmd:      fmt.Sprintf("kiln attach <run-id> --shard <N>  # point %s", rep.PointB),
+		HealthA:        rep.HealthA,
+		HealthB:        rep.HealthB,
+		GeneratedAt:    rep.GeneratedAt.UTC().Format("2006-01-02T15:04:05Z"),
+	}
+	if rep.EBPFB != nil {
+		in.EBPFActive = rep.EBPFB.GetEbpfActive()
+		in.BPFProgIDs = rep.EBPFB.GetBpfProgIds()
+		in.EBPFError = rep.EBPFB.GetEbpfError()
+		in.KernelRelease = rep.EBPFB.GetKernelRelease()
+		in.TotalEvents = rep.EBPFB.GetTotalCaptured()
+		in.DroppedEvents = rep.EBPFB.GetDroppedEvents()
+		for _, ev := range rep.EBPFB.GetEvents() {
+			in.Events = append(in.Events, telemetry.ForensicEvent{
+				Seq:         ev.GetSeq(),
+				TimestampNS: ev.GetTsNs(),
+				PID:         ev.GetPid(),
+				TGID:        ev.GetTgid(),
+				Kind:        ev.GetKind(),
+				Comm:        ev.GetComm(),
+				Target:      ev.GetPathOrAddr(),
+				Port:        ev.GetPort(),
+				ReturnCode:  ev.GetRet(),
+				Signal:      ev.GetSignal(),
+			})
+		}
+	}
+	for _, f := range rep.FilesAdded {
+		in.FileChanges = append(in.FileChanges, telemetry.ForensicFileChange{Status: "ADDED", Path: f.Path, HashB: f.HashB})
+	}
+	for _, f := range rep.FilesModified {
+		in.FileChanges = append(in.FileChanges, telemetry.ForensicFileChange{Status: "MODIFIED", Path: f.Path, HashA: f.HashA, HashB: f.HashB})
+	}
+	for _, f := range rep.FilesRemoved {
+		in.FileChanges = append(in.FileChanges, telemetry.ForensicFileChange{Status: "REMOVED", Path: f.Path, HashA: f.HashA})
+	}
+	return in
+}
+
+func cmdDiff(ctx context.Context, args []string) error {
+	if len(args) < 2 {
+		return fmt.Errorf("usage: kiln diff <point-A> <point-B> [--workspace /workspace] [--health-url URL] [--html-out PATH] [--md-out PATH] [--json-out PATH]")
+	}
+	pointA, pointB := args[0], args[1]
+	fs := flag.NewFlagSet("diff", flag.ContinueOnError)
+	workspace := fs.String("workspace", "/workspace", "workspace directory to manifest")
+	healthURL := fs.String("health-url", "", "optional guest HTTP health URL")
+	maxEvents := fs.Uint("max-events", 512, "max eBPF flight events per point")
+	htmlOut := fs.String("html-out", "", "write self-contained forensic HTML report")
+	mdOut := fs.String("md-out", "", "write GitHub PR comment Markdown report")
+	jsonOut := fs.String("json-out", "", "write JSON PointDiffReport")
+	if err := fs.Parse(args[2:]); err != nil {
+		return err
+	}
+	vc, err := connectVirtax(ctx)
+	if err != nil {
+		return err
+	}
+	defer vc.Close()
+	orch := orchestrator.New(vc, nil, newBrokerClient())
+	rep, err := orch.DiffPoints(ctx, orchestrator.DiffOpts{
+		PointA:          pointA,
+		PointB:          pointB,
+		WorkspaceDir:    *workspace,
+		HealthURL:       *healthURL,
+		MaxFlightEvents: uint32(*maxEvents),
+		Logf:            func(format string, a ...any) { fmt.Fprintf(os.Stderr, format+"\n", a...) },
+	})
+	if err != nil {
+		return err
+	}
+	if *jsonOut != "" {
+		if err := telemetry.WriteJSONAtomic(*jsonOut, rep); err != nil {
+			return err
+		}
+	}
+	fin := buildForensicInput(rep)
+	if *htmlOut != "" {
+		htmlStr, err := telemetry.RenderForensicHTML(fin)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(*htmlOut, []byte(htmlStr), 0o644); err != nil {
+			return err
+		}
+	}
+	if *mdOut != "" {
+		mdStr := telemetry.RenderForensicPRComment(fin)
+		if err := os.WriteFile(*mdOut, []byte(mdStr), 0o644); err != nil {
+			return err
+		}
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(rep)
+}
+
+func cmdReport(args []string) error {
+	fs := flag.NewFlagSet("report", flag.ContinueOnError)
+	diffPath := fs.String("diff", "", "path to PointDiffReport JSON")
+	htmlOut := fs.String("html-out", "", "output HTML report path")
+	mdOut := fs.String("md-out", "", "output Markdown PR comment path")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *diffPath == "" {
+		return fmt.Errorf("usage: kiln report --diff diff.json [--html-out report.html] [--md-out pr-comment.md]")
+	}
+	raw, err := os.ReadFile(*diffPath)
+	if err != nil {
+		return err
+	}
+	var rep orchestrator.PointDiffReport
+	if err := json.Unmarshal(raw, &rep); err != nil {
+		return err
+	}
+	fin := buildForensicInput(&rep)
+	if *htmlOut != "" {
+		htmlStr, err := telemetry.RenderForensicHTML(fin)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(*htmlOut, []byte(htmlStr), 0o644); err != nil {
+			return err
+		}
+	}
+	if *mdOut != "" {
+		if err := os.WriteFile(*mdOut, []byte(telemetry.RenderForensicPRComment(fin)), 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func cmdDAG(ctx context.Context, args []string) error {

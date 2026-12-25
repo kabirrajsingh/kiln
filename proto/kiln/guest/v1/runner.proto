@@ -29,6 +29,10 @@ service Runner {
   // Quiesce runs the same pre-capture flush + scratch scrub triggered by
   // virtax.init.Guest/Hook(HOOK_BEFORE_CAPTURE), useful for testing and manual snapshots.
   rpc Quiesce(QuiesceRequest) returns (QuiesceReply);
+
+  // GetFlightLog returns kernel-level eBPF raw-tracepoint flight-recorder events
+  // captured inside the microVM (execve, openat writes, connect+errno, fatal signals).
+  rpc GetFlightLog(GetFlightLogRequest) returns (GetFlightLogReply);
 }
 
 message HookEvent {
@@ -55,6 +59,10 @@ message StatusReply {
   int64 uptime_ms = 11;
   repeated string scrubbed_paths = 12;
   string boot_id = 13;
+  bool ebpf_active = 14;
+  repeated uint32 bpf_prog_ids = 15;
+  string ebpf_error = 16;
+  uint64 flight_events_captured = 17;
 }
 
 message ApplyDeltaRequest {
@@ -129,4 +137,36 @@ message QuiesceReply {
   int64 duration_ms = 2;
   repeated string command_results = 3;
   repeated string scrubbed_paths = 4;
+}
+
+message FlightEvent {
+  uint64 seq = 1;
+  uint64 ts_ns = 2;
+  uint32 pid = 3;
+  uint32 tgid = 4;
+  uint32 uid = 5;
+  string kind = 6;
+  int64 syscall_nr = 7;
+  int64 ret = 8;
+  string comm = 9;
+  string path_or_addr = 10;
+  uint32 port = 11;
+  int32 signal = 12;
+  uint64 fork_generation = 13;
+  string shard_nonce = 14;
+}
+
+message GetFlightLogRequest {
+  uint32 max_events = 1;
+  bool include_persisted = 2;
+}
+
+message GetFlightLogReply {
+  bool ebpf_active = 1;
+  repeated uint32 bpf_prog_ids = 2;
+  string ebpf_error = 3;
+  string kernel_release = 4;
+  uint64 total_captured = 5;
+  uint64 dropped_events = 6;
+  repeated FlightEvent events = 7;
 }

@@ -50,8 +50,11 @@ def build_table() -> str:
     p3 = load_json("proof3_guest_hooks.json")
     p4 = load_json("proof4_failure_point_debug.json")
     p5 = load_json("proof5_dag_cache_and_gc.json")
+    p6 = load_json("proof6_ebpf_flight_recorder.json")
+    p7 = load_json("proof7_pg_valkey_scaling.json")
+    p8 = load_json("proof8_flake_and_bisect.json")
 
-    if not any([p1, p2, p3, p4, p5]):
+    if not any([p1, p2, p3, p4, p5, p6, p7, p8]):
         return "_Live benchmark results will be populated after running `scripts/live-prove.sh`._"
 
     lines: list[str] = []
@@ -113,6 +116,35 @@ def build_table() -> str:
             f"| 5. DAG Cache & Safe GC | Code-only deps hit / Deps invalidation / Lineage-safe GC | "
             f"deps hit=`{p5.get('run2_deps_cache_hit')}` · invalidation=`{p5.get('run3_deps_cache_miss')}` · "
             f"removed `{p5.get('gc_removed_points')}` points · kept `{p5.get('gc_kept_keys')}` keys (leaf + CoW ancestor) bootable=`{p5.get('gc_preserved_bootable')}` | {'PASS' if p5.get('passed') else 'FAIL'} |"
+        )
+    if p6:
+        prog_ids = p6.get("bpf_prog_ids") or []
+        lines.append(
+            f"| 6. In-Guest eBPF Flight Recorder | Zero-BTF `raw_tracepoint` probes (`sys_enter`, `sys_exit`, `signal_generate`) + `kiln diff` | "
+            f"active=`{p6.get('ebpf_active')}` · prog IDs `{prog_ids}` · "
+            f"execve `{p6.get('execve_events', 0)}` · writes `{p6.get('file_write_events', 0)}` · "
+            f"connect `{p6.get('connect_events', 0)}` (neg-errno `{p6.get('blocked_connect_errnos', 0)}`) · "
+            f"signals `{p6.get('signal_events', 0)}` · corrupt file detected=`{p6.get('corrupt_file_detected')}` | {'PASS' if p6.get('passed') else 'FAIL'} |"
+        )
+    if p7:
+        pts = p7.get("points") or []
+        if pts:
+            top = max(pts, key=lambda x: int(x.get("shards", 0)))
+            sweep_str = ", ".join(f"{pt.get('shards')}→{float(pt.get('speedup_x', 0)):.1f}x" for pt in pts)
+            lines.append(
+                f"| 7. PG16 + Valkey Scaling | 1→{top.get('shards')}-shard CoW curve (`{p7.get('seed_rows', 0)}` rows, `{p7.get('warm_keys', 0)}` warm keys) | "
+                f"speedup `{sweep_str}` · at N={top.get('shards')}: {fmt_s(top.get('wall_ms'))} wall, "
+                f"{float(top.get('rss_mb', 0)):.1f} MiB RSS vs {float(top.get('pss_mb', 0)):.1f} MiB PSS "
+                f"(**{float(top.get('dedup_ratio', 0)):.2f}x** dedup, {float(top.get('saved_mb', 0)):.1f} MiB saved) | {'PASS' if p7.get('passed') else 'FAIL'} |"
+            )
+    if p8:
+        lines.append(
+            f"| 8. Flake-Check & Bisect | `kiln flake-check --runs {p8.get('flake_total_runs', 8)}` + binary-search `kiln bisect` ({p8.get('bisect_total_candidates', 8)} commits) | "
+            f"flake `{p8.get('flake_failed_runs', 0)}/{p8.get('flake_total_runs', 8)}` failed "
+            f"(CI95 `[{float(p8.get('wilson_low_95', 0)):.2f}, {float(p8.get('wilson_high_95', 0)):.2f}]`, "
+            f"{fmt_s(p8.get('flake_wall_ms'))}, dedup `{float(p8.get('flake_cow_dedup_ratio', 0)):.2f}x`) · "
+            f"bisect `{p8.get('bisect_first_bad_commit')}` in `{p8.get('bisect_forks_executed')}` probes "
+            f"(policy diff=`{p8.get('bisect_diff_policy_changed')}`) | {'PASS' if p8.get('passed') else 'FAIL'} |"
         )
     return "\n".join(lines)
 

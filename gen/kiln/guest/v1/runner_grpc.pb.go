@@ -24,6 +24,7 @@ const (
 	Runner_RunStep_FullMethodName          = "/kiln.guest.v1.Runner/RunStep"
 	Runner_CollectArtifacts_FullMethodName = "/kiln.guest.v1.Runner/CollectArtifacts"
 	Runner_Quiesce_FullMethodName          = "/kiln.guest.v1.Runner/Quiesce"
+	Runner_GetFlightLog_FullMethodName     = "/kiln.guest.v1.Runner/GetFlightLog"
 )
 
 // RunnerClient is the client API for Runner service.
@@ -51,6 +52,9 @@ type RunnerClient interface {
 	// Quiesce runs the same pre-capture flush + scratch scrub triggered by
 	// virtax.init.Guest/Hook(HOOK_BEFORE_CAPTURE), useful for testing and manual snapshots.
 	Quiesce(ctx context.Context, in *QuiesceRequest, opts ...grpc.CallOption) (*QuiesceReply, error)
+	// GetFlightLog returns kernel-level eBPF raw-tracepoint flight-recorder events
+	// captured inside the microVM (execve, openat writes, connect+errno, fatal signals).
+	GetFlightLog(ctx context.Context, in *GetFlightLogRequest, opts ...grpc.CallOption) (*GetFlightLogReply, error)
 }
 
 type runnerClient struct {
@@ -111,6 +115,16 @@ func (c *runnerClient) Quiesce(ctx context.Context, in *QuiesceRequest, opts ...
 	return out, nil
 }
 
+func (c *runnerClient) GetFlightLog(ctx context.Context, in *GetFlightLogRequest, opts ...grpc.CallOption) (*GetFlightLogReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetFlightLogReply)
+	err := c.cc.Invoke(ctx, Runner_GetFlightLog_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // RunnerServer is the server API for Runner service.
 // All implementations must embed UnimplementedRunnerServer
 // for forward compatibility.
@@ -136,6 +150,9 @@ type RunnerServer interface {
 	// Quiesce runs the same pre-capture flush + scratch scrub triggered by
 	// virtax.init.Guest/Hook(HOOK_BEFORE_CAPTURE), useful for testing and manual snapshots.
 	Quiesce(context.Context, *QuiesceRequest) (*QuiesceReply, error)
+	// GetFlightLog returns kernel-level eBPF raw-tracepoint flight-recorder events
+	// captured inside the microVM (execve, openat writes, connect+errno, fatal signals).
+	GetFlightLog(context.Context, *GetFlightLogRequest) (*GetFlightLogReply, error)
 	mustEmbedUnimplementedRunnerServer()
 }
 
@@ -160,6 +177,9 @@ func (UnimplementedRunnerServer) CollectArtifacts(context.Context, *CollectArtif
 }
 func (UnimplementedRunnerServer) Quiesce(context.Context, *QuiesceRequest) (*QuiesceReply, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Quiesce not implemented")
+}
+func (UnimplementedRunnerServer) GetFlightLog(context.Context, *GetFlightLogRequest) (*GetFlightLogReply, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetFlightLog not implemented")
 }
 func (UnimplementedRunnerServer) mustEmbedUnimplementedRunnerServer() {}
 func (UnimplementedRunnerServer) testEmbeddedByValue()                {}
@@ -272,6 +292,24 @@ func _Runner_Quiesce_Handler(srv interface{}, ctx context.Context, dec func(inte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Runner_GetFlightLog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetFlightLogRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RunnerServer).GetFlightLog(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Runner_GetFlightLog_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RunnerServer).GetFlightLog(ctx, req.(*GetFlightLogRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Runner_ServiceDesc is the grpc.ServiceDesc for Runner service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -298,6 +336,10 @@ var Runner_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Quiesce",
 			Handler:    _Runner_Quiesce_Handler,
+		},
+		{
+			MethodName: "GetFlightLog",
+			Handler:    _Runner_GetFlightLog_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -1,0 +1,14 @@
+FROM postgres:16-alpine
+
+RUN set -eux; \
+    apk add --no-cache ca-certificates wget bash; \
+    if apk add --no-cache valkey valkey-cli; then \
+        echo "installed valkey and valkey-cli"; \
+    elif apk add --no-cache valkey; then \
+        echo "installed valkey"; \
+    else \
+        apk add --no-cache redis; \
+        echo "valkey unavailable on this Alpine repo; installed redis fallback"; \
+    fi; \
+    mkdir -p /workspace/data /workspace/bin /workspace/scripts /run/kiln/ephemeral /var/lib/postgresql/data /run/postgresql; \
+    chown -R postgres:postgres /var/lib/postgresql /run/postgresql

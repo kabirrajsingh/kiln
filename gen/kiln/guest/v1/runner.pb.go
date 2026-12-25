@@ -134,22 +134,26 @@ func (*StatusRequest) Descriptor() ([]byte, []int) {
 }
 
 type StatusReply struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	MachineId      string                 `protobuf:"bytes,1,opt,name=machine_id,json=machineId,proto3" json:"machine_id,omitempty"`
-	Hostname       string                 `protobuf:"bytes,2,opt,name=hostname,proto3" json:"hostname,omitempty"`
-	ShardNonceHex  string                 `protobuf:"bytes,3,opt,name=shard_nonce_hex,json=shardNonceHex,proto3" json:"shard_nonce_hex,omitempty"`
-	ForkGeneration uint64                 `protobuf:"varint,4,opt,name=fork_generation,json=forkGeneration,proto3" json:"fork_generation,omitempty"`
-	EntropyStirred bool                   `protobuf:"varint,5,opt,name=entropy_stirred,json=entropyStirred,proto3" json:"entropy_stirred,omitempty"`
-	WorkspaceDir   string                 `protobuf:"bytes,6,opt,name=workspace_dir,json=workspaceDir,proto3" json:"workspace_dir,omitempty"`
-	ConfigJson     string                 `protobuf:"bytes,7,opt,name=config_json,json=configJson,proto3" json:"config_json,omitempty"`
-	HookEvents     []*HookEvent           `protobuf:"bytes,8,rep,name=hook_events,json=hookEvents,proto3" json:"hook_events,omitempty"`
-	MemRssKb       uint64                 `protobuf:"varint,9,opt,name=mem_rss_kb,json=memRssKb,proto3" json:"mem_rss_kb,omitempty"`
-	Pid            int32                  `protobuf:"varint,10,opt,name=pid,proto3" json:"pid,omitempty"`
-	UptimeMs       int64                  `protobuf:"varint,11,opt,name=uptime_ms,json=uptimeMs,proto3" json:"uptime_ms,omitempty"`
-	ScrubbedPaths  []string               `protobuf:"bytes,12,rep,name=scrubbed_paths,json=scrubbedPaths,proto3" json:"scrubbed_paths,omitempty"`
-	BootId         string                 `protobuf:"bytes,13,opt,name=boot_id,json=bootId,proto3" json:"boot_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	MachineId            string                 `protobuf:"bytes,1,opt,name=machine_id,json=machineId,proto3" json:"machine_id,omitempty"`
+	Hostname             string                 `protobuf:"bytes,2,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	ShardNonceHex        string                 `protobuf:"bytes,3,opt,name=shard_nonce_hex,json=shardNonceHex,proto3" json:"shard_nonce_hex,omitempty"`
+	ForkGeneration       uint64                 `protobuf:"varint,4,opt,name=fork_generation,json=forkGeneration,proto3" json:"fork_generation,omitempty"`
+	EntropyStirred       bool                   `protobuf:"varint,5,opt,name=entropy_stirred,json=entropyStirred,proto3" json:"entropy_stirred,omitempty"`
+	WorkspaceDir         string                 `protobuf:"bytes,6,opt,name=workspace_dir,json=workspaceDir,proto3" json:"workspace_dir,omitempty"`
+	ConfigJson           string                 `protobuf:"bytes,7,opt,name=config_json,json=configJson,proto3" json:"config_json,omitempty"`
+	HookEvents           []*HookEvent           `protobuf:"bytes,8,rep,name=hook_events,json=hookEvents,proto3" json:"hook_events,omitempty"`
+	MemRssKb             uint64                 `protobuf:"varint,9,opt,name=mem_rss_kb,json=memRssKb,proto3" json:"mem_rss_kb,omitempty"`
+	Pid                  int32                  `protobuf:"varint,10,opt,name=pid,proto3" json:"pid,omitempty"`
+	UptimeMs             int64                  `protobuf:"varint,11,opt,name=uptime_ms,json=uptimeMs,proto3" json:"uptime_ms,omitempty"`
+	ScrubbedPaths        []string               `protobuf:"bytes,12,rep,name=scrubbed_paths,json=scrubbedPaths,proto3" json:"scrubbed_paths,omitempty"`
+	BootId               string                 `protobuf:"bytes,13,opt,name=boot_id,json=bootId,proto3" json:"boot_id,omitempty"`
+	EbpfActive           bool                   `protobuf:"varint,14,opt,name=ebpf_active,json=ebpfActive,proto3" json:"ebpf_active,omitempty"`
+	BpfProgIds           []uint32               `protobuf:"varint,15,rep,packed,name=bpf_prog_ids,json=bpfProgIds,proto3" json:"bpf_prog_ids,omitempty"`
+	EbpfError            string                 `protobuf:"bytes,16,opt,name=ebpf_error,json=ebpfError,proto3" json:"ebpf_error,omitempty"`
+	FlightEventsCaptured uint64                 `protobuf:"varint,17,opt,name=flight_events_captured,json=flightEventsCaptured,proto3" json:"flight_events_captured,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *StatusReply) Reset() {
@@ -271,6 +275,34 @@ func (x *StatusReply) GetBootId() string {
 		return x.BootId
 	}
 	return ""
+}
+
+func (x *StatusReply) GetEbpfActive() bool {
+	if x != nil {
+		return x.EbpfActive
+	}
+	return false
+}
+
+func (x *StatusReply) GetBpfProgIds() []uint32 {
+	if x != nil {
+		return x.BpfProgIds
+	}
+	return nil
+}
+
+func (x *StatusReply) GetEbpfError() string {
+	if x != nil {
+		return x.EbpfError
+	}
+	return ""
+}
+
+func (x *StatusReply) GetFlightEventsCaptured() uint64 {
+	if x != nil {
+		return x.FlightEventsCaptured
+	}
+	return 0
 }
 
 type ApplyDeltaRequest struct {
@@ -973,6 +1005,298 @@ func (x *QuiesceReply) GetScrubbedPaths() []string {
 	return nil
 }
 
+type FlightEvent struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Seq            uint64                 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	TsNs           uint64                 `protobuf:"varint,2,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	Pid            uint32                 `protobuf:"varint,3,opt,name=pid,proto3" json:"pid,omitempty"`
+	Tgid           uint32                 `protobuf:"varint,4,opt,name=tgid,proto3" json:"tgid,omitempty"`
+	Uid            uint32                 `protobuf:"varint,5,opt,name=uid,proto3" json:"uid,omitempty"`
+	Kind           string                 `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
+	SyscallNr      int64                  `protobuf:"varint,7,opt,name=syscall_nr,json=syscallNr,proto3" json:"syscall_nr,omitempty"`
+	Ret            int64                  `protobuf:"varint,8,opt,name=ret,proto3" json:"ret,omitempty"`
+	Comm           string                 `protobuf:"bytes,9,opt,name=comm,proto3" json:"comm,omitempty"`
+	PathOrAddr     string                 `protobuf:"bytes,10,opt,name=path_or_addr,json=pathOrAddr,proto3" json:"path_or_addr,omitempty"`
+	Port           uint32                 `protobuf:"varint,11,opt,name=port,proto3" json:"port,omitempty"`
+	Signal         int32                  `protobuf:"varint,12,opt,name=signal,proto3" json:"signal,omitempty"`
+	ForkGeneration uint64                 `protobuf:"varint,13,opt,name=fork_generation,json=forkGeneration,proto3" json:"fork_generation,omitempty"`
+	ShardNonce     string                 `protobuf:"bytes,14,opt,name=shard_nonce,json=shardNonce,proto3" json:"shard_nonce,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *FlightEvent) Reset() {
+	*x = FlightEvent{}
+	mi := &file_kiln_guest_v1_runner_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FlightEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FlightEvent) ProtoMessage() {}
+
+func (x *FlightEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_kiln_guest_v1_runner_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FlightEvent.ProtoReflect.Descriptor instead.
+func (*FlightEvent) Descriptor() ([]byte, []int) {
+	return file_kiln_guest_v1_runner_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *FlightEvent) GetSeq() uint64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *FlightEvent) GetTsNs() uint64 {
+	if x != nil {
+		return x.TsNs
+	}
+	return 0
+}
+
+func (x *FlightEvent) GetPid() uint32 {
+	if x != nil {
+		return x.Pid
+	}
+	return 0
+}
+
+func (x *FlightEvent) GetTgid() uint32 {
+	if x != nil {
+		return x.Tgid
+	}
+	return 0
+}
+
+func (x *FlightEvent) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *FlightEvent) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *FlightEvent) GetSyscallNr() int64 {
+	if x != nil {
+		return x.SyscallNr
+	}
+	return 0
+}
+
+func (x *FlightEvent) GetRet() int64 {
+	if x != nil {
+		return x.Ret
+	}
+	return 0
+}
+
+func (x *FlightEvent) GetComm() string {
+	if x != nil {
+		return x.Comm
+	}
+	return ""
+}
+
+func (x *FlightEvent) GetPathOrAddr() string {
+	if x != nil {
+		return x.PathOrAddr
+	}
+	return ""
+}
+
+func (x *FlightEvent) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+func (x *FlightEvent) GetSignal() int32 {
+	if x != nil {
+		return x.Signal
+	}
+	return 0
+}
+
+func (x *FlightEvent) GetForkGeneration() uint64 {
+	if x != nil {
+		return x.ForkGeneration
+	}
+	return 0
+}
+
+func (x *FlightEvent) GetShardNonce() string {
+	if x != nil {
+		return x.ShardNonce
+	}
+	return ""
+}
+
+type GetFlightLogRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	MaxEvents        uint32                 `protobuf:"varint,1,opt,name=max_events,json=maxEvents,proto3" json:"max_events,omitempty"`
+	IncludePersisted bool                   `protobuf:"varint,2,opt,name=include_persisted,json=includePersisted,proto3" json:"include_persisted,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetFlightLogRequest) Reset() {
+	*x = GetFlightLogRequest{}
+	mi := &file_kiln_guest_v1_runner_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFlightLogRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFlightLogRequest) ProtoMessage() {}
+
+func (x *GetFlightLogRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kiln_guest_v1_runner_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFlightLogRequest.ProtoReflect.Descriptor instead.
+func (*GetFlightLogRequest) Descriptor() ([]byte, []int) {
+	return file_kiln_guest_v1_runner_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GetFlightLogRequest) GetMaxEvents() uint32 {
+	if x != nil {
+		return x.MaxEvents
+	}
+	return 0
+}
+
+func (x *GetFlightLogRequest) GetIncludePersisted() bool {
+	if x != nil {
+		return x.IncludePersisted
+	}
+	return false
+}
+
+type GetFlightLogReply struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EbpfActive    bool                   `protobuf:"varint,1,opt,name=ebpf_active,json=ebpfActive,proto3" json:"ebpf_active,omitempty"`
+	BpfProgIds    []uint32               `protobuf:"varint,2,rep,packed,name=bpf_prog_ids,json=bpfProgIds,proto3" json:"bpf_prog_ids,omitempty"`
+	EbpfError     string                 `protobuf:"bytes,3,opt,name=ebpf_error,json=ebpfError,proto3" json:"ebpf_error,omitempty"`
+	KernelRelease string                 `protobuf:"bytes,4,opt,name=kernel_release,json=kernelRelease,proto3" json:"kernel_release,omitempty"`
+	TotalCaptured uint64                 `protobuf:"varint,5,opt,name=total_captured,json=totalCaptured,proto3" json:"total_captured,omitempty"`
+	DroppedEvents uint64                 `protobuf:"varint,6,opt,name=dropped_events,json=droppedEvents,proto3" json:"dropped_events,omitempty"`
+	Events        []*FlightEvent         `protobuf:"bytes,7,rep,name=events,proto3" json:"events,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetFlightLogReply) Reset() {
+	*x = GetFlightLogReply{}
+	mi := &file_kiln_guest_v1_runner_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFlightLogReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFlightLogReply) ProtoMessage() {}
+
+func (x *GetFlightLogReply) ProtoReflect() protoreflect.Message {
+	mi := &file_kiln_guest_v1_runner_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFlightLogReply.ProtoReflect.Descriptor instead.
+func (*GetFlightLogReply) Descriptor() ([]byte, []int) {
+	return file_kiln_guest_v1_runner_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *GetFlightLogReply) GetEbpfActive() bool {
+	if x != nil {
+		return x.EbpfActive
+	}
+	return false
+}
+
+func (x *GetFlightLogReply) GetBpfProgIds() []uint32 {
+	if x != nil {
+		return x.BpfProgIds
+	}
+	return nil
+}
+
+func (x *GetFlightLogReply) GetEbpfError() string {
+	if x != nil {
+		return x.EbpfError
+	}
+	return ""
+}
+
+func (x *GetFlightLogReply) GetKernelRelease() string {
+	if x != nil {
+		return x.KernelRelease
+	}
+	return ""
+}
+
+func (x *GetFlightLogReply) GetTotalCaptured() uint64 {
+	if x != nil {
+		return x.TotalCaptured
+	}
+	return 0
+}
+
+func (x *GetFlightLogReply) GetDroppedEvents() uint64 {
+	if x != nil {
+		return x.DroppedEvents
+	}
+	return 0
+}
+
+func (x *GetFlightLogReply) GetEvents() []*FlightEvent {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
 var File_kiln_guest_v1_runner_proto protoreflect.FileDescriptor
 
 const file_kiln_guest_v1_runner_proto_rawDesc = "" +
@@ -985,7 +1309,7 @@ const file_kiln_guest_v1_runner_proto_rawDesc = "" +
 	"durationMs\x12\x16\n" +
 	"\x06detail\x18\x04 \x01(\tR\x06detail\x12\x0e\n" +
 	"\x02ok\x18\x05 \x01(\bR\x02ok\"\x0f\n" +
-	"\rStatusRequest\"\xd0\x03\n" +
+	"\rStatusRequest\"\xe8\x04\n" +
 	"\vStatusReply\x12\x1d\n" +
 	"\n" +
 	"machine_id\x18\x01 \x01(\tR\tmachineId\x12\x1a\n" +
@@ -1004,7 +1328,14 @@ const file_kiln_guest_v1_runner_proto_rawDesc = "" +
 	" \x01(\x05R\x03pid\x12\x1b\n" +
 	"\tuptime_ms\x18\v \x01(\x03R\buptimeMs\x12%\n" +
 	"\x0escrubbed_paths\x18\f \x03(\tR\rscrubbedPaths\x12\x17\n" +
-	"\aboot_id\x18\r \x01(\tR\x06bootId\"\xf1\x01\n" +
+	"\aboot_id\x18\r \x01(\tR\x06bootId\x12\x1f\n" +
+	"\vebpf_active\x18\x0e \x01(\bR\n" +
+	"ebpfActive\x12 \n" +
+	"\fbpf_prog_ids\x18\x0f \x03(\rR\n" +
+	"bpfProgIds\x12\x1d\n" +
+	"\n" +
+	"ebpf_error\x18\x10 \x01(\tR\tebpfError\x124\n" +
+	"\x16flight_events_captured\x18\x11 \x01(\x04R\x14flightEventsCaptured\"\xf1\x01\n" +
 	"\x11ApplyDeltaRequest\x12\x1f\n" +
 	"\vtransfer_id\x18\x01 \x01(\tR\n" +
 	"transferId\x12\x1f\n" +
@@ -1072,14 +1403,49 @@ const file_kiln_guest_v1_runner_proto_rawDesc = "" +
 	"\vduration_ms\x18\x02 \x01(\x03R\n" +
 	"durationMs\x12'\n" +
 	"\x0fcommand_results\x18\x03 \x03(\tR\x0ecommandResults\x12%\n" +
-	"\x0escrubbed_paths\x18\x04 \x03(\tR\rscrubbedPaths2\x8c\x03\n" +
+	"\x0escrubbed_paths\x18\x04 \x03(\tR\rscrubbedPaths\"\xdd\x02\n" +
+	"\vFlightEvent\x12\x10\n" +
+	"\x03seq\x18\x01 \x01(\x04R\x03seq\x12\x13\n" +
+	"\x05ts_ns\x18\x02 \x01(\x04R\x04tsNs\x12\x10\n" +
+	"\x03pid\x18\x03 \x01(\rR\x03pid\x12\x12\n" +
+	"\x04tgid\x18\x04 \x01(\rR\x04tgid\x12\x10\n" +
+	"\x03uid\x18\x05 \x01(\rR\x03uid\x12\x12\n" +
+	"\x04kind\x18\x06 \x01(\tR\x04kind\x12\x1d\n" +
+	"\n" +
+	"syscall_nr\x18\a \x01(\x03R\tsyscallNr\x12\x10\n" +
+	"\x03ret\x18\b \x01(\x03R\x03ret\x12\x12\n" +
+	"\x04comm\x18\t \x01(\tR\x04comm\x12 \n" +
+	"\fpath_or_addr\x18\n" +
+	" \x01(\tR\n" +
+	"pathOrAddr\x12\x12\n" +
+	"\x04port\x18\v \x01(\rR\x04port\x12\x16\n" +
+	"\x06signal\x18\f \x01(\x05R\x06signal\x12'\n" +
+	"\x0ffork_generation\x18\r \x01(\x04R\x0eforkGeneration\x12\x1f\n" +
+	"\vshard_nonce\x18\x0e \x01(\tR\n" +
+	"shardNonce\"a\n" +
+	"\x13GetFlightLogRequest\x12\x1d\n" +
+	"\n" +
+	"max_events\x18\x01 \x01(\rR\tmaxEvents\x12+\n" +
+	"\x11include_persisted\x18\x02 \x01(\bR\x10includePersisted\"\x9e\x02\n" +
+	"\x11GetFlightLogReply\x12\x1f\n" +
+	"\vebpf_active\x18\x01 \x01(\bR\n" +
+	"ebpfActive\x12 \n" +
+	"\fbpf_prog_ids\x18\x02 \x03(\rR\n" +
+	"bpfProgIds\x12\x1d\n" +
+	"\n" +
+	"ebpf_error\x18\x03 \x01(\tR\tebpfError\x12%\n" +
+	"\x0ekernel_release\x18\x04 \x01(\tR\rkernelRelease\x12%\n" +
+	"\x0etotal_captured\x18\x05 \x01(\x04R\rtotalCaptured\x12%\n" +
+	"\x0edropped_events\x18\x06 \x01(\x04R\rdroppedEvents\x122\n" +
+	"\x06events\x18\a \x03(\v2\x1a.kiln.guest.v1.FlightEventR\x06events2\xe2\x03\n" +
 	"\x06Runner\x12B\n" +
 	"\x06Status\x12\x1c.kiln.guest.v1.StatusRequest\x1a\x1a.kiln.guest.v1.StatusReply\x12N\n" +
 	"\n" +
 	"ApplyDelta\x12 .kiln.guest.v1.ApplyDeltaRequest\x1a\x1e.kiln.guest.v1.ApplyDeltaReply\x12E\n" +
 	"\aRunStep\x12\x1d.kiln.guest.v1.RunStepRequest\x1a\x1b.kiln.guest.v1.RunStepReply\x12`\n" +
 	"\x10CollectArtifacts\x12&.kiln.guest.v1.CollectArtifactsRequest\x1a$.kiln.guest.v1.CollectArtifactsReply\x12E\n" +
-	"\aQuiesce\x12\x1d.kiln.guest.v1.QuiesceRequest\x1a\x1b.kiln.guest.v1.QuiesceReplyB9Z7github.com/kabirrajsingh/kiln/gen/kiln/guest/v1;guestv1b\x06proto3"
+	"\aQuiesce\x12\x1d.kiln.guest.v1.QuiesceRequest\x1a\x1b.kiln.guest.v1.QuiesceReply\x12T\n" +
+	"\fGetFlightLog\x12\".kiln.guest.v1.GetFlightLogRequest\x1a .kiln.guest.v1.GetFlightLogReplyB9Z7github.com/kabirrajsingh/kiln/gen/kiln/guest/v1;guestv1b\x06proto3"
 
 var (
 	file_kiln_guest_v1_runner_proto_rawDescOnce sync.Once
@@ -1093,7 +1459,7 @@ func file_kiln_guest_v1_runner_proto_rawDescGZIP() []byte {
 	return file_kiln_guest_v1_runner_proto_rawDescData
 }
 
-var file_kiln_guest_v1_runner_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_kiln_guest_v1_runner_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_kiln_guest_v1_runner_proto_goTypes = []any{
 	(*HookEvent)(nil),               // 0: kiln.guest.v1.HookEvent
 	(*StatusRequest)(nil),           // 1: kiln.guest.v1.StatusRequest
@@ -1107,27 +1473,33 @@ var file_kiln_guest_v1_runner_proto_goTypes = []any{
 	(*CollectArtifactsReply)(nil),   // 9: kiln.guest.v1.CollectArtifactsReply
 	(*QuiesceRequest)(nil),          // 10: kiln.guest.v1.QuiesceRequest
 	(*QuiesceReply)(nil),            // 11: kiln.guest.v1.QuiesceReply
-	nil,                             // 12: kiln.guest.v1.RunStepRequest.EnvEntry
+	(*FlightEvent)(nil),             // 12: kiln.guest.v1.FlightEvent
+	(*GetFlightLogRequest)(nil),     // 13: kiln.guest.v1.GetFlightLogRequest
+	(*GetFlightLogReply)(nil),       // 14: kiln.guest.v1.GetFlightLogReply
+	nil,                             // 15: kiln.guest.v1.RunStepRequest.EnvEntry
 }
 var file_kiln_guest_v1_runner_proto_depIdxs = []int32{
 	0,  // 0: kiln.guest.v1.StatusReply.hook_events:type_name -> kiln.guest.v1.HookEvent
-	12, // 1: kiln.guest.v1.RunStepRequest.env:type_name -> kiln.guest.v1.RunStepRequest.EnvEntry
+	15, // 1: kiln.guest.v1.RunStepRequest.env:type_name -> kiln.guest.v1.RunStepRequest.EnvEntry
 	8,  // 2: kiln.guest.v1.CollectArtifactsReply.entries:type_name -> kiln.guest.v1.ArtifactEntry
-	1,  // 3: kiln.guest.v1.Runner.Status:input_type -> kiln.guest.v1.StatusRequest
-	3,  // 4: kiln.guest.v1.Runner.ApplyDelta:input_type -> kiln.guest.v1.ApplyDeltaRequest
-	5,  // 5: kiln.guest.v1.Runner.RunStep:input_type -> kiln.guest.v1.RunStepRequest
-	7,  // 6: kiln.guest.v1.Runner.CollectArtifacts:input_type -> kiln.guest.v1.CollectArtifactsRequest
-	10, // 7: kiln.guest.v1.Runner.Quiesce:input_type -> kiln.guest.v1.QuiesceRequest
-	2,  // 8: kiln.guest.v1.Runner.Status:output_type -> kiln.guest.v1.StatusReply
-	4,  // 9: kiln.guest.v1.Runner.ApplyDelta:output_type -> kiln.guest.v1.ApplyDeltaReply
-	6,  // 10: kiln.guest.v1.Runner.RunStep:output_type -> kiln.guest.v1.RunStepReply
-	9,  // 11: kiln.guest.v1.Runner.CollectArtifacts:output_type -> kiln.guest.v1.CollectArtifactsReply
-	11, // 12: kiln.guest.v1.Runner.Quiesce:output_type -> kiln.guest.v1.QuiesceReply
-	8,  // [8:13] is the sub-list for method output_type
-	3,  // [3:8] is the sub-list for method input_type
-	3,  // [3:3] is the sub-list for extension type_name
-	3,  // [3:3] is the sub-list for extension extendee
-	0,  // [0:3] is the sub-list for field type_name
+	12, // 3: kiln.guest.v1.GetFlightLogReply.events:type_name -> kiln.guest.v1.FlightEvent
+	1,  // 4: kiln.guest.v1.Runner.Status:input_type -> kiln.guest.v1.StatusRequest
+	3,  // 5: kiln.guest.v1.Runner.ApplyDelta:input_type -> kiln.guest.v1.ApplyDeltaRequest
+	5,  // 6: kiln.guest.v1.Runner.RunStep:input_type -> kiln.guest.v1.RunStepRequest
+	7,  // 7: kiln.guest.v1.Runner.CollectArtifacts:input_type -> kiln.guest.v1.CollectArtifactsRequest
+	10, // 8: kiln.guest.v1.Runner.Quiesce:input_type -> kiln.guest.v1.QuiesceRequest
+	13, // 9: kiln.guest.v1.Runner.GetFlightLog:input_type -> kiln.guest.v1.GetFlightLogRequest
+	2,  // 10: kiln.guest.v1.Runner.Status:output_type -> kiln.guest.v1.StatusReply
+	4,  // 11: kiln.guest.v1.Runner.ApplyDelta:output_type -> kiln.guest.v1.ApplyDeltaReply
+	6,  // 12: kiln.guest.v1.Runner.RunStep:output_type -> kiln.guest.v1.RunStepReply
+	9,  // 13: kiln.guest.v1.Runner.CollectArtifacts:output_type -> kiln.guest.v1.CollectArtifactsReply
+	11, // 14: kiln.guest.v1.Runner.Quiesce:output_type -> kiln.guest.v1.QuiesceReply
+	14, // 15: kiln.guest.v1.Runner.GetFlightLog:output_type -> kiln.guest.v1.GetFlightLogReply
+	10, // [10:16] is the sub-list for method output_type
+	4,  // [4:10] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_kiln_guest_v1_runner_proto_init() }
@@ -1141,7 +1513,7 @@ func file_kiln_guest_v1_runner_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_kiln_guest_v1_runner_proto_rawDesc), len(file_kiln_guest_v1_runner_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

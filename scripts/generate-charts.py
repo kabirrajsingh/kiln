@@ -1,0 +1,641 @@
+#!/usr/bin/env python3
+"""Generates or verifies kiln architecture and scaling-curve SVGs strictly from results/*.json.
+
+Usage:
+  python3 scripts/generate-charts.py --write   # writes docs/architecture.svg and docs/scaling-curve.svg
+  python3 scripts/generate-charts.py --check   # exits non-zero if committed SVGs differ
+"""
+from __future__ import annotations
+
+import html
+import json
+import math
+import pathlib
+import sys
+from typing import Any
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DOCS = ROOT / "docs"
+RESULTS = ROOT / "results"
+ARCH_SVG = DOCS / "architecture.svg"
+SCALING_SVG = DOCS / "scaling-curve.svg"
+PROOF7_JSON = RESULTS / "proof7_pg_valkey_scaling.json"
+
+SANS = 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+MONO = 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace'
+
+
+def esc(val: Any) -> str:
+    return html.escape(str(val), quote=True)
+
+
+def nice_ceil(value: float) -> float:
+    """Rounds a positive float up to a clean chart axis ceiling."""
+    if value <= 0 or not math.isfinite(value):
+        return 1.0
+    exp = math.floor(math.log10(value))
+    frac = value / (10 ** exp)
+    if frac <= 1.0:
+        nice = 1.0
+    elif frac <= 1.5:
+        nice = 1.5
+    elif frac <= 2.0:
+        nice = 2.0
+    elif frac <= 2.5:
+        nice = 2.5
+    elif frac <= 3.0:
+        nice = 3.0
+    elif frac <= 4.0:
+        nice = 4.0
+    elif frac <= 5.0:
+        nice = 5.0
+    elif frac <= 6.0:
+        nice = 6.0
+    elif frac <= 8.0:
+        nice = 8.0
+    else:
+        nice = 10.0
+    return nice * (10 ** exp)
+
+
+def fmt_sec_tick(sec: float) -> str:
+    if sec == 0:
+        return "0s"
+    if sec < 1.0:
+        return f"{sec:.2f}s"
+    if sec < 10.0 and abs(sec - round(sec)) > 0.05:
+        return f"{sec:.1f}s"
+    return f"{sec:.0f}s"
+
+
+def fmt_mib_tick(mib: float) -> str:
+    if mib == 0:
+        return "0"
+    if mib < 10.0 and abs(mib - round(mib)) > 0.05:
+        return f"{mib:.1f}"
+    return f"{mib:.0f}"
+
+
+def fmt_speedup(x: float) -> str:
+    if x >= 10.0 and abs(x - round(x)) < 0.05:
+        return f"{x:.0f}x"
+    if x >= 10.0:
+        return f"{x:.1f}x"
+    return f"{x:.1f}x"
+
+
+def build_architecture_svg() -> str:
+    chips_broker = [
+        ("WhoIs", 88),
+        ("Leases", 92),
+        ("CAS", 76),
+        ("Secret Store", 118),
+        ("HMAC Chain", 106),
+    ]
+    broker_chip_els = []
+    cx = 342
+    for label, w in chips_broker:
+        broker_chip_els.append(
+            f'<rect x="{cx}" y="286" width="{w}" height="24" rx="5" fill="#171e2c" stroke="#fbbf24" stroke-opacity="0.45" stroke-width="1"/>'
+            f'<text x="{cx + w / 2:.1f}" y="302" text-anchor="middle" font-family="{esc(MONO)}" font-size="11" font-weight="600" fill="#fde68a">{esc(label)}</text>'
+        )
+        cx += w + 7
+
+    outputs_row1 = [("PTY attach", 114), ("kiln diff", 102), ("flake-check", 126)]
+    outputs_row2 = [("kiln bisect", 126), ("Forensic HTML (zero-CDN)", 224)]
+    output_els = []
+    ox = 782
+    for label, w in outputs_row1:
+        output_els.append(
+            f'<rect x="{ox}" y="408" width="{w}" height="25" rx="5" fill="#0d1724" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="1"/>'
+            f'<text x="{ox + w / 2:.1f}" y="424.5" text-anchor="middle" font-family="{esc(MONO)}" font-size="11" font-weight="600" fill="#bae6fd">{esc(label)}</text>'
+        )
+        ox += w + 9
+    ox = 782
+    for label, w in outputs_row2:
+        output_els.append(
+            f'<rect x="{ox}" y="440" width="{w}" height="25" rx="5" fill="#0d1724" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="1"/>'
+            f'<text x="{ox + w / 2:.1f}" y="456.5" text-anchor="middle" font-family="{esc(MONO)}" font-size="11" font-weight="600" fill="#bae6fd">{esc(label)}</text>'
+        )
+        ox += w + 10
+
+    legend_items = [
+        ("Control", "#38bdf8", 72),
+        ("DAG/CAS", "#818cf8", 78),
+        ("Broker", "#fbbf24", 68),
+        ("CoW+eBPF", "#34d399", 84),
+        ("Failure", "#f87171", 68),
+    ]
+    legend_els = []
+    lx = 1160
+    for label, color, w in reversed(legend_items):
+        lx -= w
+        legend_els.append(
+            f'<rect x="{lx}" y="27" width="{w}" height="22" rx="11" fill="#111824" stroke="#1e2a3d" stroke-width="1"/>'
+            f'<circle cx="{lx + 12}" cy="38" r="3.5" fill="{color}"/>'
+            f'<text x="{lx + 21}" y="42" font-family="{esc(MONO)}" font-size="10.5" fill="#cbd5e1">{esc(label)}</text>'
+        )
+        lx -= 8
+
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">kiln v2.0 End-to-End Architecture</title>
+  <desc id="arch-desc">Architecture flow from kiln CLI and SQLite WAL Merkle DAG through Builder VM and kiln-host broker to pinned Virtax point, CoW forked shards with eBPF ringbuf, immutable failure point, and forensic debug surfaces.</desc>
+  <defs>
+    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="0.9" fill="#1a2435"/>
+    </pattern>
+    <radialGradient id="top-glow" cx="50%" cy="0%" r="70%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#0a0e14" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="card-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141d2b"/>
+      <stop offset="100%" stop-color="#0f151f"/>
+    </linearGradient>
+    <linearGradient id="broker-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b1815"/>
+      <stop offset="100%" stop-color="#12141c"/>
+    </linearGradient>
+    <linearGradient id="fail-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e1419"/>
+      <stop offset="100%" stop-color="#12141c"/>
+    </linearGradient>
+    <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#34d399"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#f87171"/>
+    </marker>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#818cf8"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1200" height="520" fill="#0a0e14"/>
+  <rect width="1200" height="520" fill="url(#dot-grid)" opacity="0.65"/>
+  <rect width="1200" height="240" fill="url(#top-glow)"/>
+
+  <!-- Header -->
+  <rect x="40" y="25" width="76" height="22" rx="6" fill="#0d2233" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="1"/>
+  <circle cx="52" cy="36" r="3" fill="#38bdf8"/>
+  <text x="61" y="40" font-family="{esc(MONO)}" font-size="11" font-weight="700" fill="#38bdf8">kiln v2.0</text>
+  <text x="128" y="42" font-family="{esc(SANS)}" font-size="19" font-weight="700" letter-spacing="-0.3" fill="#f8fafc">End-to-End Architecture</text>
+  <text x="40" y="64" font-family="{esc(MONO)}" font-size="11.5" fill="#94a3b8">Deterministic CoW MicroVM Orchestration · Zero-Secret Host Broker · Kernel eBPF Forensics</text>
+  {"".join(legend_els)}
+  <line x1="40" y1="77" x2="1160" y2="77" stroke="#1e2a3d" stroke-width="1"/>
+
+  <!-- Subtle row stage labels -->
+  <text x="40" y="88" font-family="{esc(MONO)}" font-size="9.5" letter-spacing="1" fill="#64748b">BUILD &amp; QUIESCE PLANE</text>
+  <text x="40" y="360" font-family="{esc(MONO)}" font-size="9.5" letter-spacing="1" fill="#64748b">PARALLEL FORK &amp; FORENSIC PLANE</text>
+
+  <!-- Connectors: Row 1 -->
+  <line x1="280" y1="152" x2="322" y2="152" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrow-cyan)"/>
+  <text x="301" y="143" text-anchor="middle" font-family="{esc(MONO)}" font-size="10" fill="#7dd3fc">gRPC</text>
+
+  <line x1="572" y1="152" x2="614" y2="152" stroke="#818cf8" stroke-width="1.8" marker-end="url(#arrow-indigo)"/>
+  <text x="593" y="143" text-anchor="middle" font-family="{esc(MONO)}" font-size="10" fill="#a5b4fc">build</text>
+
+  <line x1="868" y1="152" x2="910" y2="152" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrow-emerald)"/>
+  <text x="889" y="143" text-anchor="middle" font-family="{esc(MONO)}" font-size="10" fill="#6ee7b7">snap</text>
+
+  <!-- Connectors: Broker <-> DAG & Builder VM -->
+  <line x1="448" y1="248" x2="448" y2="214" stroke="#818cf8" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-indigo)"/>
+  <text x="457" y="235" font-family="{esc(MONO)}" font-size="10" fill="#a5b4fc">HMAC audit log</text>
+
+  <line x1="742" y1="215" x2="742" y2="247" stroke="#fbbf24" stroke-width="1.8" marker-start="url(#arrow-amber)" marker-end="url(#arrow-amber)"/>
+  <text x="752" y="235" font-family="{esc(MONO)}" font-size="10" fill="#fcd34d">proxy / secrets</text>
+
+  <!-- CoW Fork Bus: Pinned Virtax Point -> 1..16 CoW Forked Shards -->
+  <path d="M 1036 212 L 1036 334 Q 1036 344 1026 344 L 232 344 Q 222 344 222 354 L 222 366"
+        fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrow-emerald)"/>
+  <rect x="468" y="333" width="256" height="22" rx="11" fill="#0d1c17" stroke="#34d399" stroke-opacity="0.55" stroke-width="1"/>
+  <text x="596" y="347.5" text-anchor="middle" font-family="{esc(MONO)}" font-size="10.5" font-weight="600" fill="#6ee7b7">CoW memory fork · shared RO pages</text>
+  <text x="1026" y="290" text-anchor="end" font-family="{esc(MONO)}" font-size="10" fill="#6ee7b7">read-only base</text>
+
+  <!-- Connectors: Row 2 -->
+  <line x1="404" y1="427" x2="448" y2="427" stroke="#f87171" stroke-width="1.8" marker-end="url(#arrow-rose)"/>
+  <text x="426" y="418" text-anchor="middle" font-family="{esc(MONO)}" font-size="10" fill="#fca5a5">freeze</text>
+
+  <line x1="718" y1="427" x2="762" y2="427" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrow-cyan)"/>
+  <text x="740" y="418" text-anchor="middle" font-family="{esc(MONO)}" font-size="10" fill="#7dd3fc">replay</text>
+
+  <!-- Box 1: kiln CLI -->
+  <rect x="40" y="92" width="240" height="120" rx="10" fill="url(#card-grad)" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="1.4"/>
+  <rect x="54" y="106" width="66" height="18" rx="4" fill="#0d2233"/>
+  <text x="87" y="118.5" text-anchor="middle" font-family="{esc(MONO)}" font-size="9.5" font-weight="700" fill="#38bdf8">CONTROL</text>
+  <text x="54" y="143" font-family="{esc(SANS)}" font-size="15.5" font-weight="700" fill="#f8fafc">kiln CLI</text>
+  <text x="54" y="162" font-family="{esc(MONO)}" font-size="11" fill="#7dd3fc">Go Control API (gRPC)</text>
+  <text x="54" y="180" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">run · attach · diff · bisect</text>
+  <text x="54" y="196" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">flake-check · kiln ui</text>
+
+  <!-- Box 2: SQLite WAL Merkle DAG -->
+  <rect x="324" y="92" width="248" height="120" rx="10" fill="url(#card-grad)" stroke="#818cf8" stroke-opacity="0.65" stroke-width="1.4"/>
+  <rect x="338" y="106" width="76" height="18" rx="4" fill="#181b30"/>
+  <text x="376" y="118.5" text-anchor="middle" font-family="{esc(MONO)}" font-size="9.5" font-weight="700" fill="#a5b4fc">MERKLE DAG</text>
+  <text x="338" y="143" font-family="{esc(SANS)}" font-size="15.5" font-weight="700" fill="#f8fafc">SQLite WAL Merkle DAG</text>
+  <text x="338" y="162" font-family="{esc(MONO)}" font-size="11" fill="#a5b4fc">Content-addressed stage keys</text>
+  <text x="338" y="180" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">Parent-linked Point lineage</text>
+  <text x="338" y="196" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">Lineage-safe GC &amp; HMAC index</text>
+
+  <!-- Box 3: Builder VM -->
+  <rect x="616" y="92" width="252" height="120" rx="10" fill="url(#card-grad)" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="1.4"/>
+  <rect x="630" y="106" width="60" height="18" rx="4" fill="#0d2233"/>
+  <text x="660" y="118.5" text-anchor="middle" font-family="{esc(MONO)}" font-size="9.5" font-weight="700" fill="#38bdf8">BUILDER</text>
+  <text x="630" y="143" font-family="{esc(SANS)}" font-size="15.5" font-weight="700" fill="#f8fafc">Builder VM</text>
+  <text x="630" y="162" font-family="{esc(MONO)}" font-size="11" fill="#7dd3fc">PG16 + Valkey + ordersvc</text>
+  <text x="630" y="180" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">Warms deps, schema &amp; seed data</text>
+  <text x="630" y="196" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">Runs before-capture hooks</text>
+
+  <!-- Box 4: Pinned Virtax Point -->
+  <rect x="912" y="92" width="248" height="120" rx="10" fill="url(#card-grad)" stroke="#34d399" stroke-opacity="0.7" stroke-width="1.4"/>
+  <rect x="926" y="106" width="76" height="18" rx="4" fill="#0d241c"/>
+  <text x="964" y="118.5" text-anchor="middle" font-family="{esc(MONO)}" font-size="9.5" font-weight="700" fill="#34d399">CHECKPOINT</text>
+  <text x="926" y="143" font-family="{esc(SANS)}" font-size="15.5" font-weight="700" fill="#f8fafc">Pinned Virtax Point</text>
+  <text x="926" y="162" font-family="{esc(MONO)}" font-size="11" fill="#6ee7b7">CHECKPOINT + SAVE + scrub</text>
+  <text x="926" y="180" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">Zero secrets persisted to disk</text>
+  <text x="926" y="196" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">Immutable golden RAM + disk</text>
+
+  <!-- Center Box: kiln-host Broker -->
+  <rect x="324" y="250" width="544" height="72" rx="10" fill="url(#broker-grad)" stroke="#fbbf24" stroke-opacity="0.75" stroke-width="1.4"/>
+  <text x="342" y="274" font-family="{esc(SANS)}" font-size="14.5" font-weight="700" fill="#f8fafc">kiln-host</text>
+  <text x="415" y="274" font-family="{esc(MONO)}" font-size="12" font-weight="600" fill="#fbbf24">169.254.169.254</text>
+  <rect x="752" y="259" width="98" height="19" rx="4" fill="#261f12" stroke="#fbbf24" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="801" y="272" text-anchor="middle" font-family="{esc(MONO)}" font-size="9.5" font-weight="700" fill="#fbbf24">HOST BROKER</text>
+  {"".join(broker_chip_els)}
+
+  <!-- Box 5: 1..16 CoW Forked Shards (with subtle stacked cards visual) -->
+  <rect x="52" y="362" width="358" height="112" rx="10" fill="#0d151d" stroke="#34d399" stroke-opacity="0.22" stroke-width="1"/>
+  <rect x="46" y="365" width="361" height="115" rx="10" fill="#0f1722" stroke="#34d399" stroke-opacity="0.35" stroke-width="1"/>
+  <rect x="40" y="368" width="364" height="118" rx="10" fill="url(#card-grad)" stroke="#34d399" stroke-opacity="0.75" stroke-width="1.4"/>
+  <rect x="54" y="382" width="90" height="18" rx="4" fill="#0d241c"/>
+  <text x="99" y="394.5" text-anchor="middle" font-family="{esc(MONO)}" font-size="9.5" font-weight="700" fill="#34d399">ZERO-EGRESS</text>
+  <rect x="300" y="382" width="90" height="18" rx="4" fill="#1b1418" stroke="#f87171" stroke-opacity="0.35" stroke-width="1"/>
+  <text x="345" y="394.5" text-anchor="middle" font-family="{esc(MONO)}" font-size="9" font-weight="600" fill="#fca5a5">NO SECRETS</text>
+  <text x="54" y="420" font-family="{esc(SANS)}" font-size="15.5" font-weight="700" fill="#f8fafc">1..16 CoW Forked Shards</text>
+  <text x="54" y="439" font-family="{esc(MONO)}" font-size="11" fill="#6ee7b7">kiln-guest eBPF raw_tp ringbuf</text>
+  <text x="54" y="457" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">execve · file_write · connect · signal</text>
+  <text x="54" y="473" font-family="{esc(MONO)}" font-size="10" fill="#64748b">shard-0 … shard-15 · fresh nonce per wake</text>
+
+  <!-- Box 6: Immutable Failure Point -->
+  <rect x="450" y="368" width="268" height="118" rx="10" fill="url(#fail-grad)" stroke="#f87171" stroke-opacity="0.75" stroke-width="1.4"/>
+  <rect x="464" y="382" width="64" height="18" rx="4" fill="#2c1419"/>
+  <text x="496" y="394.5" text-anchor="middle" font-family="{esc(MONO)}" font-size="9.5" font-weight="700" fill="#f87171">FROZEN</text>
+  <text x="464" y="420" font-family="{esc(SANS)}" font-size="15.5" font-weight="700" fill="#f8fafc">Immutable Failure Point</text>
+  <text x="464" y="439" font-family="{esc(MONO)}" font-size="11" fill="#fca5a5">RAM + disk + eBPF trace</text>
+  <text x="464" y="457" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">Pinned against GC expiry</text>
+  <text x="464" y="473" font-family="{esc(MONO)}" font-size="10" fill="#64748b">Non-mutating clone on attach</text>
+
+  <!-- Box 7: Forensic & Debug Surfaces -->
+  <rect x="764" y="368" width="396" height="118" rx="10" fill="url(#card-grad)" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="1.4"/>
+  <text x="782" y="396" font-family="{esc(SANS)}" font-size="15" font-weight="700" fill="#f8fafc">Forensic &amp; Debug Surfaces</text>
+  <rect x="1076" y="381" width="66" height="18" rx="4" fill="#0d2233"/>
+  <text x="1109" y="393.5" text-anchor="middle" font-family="{esc(MONO)}" font-size="9.5" font-weight="700" fill="#38bdf8">OUTPUTS</text>
+  {"".join(output_els)}
+  <text x="782" y="477" font-family="{esc(MONO)}" font-size="9.8" fill="#64748b">Interactive replay · PR Markdown · offline HTML</text>
+
+  <!-- Footer -->
+  <text x="40" y="505" font-family="{esc(MONO)}" font-size="10" fill="#475569">kiln v2.0 architecture · generated by scripts/generate-charts.py</text>
+  <text x="1160" y="505" text-anchor="end" font-family="{esc(MONO)}" font-size="10" fill="#475569">Self-contained vector SVG · zero external dependencies</text>
+</svg>
+'''
+
+
+def build_scaling_placeholder_svg() -> str:
+    # Faint grid guides for both panels so placeholder matches final layout geometry.
+    left_grid = "\n".join(
+        f'<line x1="104" y1="{y}" x2="554" y2="{y}" stroke="#192334" stroke-width="1" stroke-dasharray="3 4"/>'
+        for y in (152, 206, 260, 314, 368)
+    )
+    right_grid = "\n".join(
+        f'<line x1="680" y1="{y}" x2="1126" y2="{y}" stroke="#192334" stroke-width="1" stroke-dasharray="3 4"/>'
+        for y in (152, 206, 260, 314, 368)
+    )
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-labelledby="scale-ph-title scale-ph-desc">
+  <title id="scale-ph-title">PG16 + Valkey CoW Scaling Curve (Pending Live Run)</title>
+  <desc id="scale-ph-desc">Placeholder SVG emitted until results/proof7_pg_valkey_scaling.json is generated by scripts/live-prove-v2.sh.</desc>
+  <defs>
+    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="0.9" fill="#1a2435"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="460" fill="#0a0e14"/>
+  <rect width="1200" height="460" fill="url(#dot-grid)" opacity="0.55"/>
+
+  <!-- Header -->
+  <rect x="44" y="24" width="84" height="22" rx="6" fill="#261f12" stroke="#fbbf24" stroke-opacity="0.5" stroke-width="1"/>
+  <text x="86" y="39" text-anchor="middle" font-family="{esc(MONO)}" font-size="10.5" font-weight="700" fill="#fbbf24">PROOF 7</text>
+  <text x="140" y="41" font-family="{esc(SANS)}" font-size="19" font-weight="700" fill="#f8fafc">PG16 + Valkey CoW Scaling Curve</text>
+  <text x="44" y="63" font-family="{esc(MONO)}" font-size="11" fill="#64748b">Dual-panel telemetry: Wall-Clock Speedup (left) &amp; CoW Memory Deduplication RSS vs PSS (right)</text>
+  <line x1="44" y1="76" x2="1156" y2="76" stroke="#1e2a3d" stroke-width="1"/>
+
+  <!-- Left Skeleton Panel -->
+  <rect x="44" y="96" width="540" height="314" rx="10" fill="#111824" stroke="#1e2a3d" stroke-width="1"/>
+  <text x="66" y="124" font-family="{esc(MONO)}" font-size="12" font-weight="700" fill="#94a3b8">WALL-CLOCK TIME (s) VS SHARD COUNT</text>
+  {left_grid}
+  <line x1="104" y1="152" x2="104" y2="368" stroke="#243247" stroke-width="1"/>
+  <line x1="104" y1="368" x2="554" y2="368" stroke="#243247" stroke-width="1"/>
+  <text x="329" y="394" text-anchor="middle" font-family="{esc(MONO)}" font-size="10.5" fill="#475569">Warm CoW fork vs cold sequential baseline</text>
+
+  <!-- Right Skeleton Panel -->
+  <rect x="616" y="96" width="540" height="314" rx="10" fill="#111824" stroke="#1e2a3d" stroke-width="1"/>
+  <text x="638" y="124" font-family="{esc(MONO)}" font-size="12" font-weight="700" fill="#94a3b8">SUM(RSS) VS SUM(PSS) IN MiB</text>
+  {right_grid}
+  <line x1="680" y1="152" x2="680" y2="368" stroke="#243247" stroke-width="1"/>
+  <line x1="680" y1="368" x2="1126" y2="368" stroke="#243247" stroke-width="1"/>
+  <text x="903" y="394" text-anchor="middle" font-family="{esc(MONO)}" font-size="10.5" fill="#475569">Grouped RSS/PSS bars with dedup ratio</text>
+
+  <!-- Center Overlay Card -->
+  <rect x="330" y="202" width="540" height="106" rx="12" fill="#0d131d" stroke="#fbbf24" stroke-opacity="0.55" stroke-width="1.4"/>
+  <circle cx="362" cy="240" r="6" fill="#fbbf24"/>
+  <text x="380" y="245" font-family="{esc(SANS)}" font-size="16" font-weight="700" fill="#f8fafc">Pending live Proof 7 run (scripts/live-prove-v2.sh)</text>
+  <text x="380" y="272" font-family="{esc(MONO)}" font-size="12" fill="#94a3b8">Waiting for results/proof7_pg_valkey_scaling.json</text>
+  <text x="380" y="292" font-family="{esc(MONO)}" font-size="10.5" fill="#64748b">Re-run: python3 scripts/generate-charts.py --write</text>
+
+  <!-- Footer -->
+  <text x="44" y="438" font-family="{esc(MONO)}" font-size="10" fill="#475569">Strictly generated from results/proof7_pg_valkey_scaling.json · zero fabricated points</text>
+  <text x="1156" y="438" text-anchor="end" font-family="{esc(MONO)}" font-size="10" fill="#475569">scripts/generate-charts.py</text>
+</svg>
+'''
+
+
+def build_scaling_svg_from_data(data: dict[str, Any]) -> str:
+    raw_points = data.get("points") or []
+    points = sorted(raw_points, key=lambda p: float(p.get("shards", 0)))
+    if not points:
+        return build_scaling_placeholder_svg()
+
+    env = data.get("env") or {}
+    virtax_ver = env.get("virtax_version", "0.1.20")
+    arch = env.get("arch", "unknown")
+    kernel = env.get("kernel", "unknown")
+    cold_seq_per_shard_ms = float(data.get("cold_seq_per_shard_ms") or 0.0)
+    cold_single_ms = float(data.get("cold_single_ms") or 0.0)
+
+    # Normalize metrics.
+    shards = [int(p.get("shards", 0)) for p in points]
+    warm_s = [float(p.get("wall_ms", 0.0)) / 1000.0 for p in points]
+    cold_s = []
+    speedups = []
+    rss_mb = [float(p.get("rss_mb", 0.0)) for p in points]
+    pss_mb = [float(p.get("pss_mb", 0.0)) for p in points]
+    dedups = []
+    for i, p in enumerate(points):
+        cs_ms = p.get("cold_seq_est_ms")
+        if cs_ms is None:
+            cs_ms = cold_seq_per_shard_ms * shards[i]
+        cs = float(cs_ms) / 1000.0
+        cold_s.append(cs)
+        sp = p.get("speedup_x")
+        if sp is None:
+            sp = (cs / warm_s[i]) if warm_s[i] > 0 else 0.0
+        speedups.append(float(sp))
+        dr = p.get("dedup_ratio")
+        if dr is None:
+            dr = (rss_mb[i] / pss_mb[i]) if pss_mb[i] > 0 else 0.0
+        dedups.append(float(dr))
+
+    max_speedup = max(speedups) if speedups else 0.0
+    max_dedup = max(dedups) if dedups else 0.0
+    n = len(points)
+
+    # --- Left Panel: Wall-Clock Time vs Shard Count ---
+    lx0, ly0, lw, lh = 108.0, 146.0, 446.0, 212.0
+    max_time_s = nice_ceil(max(max(warm_s, default=1.0), max(cold_s, default=1.0), 0.1) * 1.12)
+
+    def map_lx(idx: int) -> float:
+        if n == 1:
+            return lx0 + lw / 2.0
+        return lx0 + 28.0 + (idx / (n - 1)) * (lw - 56.0)
+
+    def map_ly(val: float) -> float:
+        clamped = max(0.0, min(val, max_time_s))
+        return ly0 + lh - (clamped / max_time_s) * lh
+
+    left_grid_els = []
+    for i in range(5):
+        t = max_time_s * (i / 4.0)
+        y = map_ly(t)
+        stroke = "#2c3d57" if i == 0 else "#1a2435"
+        dash = "" if i == 0 else ' stroke-dasharray="3 4"'
+        left_grid_els.append(
+            f'<line x1="{lx0:.1f}" y1="{y:.1f}" x2="{lx0 + lw:.1f}" y2="{y:.1f}" stroke="{stroke}" stroke-width="1"{dash}/>'
+            f'<text x="{lx0 - 10:.1f}" y="{y + 3.5:.1f}" text-anchor="end" font-family="{esc(MONO)}" font-size="10.5" fill="#64748b">{esc(fmt_sec_tick(t))}</text>'
+        )
+
+    cold_pts = [(map_lx(i), map_ly(cold_s[i])) for i in range(n)]
+    warm_pts = [(map_lx(i), map_ly(warm_s[i])) for i in range(n)]
+
+    cold_line = " ".join(f"{x:.1f},{y:.1f}" for x, y in cold_pts)
+    warm_line = " ".join(f"{x:.1f},{y:.1f}" for x, y in warm_pts)
+    area_path = ""
+    if n >= 2:
+        area_coords = " ".join(f"L {x:.1f} {y:.1f}" for x, y in warm_pts)
+        area_path = f'<path d="M {warm_pts[0][0]:.1f} {ly0 + lh:.1f} {area_coords} L {warm_pts[-1][0]:.1f} {ly0 + lh:.1f} Z" fill="url(#emerald-area)"/>'
+
+    left_markers = []
+    left_xlabels = []
+    for i in range(n):
+        cx, cy = cold_pts[i]
+        wx, wy = warm_pts[i]
+        left_xlabels.append(
+            f'<text x="{wx:.1f}" y="{ly0 + lh + 20:.1f}" text-anchor="middle" font-family="{esc(MONO)}" font-size="11" font-weight="600" fill="#cbd5e1">N={shards[i]}</text>'
+        )
+        left_markers.append(
+            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="4" fill="#0a0e14" stroke="#94a3b8" stroke-width="1.8"/>'
+        )
+        left_markers.append(
+            f'<circle cx="{wx:.1f}" cy="{wy:.1f}" r="5.5" fill="#34d399" stroke="#0a0e14" stroke-width="2"/>'
+        )
+        # Speedup callout pill: place above dot unless too close to top or cold dot.
+        badge_label = fmt_speedup(speedups[i])
+        bw = max(36.0, len(badge_label) * 7.0 + 12.0)
+        by = wy - 28.0
+        if by < ly0 + 2 or (abs(wy - cy) < 34 and cy < wy):
+            by = min(ly0 + lh - 22.0, wy + 12.0)
+        left_markers.append(
+            f'<rect x="{wx - bw / 2:.1f}" y="{by:.1f}" width="{bw:.1f}" height="18" rx="9" fill="#0d241c" stroke="#34d399" stroke-opacity="0.7" stroke-width="1"/>'
+            f'<text x="{wx:.1f}" y="{by + 12.5:.1f}" text-anchor="middle" font-family="{esc(MONO)}" font-size="10" font-weight="700" fill="#6ee7b7">{esc(badge_label)}</text>'
+        )
+
+    # --- Right Panel: Grouped RSS vs PSS Bars ---
+    rx0, ry0, rw, rh = 684.0, 146.0, 442.0, 212.0
+    max_mem = nice_ceil(max(max(rss_mb, default=1.0), max(pss_mb, default=1.0), 1.0) * 1.18)
+
+    def map_ry(val: float) -> float:
+        clamped = max(0.0, min(val, max_mem))
+        return ry0 + rh - (clamped / max_mem) * rh
+
+    right_grid_els = []
+    for i in range(5):
+        m = max_mem * (i / 4.0)
+        y = map_ry(m)
+        stroke = "#2c3d57" if i == 0 else "#1a2435"
+        dash = "" if i == 0 else ' stroke-dasharray="3 4"'
+        right_grid_els.append(
+            f'<line x1="{rx0:.1f}" y1="{y:.1f}" x2="{rx0 + rw:.1f}" y2="{y:.1f}" stroke="{stroke}" stroke-width="1"{dash}/>'
+            f'<text x="{rx0 - 10:.1f}" y="{y + 3.5:.1f}" text-anchor="end" font-family="{esc(MONO)}" font-size="10.5" fill="#64748b">{esc(fmt_mib_tick(m))}</text>'
+        )
+
+    slot_w = rw / n
+    bar_w = max(12.0, min(32.0, slot_w * 0.28))
+    bar_gap = max(3.0, min(7.0, bar_w * 0.22))
+    bar_els = []
+    right_xlabels = []
+    for i in range(n):
+        center_x = rx0 + (i + 0.5) * slot_w
+        rss_x = center_x - bar_gap / 2.0 - bar_w
+        pss_x = center_x + bar_gap / 2.0
+        rss_y = map_ry(rss_mb[i])
+        pss_y = map_ry(pss_mb[i])
+        rss_h = max(0.0, (ry0 + rh) - rss_y)
+        pss_h = max(0.0, (ry0 + rh) - pss_y)
+        bar_els.append(
+            f'<rect x="{rss_x:.1f}" y="{rss_y:.1f}" width="{bar_w:.1f}" height="{rss_h:.1f}" rx="3" fill="url(#rss-grad)"/>'
+            f'<rect x="{pss_x:.1f}" y="{pss_y:.1f}" width="{bar_w:.1f}" height="{pss_h:.1f}" rx="3" fill="url(#pss-grad)"/>'
+        )
+        dedup_lbl = f"{dedups[i]:.2f}x"
+        dw = max(38.0, len(dedup_lbl) * 6.8 + 10.0)
+        top_y = min(rss_y, pss_y)
+        dy = max(ry0 + 2.0, top_y - 24.0)
+        bar_els.append(
+            f'<rect x="{center_x - dw / 2:.1f}" y="{dy:.1f}" width="{dw:.1f}" height="17" rx="8.5" fill="#0f1b2b" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1"/>'
+            f'<text x="{center_x:.1f}" y="{dy + 12:.1f}" text-anchor="middle" font-family="{esc(MONO)}" font-size="9.5" font-weight="700" fill="#7dd3fc">{esc(dedup_lbl)}</text>'
+        )
+        right_xlabels.append(
+            f'<text x="{center_x:.1f}" y="{ry0 + rh + 20:.1f}" text-anchor="middle" font-family="{esc(MONO)}" font-size="11" font-weight="600" fill="#cbd5e1">N={shards[i]}</text>'
+        )
+
+    baseline_notes = []
+    if cold_single_ms > 0:
+        baseline_notes.append(f"cold single {cold_single_ms / 1000.0:.2f}s")
+    if cold_seq_per_shard_ms > 0:
+        baseline_notes.append(f"cold seq/shard {cold_seq_per_shard_ms / 1000.0:.2f}s")
+    baseline_str = " · ".join(baseline_notes) if baseline_notes else "measured live scaling points"
+
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-labelledby="scale-title scale-desc">
+  <title id="scale-title">PG16 + Valkey CoW Scaling Curve</title>
+  <desc id="scale-desc">Dual-panel scaling curve comparing warm CoW fork wall-clock time against cold sequential baseline and Sum(RSS) versus Sum(PSS) memory footprint across shard counts.</desc>
+  <defs>
+    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="0.9" fill="#1a2435"/>
+    </pattern>
+    <linearGradient id="emerald-area" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0.01"/>
+    </linearGradient>
+    <linearGradient id="rss-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#3b5b8c"/>
+    </linearGradient>
+    <linearGradient id="pss-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="460" fill="#0a0e14"/>
+  <rect width="1200" height="460" fill="url(#dot-grid)" opacity="0.5"/>
+
+  <!-- Header -->
+  <rect x="44" y="24" width="84" height="22" rx="6" fill="#0d241c" stroke="#34d399" stroke-opacity="0.5" stroke-width="1"/>
+  <text x="86" y="39" text-anchor="middle" font-family="{esc(MONO)}" font-size="10.5" font-weight="700" fill="#34d399">PROOF 7</text>
+  <text x="140" y="41" font-family="{esc(SANS)}" font-size="19" font-weight="700" fill="#f8fafc">PG16 + Valkey CoW Scaling Curve</text>
+  <text x="44" y="63" font-family="{esc(MONO)}" font-size="11" fill="#94a3b8">Virtax {esc(virtax_ver)} · {esc(arch)} · kernel {esc(kernel)} · {esc(baseline_str)}</text>
+
+  <!-- Header summary chips -->
+  <rect x="898" y="24" width="122" height="26" rx="13" fill="#0d241c" stroke="#34d399" stroke-opacity="0.5" stroke-width="1"/>
+  <text x="959" y="41" text-anchor="middle" font-family="{esc(MONO)}" font-size="11" font-weight="700" fill="#6ee7b7">Peak {esc(fmt_speedup(max_speedup))}</text>
+  <rect x="1030" y="24" width="126" height="26" rx="13" fill="#0d2233" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="1"/>
+  <text x="1093" y="41" text-anchor="middle" font-family="{esc(MONO)}" font-size="11" font-weight="700" fill="#7dd3fc">Dedup {max_dedup:.2f}x</text>
+  <line x1="44" y1="76" x2="1156" y2="76" stroke="#1e2a3d" stroke-width="1"/>
+
+  <!-- Left Panel -->
+  <rect x="44" y="96" width="540" height="314" rx="10" fill="#111824" stroke="#1e2a3d" stroke-width="1"/>
+  <text x="64" y="122" font-family="{esc(MONO)}" font-size="11.5" font-weight="700" fill="#e2e8f0">WALL-CLOCK TIME (s) VS SHARDS</text>
+  <line x1="354" y1="118" x2="376" y2="118" stroke="#34d399" stroke-width="2.6"/>
+  <text x="382" y="122" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">Warm CoW</text>
+  <line x1="454" y1="118" x2="476" y2="118" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="482" y="122" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">Cold Seq</text>
+  {"".join(left_grid_els)}
+  <line x1="{lx0:.1f}" y1="{ly0:.1f}" x2="{lx0:.1f}" y2="{ly0 + lh:.1f}" stroke="#2c3d57" stroke-width="1"/>
+  {area_path}
+  {f'<polyline points="{cold_line}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="7 5"/>' if n >= 2 else ''}
+  {f'<polyline points="{warm_line}" fill="none" stroke="#34d399" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>' if n >= 2 else ''}
+  {"".join(left_markers)}
+  {"".join(left_xlabels)}
+  <text x="{lx0 + lw / 2:.1f}" y="397" text-anchor="middle" font-family="{esc(MONO)}" font-size="10" fill="#64748b">Parallel Shard Count (N)</text>
+
+  <!-- Right Panel -->
+  <rect x="616" y="96" width="540" height="314" rx="10" fill="#111824" stroke="#1e2a3d" stroke-width="1"/>
+  <text x="636" y="122" font-family="{esc(MONO)}" font-size="11.5" font-weight="700" fill="#e2e8f0">COW MEMORY: RSS VS PSS (MiB)</text>
+  <rect x="920" y="112" width="12" height="10" rx="2" fill="#60a5fa"/>
+  <text x="937" y="121" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">Sum(RSS)</text>
+  <rect x="1008" y="112" width="12" height="10" rx="2" fill="#34d399"/>
+  <text x="1025" y="121" font-family="{esc(MONO)}" font-size="10.5" fill="#94a3b8">Sum(PSS)</text>
+  {"".join(right_grid_els)}
+  <line x1="{rx0:.1f}" y1="{ry0:.1f}" x2="{rx0:.1f}" y2="{ry0 + rh:.1f}" stroke="#2c3d57" stroke-width="1"/>
+  {"".join(bar_els)}
+  {"".join(right_xlabels)}
+  <text x="{rx0 + rw / 2:.1f}" y="397" text-anchor="middle" font-family="{esc(MONO)}" font-size="10" fill="#64748b">Parallel Shard Count (N) · badge = RSS / PSS dedup ratio</text>
+
+  <!-- Footer -->
+  <text x="44" y="438" font-family="{esc(MONO)}" font-size="10" fill="#475569">Strictly generated from results/proof7_pg_valkey_scaling.json · zero hand-edited values</text>
+  <text x="1156" y="438" text-anchor="end" font-family="{esc(MONO)}" font-size="10" fill="#475569">scripts/generate-charts.py</text>
+</svg>
+'''
+
+
+def build_scaling_svg() -> str:
+    if not PROOF7_JSON.exists():
+        return build_scaling_placeholder_svg()
+    data = json.loads(PROOF7_JSON.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not data.get("points"):
+        return build_scaling_placeholder_svg()
+    return build_scaling_svg_from_data(data)
+
+
+def main() -> int:
+    write_mode = "--write" in sys.argv
+    check_mode = "--check" in sys.argv
+    if not write_mode and not check_mode:
+        print("Usage: python3 scripts/generate-charts.py (--write | --check)", file=sys.stderr)
+        return 2
+
+    outputs = {
+        ARCH_SVG: build_architecture_svg(),
+        SCALING_SVG: build_scaling_svg(),
+    }
+
+    if write_mode:
+        DOCS.mkdir(parents=True, exist_ok=True)
+        for path, content in outputs.items():
+            path.write_text(content, encoding="utf-8")
+            print(f"Wrote {path.relative_to(ROOT)} ({len(content.encode('utf-8'))} bytes)")
+
+    if check_mode:
+        stale = []
+        for path, expected in outputs.items():
+            if not path.exists():
+                stale.append(f"{path.relative_to(ROOT)} (missing)")
+                continue
+            current = path.read_text(encoding="utf-8")
+            if current != expected:
+                stale.append(f"{path.relative_to(ROOT)} (differs)")
+        if stale:
+            print(f"ERROR: out-of-date SVG chart(s): {', '.join(stale)}", file=sys.stderr)
+            print("Run: python3 scripts/generate-charts.py --write", file=sys.stderr)
+            return 1
+        print("OK: docs/architecture.svg and docs/scaling-curve.svg are up to date")
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

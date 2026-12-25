@@ -51,6 +51,7 @@ func main() {
 		grpc.MaxSendMsgSize(64<<20),
 	)
 	svc := guest.NewService()
+	defer func() { _ = svc.Close() }()
 	initpb.RegisterGuestServer(grpcServer, svc)
 	guestv1.RegisterRunnerServer(grpcServer, svc)
 

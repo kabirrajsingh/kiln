@@ -1,0 +1,41 @@
+[project]
+name = "pg-valkey-ci"
+description = "Multi-service PostgreSQL 16 + Valkey/Redis + ordersvc Go HTTP API benchmark workload for Virtax microVM CoW forking"
+
+[cluster]
+base_image = "kiln/pg-valkey-base:dev"
+cpus = 2
+memory = "512MiB"
+workspace = "/workspace"
+quiesce_cmds = [
+  "sh /workspace/scripts/quiesce.sh"
+]
+scrub_paths = [
+  "/run/kiln/ephemeral"
+]
+
+[[stages]]
+name = "deps"
+inputs = ["app/go.mod", "app/go.sum", "scripts/deps.sh", "scripts/quiesce.sh"]
+command = "sh /workspace/scripts/deps.sh"
+lease_phase = "deps"
+network_policy = "proxy-only"
+cache = true
+pin = true
+
+[[stages]]
+name = "build"
+inputs = ["app/**", "scripts/seed_and_warm.sh", "scripts/quiesce.sh"]
+command = "sh /workspace/scripts/seed_and_warm.sh"
+lease_phase = "build"
+network_policy = "proxy-only"
+cache = true
+pin = true
+
+[shards]
+count = 4
+split_strategy = "env"
+command_template = "sh /workspace/scripts/test_shard.sh {index}"
+freeze_on_failure = true
+lease_phase = "test"
+network_policy = "proxy-only"

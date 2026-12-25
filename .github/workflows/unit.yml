@@ -19,7 +19,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.24"
+          go-version: "1.26"
           cache: true
 
       - name: Vet
@@ -27,6 +27,12 @@ jobs:
 
       - name: Test with race detector
         run: go test -race -count=1 ./...
+
+      - name: Test PG16 + Valkey ordersvc with race detector
+        run: |
+          cd examples/pg-valkey-ci/app
+          go vet ./...
+          go test -race -count=1 ./...
 
       - name: Build static linux/amd64 binaries
         run: |
@@ -44,11 +50,17 @@ jobs:
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/arm64/kiln-guest ./cmd/kiln-guest
           file dist/arm64/*
 
-      - name: Build example inventorysvc (static)
+      - name: Build example inventorysvc and ordersvc (static)
         run: |
-          cd examples/stateful-service-ci/app
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../../../dist/amd64/inventorysvc .
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../../../dist/arm64/inventorysvc .
+          (cd examples/stateful-service-ci/app && \
+            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../../../dist/amd64/inventorysvc . && \
+            CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../../../dist/arm64/inventorysvc .)
+          (cd examples/pg-valkey-ci/app && \
+            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../../../dist/amd64/ordersvc . && \
+            CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../../../dist/arm64/ordersvc .)
+          file dist/amd64/inventorysvc dist/amd64/ordersvc dist/arm64/inventorysvc dist/arm64/ordersvc
 
-      - name: Verify README metrics match results/*.json
-        run: python3 scripts/generate-results-table.py --check
+      - name: Verify README metrics and SVG charts match results/*.json
+        run: |
+          python3 scripts/generate-results-table.py --check
+          python3 scripts/generate-charts.py --check

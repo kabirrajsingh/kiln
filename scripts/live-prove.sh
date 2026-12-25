@@ -79,6 +79,16 @@ export KILN_ADMIN_TOKEN KILN_SIGNING_KEY
 export KILN_BROKER_URL="http://169.254.169.254"
 export KILN_STATE_DB="$STATE_DB"
 
+if [ -n "${KILN_WRITE_V2_SESSION:-}" ]; then
+  umask 077
+  cat > "$KILN_WRITE_V2_SESSION" <<EOF
+export KILN_ADMIN_TOKEN="${KILN_ADMIN_TOKEN}"
+export KILN_SIGNING_KEY="${KILN_SIGNING_KEY}"
+export KILN_BROKER_URL="${KILN_BROKER_URL}"
+EOF
+  chmod 600 "$KILN_WRITE_V2_SESSION"
+fi
+
 # 3. Start local mock authenticated upstream server on host (requires Authorization: Bearer $KILN_UPSTREAM_TOKEN)
 UPSTREAM_PORT=19090
 UPSTREAM_LOG="/tmp/kiln-live-upstream.log"

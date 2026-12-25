@@ -18,7 +18,7 @@ env:
 jobs:
   live-proofs:
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,7 +26,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.24"
+          go-version: "1.26"
           cache: true
 
       - name: Host hardware & KVM info
@@ -42,17 +42,30 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq jq curl sqlite3 file openssh-server
+          if ! command -v docker >/dev/null 2>&1; then
+            sudo apt-get install -y -qq docker.io
+          fi
           sudo systemctl enable --now ssh || true
+          sudo systemctl enable --now docker || true
 
       - name: Bootstrap Virtax v0.1.20 single-node cluster
         run: bash scripts/bootstrap-virtax-one.sh
 
-      - name: Run all 5 live Kiln proof suites
+      - name: Run v1 live Kiln proof suites (Proofs 1-5)
         run: |
           source "$HOME/virtax-one/virtax.env"
           export KILN_RESULTS_DIR="$GITHUB_WORKSPACE/results-ci-x86_64"
+          export KILN_WRITE_V2_SESSION="/tmp/kiln-v2-session.env"
           mkdir -p "$KILN_RESULTS_DIR"
           bash scripts/live-prove.sh
+
+      - name: Run v2 live Kiln proof suites (Proofs 6-8)
+        run: |
+          source "$HOME/virtax-one/virtax.env"
+          export KILN_RESULTS_DIR="$GITHUB_WORKSPACE/results-ci-x86_64"
+          export KILN_V2_SESSION="/tmp/kiln-v2-session.env"
+          mkdir -p "$KILN_RESULTS_DIR"
+          bash scripts/live-prove-v2.sh
 
       - name: Diagnostics on failure
         if: failure()
