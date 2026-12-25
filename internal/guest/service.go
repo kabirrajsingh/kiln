@@ -35,7 +35,7 @@ import (
 
 const (
 	// HookTimeout enforces a strict 4-second budget inside Virtax lifecycle hooks
-	// (Virtax terminates unresponsive hooks at 10 seconds).
+	// (virtax-init enforces HOOK_WAIT = 5 seconds in v0.1.20).
 	HookTimeout = 4 * time.Second
 
 	defaultRunDir            = "/run/kiln"

@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "shard_count": 4,
+  "before_capture_fired": true,
+  "after_start_fired_count": 4,
+  "after_wake_fired": true,
+  "unique_nonces": 4,
+  "ephemeral_scrubbed": true,
+  "sqlite_integrity_ok": true
+}
