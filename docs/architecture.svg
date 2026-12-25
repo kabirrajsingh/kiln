@@ -44,10 +44,10 @@
   <rect width="1200" height="240" fill="url(#top-glow)"/>
 
   <!-- Header -->
-  <rect x="40" y="25" width="76" height="22" rx="6" fill="#0d2233" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="1"/>
+  <rect x="40" y="25" width="90" height="22" rx="6" fill="#0d2233" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="1"/>
   <circle cx="52" cy="36" r="3" fill="#38bdf8"/>
   <text x="61" y="40" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="11" font-weight="700" fill="#38bdf8">kiln v2.0</text>
-  <text x="128" y="42" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="19" font-weight="700" letter-spacing="-0.3" fill="#f8fafc">End-to-End Architecture</text>
+  <text x="142" y="42" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="19" font-weight="700" letter-spacing="-0.3" fill="#f8fafc">End-to-End Architecture</text>
   <text x="40" y="64" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="11.5" fill="#94a3b8">Deterministic CoW MicroVM Orchestration · Zero-Secret Host Broker · Kernel eBPF Forensics</text>
   <rect x="1092" y="27" width="68" height="22" rx="11" fill="#111824" stroke="#1e2a3d" stroke-width="1"/><circle cx="1104" cy="38" r="3.5" fill="#f87171"/><text x="1113" y="42" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="10.5" fill="#cbd5e1">Failure</text><rect x="1000" y="27" width="84" height="22" rx="11" fill="#111824" stroke="#1e2a3d" stroke-width="1"/><circle cx="1012" cy="38" r="3.5" fill="#34d399"/><text x="1021" y="42" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="10.5" fill="#cbd5e1">CoW+eBPF</text><rect x="924" y="27" width="68" height="22" rx="11" fill="#111824" stroke="#1e2a3d" stroke-width="1"/><circle cx="936" cy="38" r="3.5" fill="#fbbf24"/><text x="945" y="42" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="10.5" fill="#cbd5e1">Broker</text><rect x="838" y="27" width="78" height="22" rx="11" fill="#111824" stroke="#1e2a3d" stroke-width="1"/><circle cx="850" cy="38" r="3.5" fill="#818cf8"/><text x="859" y="42" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="10.5" fill="#cbd5e1">DAG/CAS</text><rect x="758" y="27" width="72" height="22" rx="11" fill="#111824" stroke="#1e2a3d" stroke-width="1"/><circle cx="770" cy="38" r="3.5" fill="#38bdf8"/><text x="779" y="42" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="10.5" fill="#cbd5e1">Control</text>
   <line x1="40" y1="77" x2="1160" y2="77" stroke="#1e2a3d" stroke-width="1"/>
@@ -74,7 +74,7 @@
   <text x="752" y="235" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="10" fill="#fcd34d">proxy / secrets</text>
 
   <!-- CoW Fork Bus: Pinned Virtax Point -> 1..16 CoW Forked Shards -->
-  <path d="M 1036 212 L 1036 334 Q 1036 344 1026 344 L 232 344 Q 222 344 222 354 L 222 366"
+  <path d="M 1036 212 L 1036 334 Q 1036 344 1026 344 L 320 344 Q 310 344 310 354 L 310 366"
         fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrow-emerald)"/>
   <rect x="468" y="333" width="256" height="22" rx="11" fill="#0d1c17" stroke="#34d399" stroke-opacity="0.55" stroke-width="1"/>
   <text x="596" y="347.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;, monospace" font-size="10.5" font-weight="600" fill="#6ee7b7">CoW memory fork · shared RO pages</text>

@@ -364,7 +364,7 @@ PYEOF
 # Proof 8: kiln flake-check --runs 8 + kiln bisect (O(log2 N))
 # ------------------------------------------------------------------------------
 echo "=== Proof 8: kiln flake-check --runs 8 + kiln bisect ==="
-BUILD_INFO="$(sqlite3 -json "$PG_DB" "SELECT point_id, boot_disk_id FROM dag_nodes WHERE stage_name='build' AND is_failure=0 ORDER BY created_at DESC LIMIT 1;")"
+BUILD_INFO="$(sudo sqlite3 -json "$PG_DB" "SELECT point_id, boot_disk_id FROM dag_nodes WHERE stage_name='build' AND is_failure=0 ORDER BY created_at DESC LIMIT 1;" 2>/dev/null || sqlite3 -json "$PG_DB" "SELECT point_id, boot_disk_id FROM dag_nodes WHERE stage_name='build' AND is_failure=0 ORDER BY created_at DESC LIMIT 1;")"
 BUILD_PT="$(echo "$BUILD_INFO" | jq -r '.[0].point_id // empty')"
 BUILD_DISK="$(echo "$BUILD_INFO" | jq -r '.[0].boot_disk_id // empty')"
 if [ -z "$BUILD_PT" ] || [ -z "$BUILD_DISK" ]; then

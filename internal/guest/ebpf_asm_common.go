@@ -142,6 +142,10 @@ func emitFillEventHeader(kind uint32, syscallReg asm.Register, syscallImm int32,
 		asm.StoreMem(asm.R7, offFlightUid, asm.R0, asm.Word),
 		// kind (20..24)
 		asm.StoreImm(asm.R7, offFlightKind, int64(kind), asm.Word),
+		// Zero stale reused ringbuf fields (ret, port, signal, path prefix).
+		asm.StoreImm(asm.R7, offFlightRet, 0, asm.DWord),
+		asm.StoreImm(asm.R7, offFlightPort, 0, asm.DWord),
+		asm.StoreImm(asm.R7, offFlightPath, 0, asm.DWord),
 	}
 	if useImmSyscall {
 		insns = append(insns, asm.StoreImm(asm.R7, offFlightSyscallNr, int64(syscallImm), asm.DWord))
