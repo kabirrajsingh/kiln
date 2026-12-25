@@ -198,17 +198,30 @@ func (c *Client) CallGuestService(
 		return fmt.Errorf("virtaxclient: call start send: %w", err)
 	}
 
-	for offset := 0; offset < len(payload); offset += MaxCallChunkSize {
-		end := offset + MaxCallChunkSize
-		if end > len(payload) {
-			end = len(payload)
-		}
+	// Virtax's Inside/Call -> init -> guest service bridge requires at least one Chunk frame
+	// even for empty unary protobuf requests (matching `vx inside call` behavior); otherwise
+	// Go gRPC unary servers receive 0 frames and fail with Unknown "EOF".
+	if len(payload) == 0 {
 		if err := stream.Send(&insidepb.CallRequest{
 			Request: &insidepb.CallRequest_Chunk{
-				Chunk: &insidepb.Chunk{Bytes: payload[offset:end]},
+				Chunk: &insidepb.Chunk{Bytes: nil},
 			},
 		}); err != nil {
-			return fmt.Errorf("virtaxclient: call chunk send: %w", err)
+			return fmt.Errorf("virtaxclient: call empty chunk send: %w", err)
+		}
+	} else {
+		for offset := 0; offset < len(payload); offset += MaxCallChunkSize {
+			end := offset + MaxCallChunkSize
+			if end > len(payload) {
+				end = len(payload)
+			}
+			if err := stream.Send(&insidepb.CallRequest{
+				Request: &insidepb.CallRequest_Chunk{
+					Chunk: &insidepb.Chunk{Bytes: payload[offset:end]},
+				},
+			}); err != nil {
+				return fmt.Errorf("virtaxclient: call chunk send: %w", err)
+			}
 		}
 	}
 

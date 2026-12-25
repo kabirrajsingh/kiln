@@ -1379,10 +1379,16 @@ func TestCallGuestServiceChunked(t *testing.T) {
 	}
 	defer c.Close()
 
-	// 1. Small Status roundtrip.
+	// 1. Small Status roundtrip (empty protobuf must still send 1 Chunk frame for Virtax Inside/Call).
 	var statusReply guestv1.StatusReply
 	if err := c.CallGuestService(ctx, "vm-42", "kiln-guest", "Status", &guestv1.StatusRequest{}, &statusReply); err != nil {
 		t.Fatalf("CallGuestService Status: %v", err)
+	}
+	fake.mu.Lock()
+	emptyChunks := fake.lastCallChunks
+	fake.mu.Unlock()
+	if emptyChunks != 1 {
+		t.Fatalf("expected 1 request chunk for empty StatusRequest, got %d", emptyChunks)
 	}
 	if statusReply.GetMachineId() != "vm-42" || statusReply.GetHostname() != "kiln-vm-01" || !statusReply.GetEntropyStirred() {
 		t.Fatalf("unexpected StatusReply: %+v", &statusReply)

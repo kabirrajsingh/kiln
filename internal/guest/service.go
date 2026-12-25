@@ -74,6 +74,7 @@ type Options struct {
 	MaxExtractSize int64
 	BootIDPath     string
 	UrandomPath    string
+	SkipGlobalSync bool
 }
 
 // Service implements both virtax.init.GuestServer and kiln.guest.v1.RunnerServer.
@@ -99,6 +100,7 @@ type Service struct {
 	maxExtractSize int64
 	bootIDPath     string
 	urandomPath    string
+	skipGlobalSync bool
 
 	transfersMu sync.Mutex
 	transfers   map[string]*deltaTransfer
@@ -140,6 +142,7 @@ func NewService(opts ...Options) *Service {
 		maxExtractSize: o.MaxExtractSize,
 		bootIDPath:     o.BootIDPath,
 		urandomPath:    o.UrandomPath,
+		skipGlobalSync: o.SkipGlobalSync,
 		transfers:      make(map[string]*deltaTransfer),
 	}
 }
@@ -419,8 +422,27 @@ func (s *Service) quiesceAndScrub(ctx context.Context, extraCmds, extraScrub []s
 		}
 	}
 
-	// Flush kernel filesystem buffers before snapshot capture.
-	syscall.Sync()
+	// Flush workspace filesystem buffers before snapshot capture without stalling indefinitely on unrelated mounts.
+	if ws != "" {
+		if df, derr := os.Open(ws); derr == nil {
+			_ = df.Sync()
+			_ = df.Close()
+		}
+	}
+	if ctx.Err() == nil && !s.skipGlobalSync {
+		syncDone := make(chan struct{})
+		go func() {
+			syscall.Sync()
+			close(syncDone)
+		}()
+		select {
+		case <-syncDone:
+		case <-ctx.Done():
+			if firstErr == nil {
+				firstErr = ctx.Err()
+			}
+		}
+	}
 
 	var scrubbed []string
 	for _, p := range scrubs {

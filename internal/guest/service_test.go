@@ -94,9 +94,10 @@ func TestConfigureAndLifecycleHooks(t *testing.T) {
 	}
 
 	svc := NewService(Options{
-		RunDir:      runDir,
-		BootIDPath:  filepath.Join(t.TempDir(), "boot_id"),
-		UrandomPath: "/nonexistent/dev/urandom-test", // verify graceful unprivileged failure
+		RunDir:         runDir,
+		BootIDPath:     filepath.Join(t.TempDir(), "boot_id"),
+		UrandomPath:    "/nonexistent/dev/urandom-test", // verify graceful unprivileged failure
+		SkipGlobalSync: true,
 	})
 	if HookTimeout != 4*time.Second {
 		t.Fatalf("expected HookTimeout=4s, got %v", HookTimeout)
@@ -194,8 +195,9 @@ func TestConfigureAndLifecycleHooks(t *testing.T) {
 func TestHookTimeoutEnforcement(t *testing.T) {
 	ws := t.TempDir()
 	svc := NewService(Options{
-		RunDir:      filepath.Join(t.TempDir(), "run"),
-		HookTimeout: 250 * time.Millisecond,
+		RunDir:         filepath.Join(t.TempDir(), "run"),
+		HookTimeout:    250 * time.Millisecond,
+		SkipGlobalSync: true,
 	})
 	cfgJSON, _ := json.Marshal(Config{
 		WorkspaceDir: ws,
@@ -327,7 +329,10 @@ func TestApplyDeltaChunkedAndSecurity(t *testing.T) {
 
 func TestRunStepCollectArtifactsAndQuiesce(t *testing.T) {
 	ws := t.TempDir()
-	svc := NewService(Options{RunDir: filepath.Join(t.TempDir(), "run")})
+	svc := NewService(Options{
+		RunDir:         filepath.Join(t.TempDir(), "run"),
+		SkipGlobalSync: true,
+	})
 	_, _ = svc.Configure(context.Background(), &initpb.ConfigureRequest{
 		Config:  `{"workspace_dir":"` + ws + `"}`,
 		Machine: "vm-step",

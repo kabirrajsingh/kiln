@@ -64,7 +64,7 @@ jobs:
           echo "=== vx guest-service list ==="; vx guest-service list 2>&1 || true
           echo "=== virtax-worker logs ==="; sudo journalctl -u virtax-worker -n 80 --no-pager 2>&1 || true
           echo "=== virtax-vmm latest logs ==="; for f in $(sudo ls -t /run/virtax/vmm/*.log 2>/dev/null | head -n 4); do echo "--- $f ---"; sudo cat "$f"; done || true
-          echo "=== kiln-host logs ==="; sudo journalctl -u 'virtax-host-*' -n 30 --no-pager 2>&1 || true
+          echo "=== kiln-host logs ==="; sudo ls -la /var/lib/virtax/services/host/kiln-host/log 2>&1 || true; sudo tail -n 40 /var/lib/virtax/services/host/kiln-host/log/* 2>&1 || true
           echo "=== /var/lib/virtax/services ==="; sudo find /var/lib/virtax/services -maxdepth 3 2>&1 || true
 
       - name: Upload live proof results
