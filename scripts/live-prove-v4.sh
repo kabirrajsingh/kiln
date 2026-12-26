@@ -621,7 +621,7 @@ try:
             and arm_a["scan1_ms"] > 0
             and arm_b["scan1_ms"] > 0
             and arm_a["shared_dirtied_pages"] > 0
-            and arm_b["shared_dirtied_pages"] < arm_a["shared_dirtied_pages"]
+            and arm_b["shared_dirtied_pages"] == 0
             and arm_b["delta_private_dirty_mb"] < arm_a["delta_private_dirty_mb"]
         ),
         "env": {"virtax_version": "${VIRTAX_VER}", "arch": "${GOARCH}", "kernel": "${KERNEL_VER}"},
