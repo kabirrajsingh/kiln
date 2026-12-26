@@ -573,8 +573,9 @@ try:
         "machine_id": s1, "phase": "build", "run_id": "proof11-whois",
         "allowed_upstreams": ["upstream"], "allow_cas_read": True, "allow_cas_write": False, "ttl_sec": 120,
     })
-    ip_out = (vm_exec(s1, "ip -4 -o addr show dev eth0 2>/dev/null | awk '{print $4}' | cut -d/ -f1 || hostname -i", check=True).stdout or "").strip()
-    build_vm_ip = ip_out.split()[0] if ip_out else ""
+    ip_out = (vm_exec(s1, "ip -4 -o addr show dev eth0 2>/dev/null || hostname -i", check=True).stdout or "").strip()
+    m_ip = re.search(r"(\d+\.\d+\.\d+\.\d+)", ip_out)
+    build_vm_ip = m_ip.group(1) if m_ip else ""
     s1_status, _, _ = vm_http(s1, "http://169.254.169.254/v1/proxy/upstream/secret-package")
     spoof_status, _, _ = vm_http(
         s0,
