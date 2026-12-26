@@ -402,7 +402,12 @@ func (s *Service) afterStartFromPoint(ctx context.Context) (nonceHex string, nex
 		select {
 		case werr := <-done:
 			if werr != nil {
-				postCmdResults = append(postCmdResults, fmt.Sprintf("fail(%s): %v", cmdStr, werr))
+				errTail := lastNonEmptyLine(out.String(), 160)
+				if errTail != "" {
+					postCmdResults = append(postCmdResults, fmt.Sprintf("fail(%s): %v (%s)", cmdStr, werr, errTail))
+				} else {
+					postCmdResults = append(postCmdResults, fmt.Sprintf("fail(%s): %v", cmdStr, werr))
+				}
 				if firstCmdErr == nil {
 					firstCmdErr = werr
 				}

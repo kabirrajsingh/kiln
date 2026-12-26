@@ -665,7 +665,7 @@ func TestAfterStartFromPointPostForkCmds(t *testing.T) {
 	})
 	failCfg, _ := json.Marshal(Config{
 		WorkspaceDir: ws,
-		PostForkCmds: []string{"exit 7"},
+		PostForkCmds: []string{"echo post-fork-boom >&2; exit 7"},
 	})
 	if _, err := svcFail.Configure(context.Background(), &initpb.ConfigureRequest{Config: string(failCfg)}); err != nil {
 		t.Fatal(err)
@@ -676,6 +676,13 @@ func TestAfterStartFromPointPostForkCmds(t *testing.T) {
 	}
 	if failAns.GetDone() {
 		t.Fatalf("expected Done=false when post_fork_cmds fails")
+	}
+	failSt, err := svcFail.Status(context.Background(), &guestv1.StatusRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(failSt.GetHookEvents()) == 0 || !strings.Contains(failSt.GetHookEvents()[len(failSt.GetHookEvents())-1].GetDetail(), "post-fork-boom") {
+		t.Fatalf("expected stderr tail 'post-fork-boom' in fail hook detail, got %+v", failSt.GetHookEvents())
 	}
 
 	// Timed-out post_fork_cmds must be killed promptly under HookTimeout.

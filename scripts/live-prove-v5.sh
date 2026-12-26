@@ -172,6 +172,7 @@ import base64
 import concurrent.futures
 import json
 import pathlib
+import re
 import shlex
 import subprocess
 import sys
@@ -362,12 +363,16 @@ def run_arm(label, build_pt, build_disk, build_ms, check_seeded=False):
         crng_reseeded_count = sum(1 for s in statuses if "crng_reseeded=true" in s)
         post_fork_hook_ok_count = sum(1 for s in statuses if "post_fork pg_terminated=" in s)
         pg_terminated_total = sum(int((p.get("post_fork_reseed") or {}).get("pg_terminated") or 0) for p in probes)
+        hook_samples = re.findall(r"gen=\\d+[^\\x00-\\x1f]{0,220}", statuses[0]) if statuses else []
 
         seeded_seqs = []
         all_health_ok = False
         all_integrity_ok = False
         custom_pg_c_extensions = -1
         if check_seeded:
+            if post_fork_hook_ok_count < N or pg_terminated_total < N:
+                print(f"DIAG statuses[0] printable: {re.findall(r'[\\x20-\\x7e]{4,}', statuses[0]) if statuses else []}")
+                print(f"DIAG probes[0]: {json.dumps(probes[0] if probes else {})}")
             def run_seeded(vm_probe):
                 vm, p = vm_probe
                 seed = nonce_to_seed(p.get("shard_nonce", ""))
@@ -408,6 +413,7 @@ def run_arm(label, build_pt, build_disk, build_ms, check_seeded=False):
             "crng_reseeded_count": crng_reseeded_count,
             "post_fork_hook_ok_count": post_fork_hook_ok_count,
             "pg_terminated_total": pg_terminated_total,
+            "hook_detail_samples": hook_samples,
             "sample_pg_random": [list(s) for s in rand_seqs],
         }
         if check_seeded:

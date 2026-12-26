@@ -7,6 +7,11 @@ set -eu
 PG_PATH="/usr/local/bin:/usr/lib/postgresql/16/bin:/usr/bin:/bin"
 export PATH="${PG_PATH}:${PATH}"
 
+if [ ! -f /workspace/data/pgdata/PG_VERSION ]; then
+  printf 'post_fork pg=not-initialized\n'
+  exit 0
+fi
+
 STATE_DIR="${KILN_RUN_DIR:-/run/kiln}"
 if ! mkdir -p "$STATE_DIR" 2>/dev/null; then
   STATE_DIR="/workspace/.kiln"
@@ -25,9 +30,9 @@ if [ -z "$NONCE" ]; then
   exit 1
 fi
 
-# Portable hex-to-float in [-0.999999, 0.999999] (no gawk strtonum required).
-SEED_VAL="$(printf '%s' "$NONCE" | awk '{
-  s = tolower(substr($0, 1, 6));
+# Portable hex-to-float in [-0.999999, 0.999999] with no stdin newline or gawk dependency.
+SEED_VAL="$(awk -v h="$NONCE" 'BEGIN {
+  s = tolower(substr(h, 1, 6));
   digits = "0123456789abcdef";
   n = 0;
   for (i = 1; i <= length(s); i++) {
@@ -39,9 +44,10 @@ SEED_VAL="$(printf '%s' "$NONCE" | awk '{
   val = (n / 16777215.0) * 1.999998 - 0.999999;
   printf "%.6f", val;
 }')"
+NONCE_SHORT="$(awk -v h="$NONCE" 'BEGIN { printf "%s", substr(h, 1, 16); }')"
 
-if [ ! -f /workspace/data/pgdata/PG_VERSION ]; then
-  echo "ERROR: pgdata missing in post_fork_reseed.sh" >&2
+if [ -z "$SEED_VAL" ]; then
+  echo "ERROR: failed to derive SEED_VAL from nonce" >&2
   exit 1
 fi
 
@@ -51,27 +57,24 @@ if ! su -s /bin/sh postgres -c "PATH='${PG_PATH}' pg_isready -U postgres" >/dev/
   exit 1
 fi
 
-SQL_OUT="$(su -s /bin/sh postgres -c "PATH='${PG_PATH}' psql -U postgres -d kiln -tA -v ON_ERROR_STOP=1" <<EOSQL
-SELECT 'TERM=' || count(*) FROM pg_stat_activity WHERE datname = 'kiln' AND pid <> pg_backend_pid() AND backend_type = 'client backend' AND pg_terminate_backend(pid);
-SELECT setseed(${SEED_VAL});
-SELECT 'PROBE=' || pg_backend_pid() || '|' || random();
-EOSQL
-)"
+Q1="SELECT format('TERM=%s', count(*)) FROM pg_stat_activity WHERE datname = 'kiln' AND pid <> pg_backend_pid() AND backend_type = 'client backend' AND pg_terminate_backend(pid);"
+Q2="SELECT setseed(${SEED_VAL});"
+Q3="SELECT format('PROBE=%s|%s', pg_backend_pid(), random());"
+SQL_OUT="$(su -s /bin/sh postgres -c "PATH=\"${PG_PATH}\" psql -U postgres -d kiln -tA -v ON_ERROR_STOP=1 -c \"${Q1}\" -c \"${Q2}\" -c \"${Q3}\"" 2>&1)"
 
 TERM_COUNT="$(printf '%s\n' "$SQL_OUT" | awk -F= '/^TERM=/{print $2; exit}')"
-PROBE_LINE="$(printf '%s\n' "$SQL_OUT" | awk -F= '/^PROBE=/{print $2; exit}')"
-HOOK_PID="$(printf '%s' "$PROBE_LINE" | cut -d'|' -f1)"
-HOOK_RAND="$(printf '%s' "$PROBE_LINE" | cut -d'|' -f2)"
+HOOK_PID="$(printf '%s\n' "$SQL_OUT" | awk -F'[=|]' '/^PROBE=/{print $2; exit}')"
+HOOK_RAND="$(printf '%s\n' "$SQL_OUT" | awk -F'[=|]' '/^PROBE=/{print $3; exit}')"
 
 if [ -z "$TERM_COUNT" ] || [ -z "$HOOK_PID" ] || [ -z "$HOOK_RAND" ]; then
   echo "ERROR: unexpected psql output in post_fork_reseed.sh: ${SQL_OUT}" >&2
   exit 1
 fi
 
-NONCE_SHORT="$(printf '%s' "$NONCE" | cut -c1-16)"
 TMP_JSON="${STATE_DIR}/post_fork_reseed.json.tmp"
 printf '{"pg_terminated":%s,"setseed":%s,"hook_pid":%s,"hook_random":%s,"nonce_prefix":"%s"}\n' \
   "$TERM_COUNT" "$SEED_VAL" "$HOOK_PID" "$HOOK_RAND" "$NONCE_SHORT" > "$TMP_JSON"
+chmod 0644 "$TMP_JSON"
 mv "$TMP_JSON" "${STATE_DIR}/post_fork_reseed.json"
 
 printf 'post_fork pg_terminated=%s setseed=%s hook_pid=%s\n' "$TERM_COUNT" "$SEED_VAL" "$HOOK_PID"
