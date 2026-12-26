@@ -17,7 +17,9 @@ PG_STATUS="pg=stopped"
 CACHE_STATUS="valkey=stopped"
 
 if [ -f /workspace/data/pgdata/PG_VERSION ]; then
-  if su -s /bin/sh postgres -c "PATH='${PG_PATH}' pg_ctl -D /workspace/data/pgdata status" >/dev/null 2>&1; then
+  if su -s /bin/sh postgres -c "PATH='${PG_PATH}' pg_isready -U postgres" >/dev/null 2>&1 || \
+     su -s /bin/sh postgres -c "PATH='${PG_PATH}' pg_isready -h 127.0.0.1 -p 5432 -U postgres" >/dev/null 2>&1 || \
+     su -s /bin/sh postgres -c "PATH='${PG_PATH}' pg_ctl -D /workspace/data/pgdata status" >/dev/null 2>&1; then
     CUR_LSN="$(su -s /bin/sh postgres -c "PATH='${PG_PATH}' psql -U postgres -d kiln -tAc 'SELECT pg_current_wal_lsn();'" 2>/dev/null | tr -d '[:space:]' || true)"
     PREV_LSN=""
     if [ -r "$STATE_DIR/pg_quiesced_lsn" ]; then

@@ -501,7 +501,7 @@ try:
     q_clean_out = (q_clean_r.stdout or "").strip()
 
     if "pg=stopped" in q_dirty_out:
-        diag = vm_exec(s1, f'pwd; ls -la /workspace/data/pgdata/PG_VERSION /workspace/data/pgdata/postmaster.pid 2>&1; su -s /bin/sh postgres -c "PATH={PG_PATH} pg_ctl -D /workspace/data/pgdata status" 2>&1 || true', check=False)
+        diag = vm_exec(s1, f'pwd; ls -la /workspace/data/pgdata/PG_VERSION /workspace/data/pgdata/postmaster.pid 2>&1; su -s /bin/sh postgres -c "PATH={PG_PATH} pg_isready -U postgres" 2>&1 || true; su -s /bin/sh postgres -c "PATH={PG_PATH} pg_ctl -D /workspace/data/pgdata status" 2>&1 || true', check=False)
         print("QUIESCE DIAG:", (diag.stdout + diag.stderr).strip())
 
     quiesce_res = {
@@ -620,6 +620,9 @@ try:
             and arm_b["idle"]["vmm_count"] == N
             and arm_a["scan1_ms"] > 0
             and arm_b["scan1_ms"] > 0
+            and arm_a["shared_dirtied_pages"] > 0
+            and arm_b["shared_dirtied_pages"] < arm_a["shared_dirtied_pages"]
+            and arm_b["delta_private_dirty_mb"] < arm_a["delta_private_dirty_mb"]
         ),
         "env": {"virtax_version": "${VIRTAX_VER}", "arch": "${GOARCH}", "kernel": "${KERNEL_VER}"},
         "workload": "postgresql-16 + valkey (VACUUM FREEZE, ANALYZE CoW hint-bit A/B)",
