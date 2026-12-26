@@ -5,16 +5,16 @@
 
 **Build once. Fork live PostgreSQL 16 + Valkey + app RAM across *N* isolated [Virtax](https://virtax.dev) microVMs. Trace every shard from inside the guest kernel with zero-BTF eBPF. Enforce fail-closed runtime policies, emit broker-signed Ed25519 DSSE attestations, and interactively attach to frozen failures without mutating evidence.**
 
-`kiln v0.4.5` is a fork-tree CI/CD, chaos-repro, kernel-forensics, and supply-chain-policy engine built natively on **Virtax `v0.1.21`** with **zero patches to `boxd-sh/virtax`**. It uses all four Virtax primitives (`Machine`, `Disk`, `Network` with eBPF zero-egress rules, and `Point` + `Pin`), event-driven `Cluster.Events` streaming, both native extension mechanisms (`[[cluster.host_services]]` and `[[cluster.guest_services]]` with all three lifecycle hooks), Virtax Secret Stores (including host-held Ed25519 signing keys), Registry Credentials, and a direct Go gRPC Control API client.
+`kiln v0.4.6` is a fork-tree CI/CD, chaos-repro, kernel-forensics, and supply-chain-policy engine built natively on **Virtax `v0.1.21`** with **zero patches to `boxd-sh/virtax`**. It uses all four Virtax primitives (`Machine`, `Disk`, `Network` with eBPF zero-egress rules, and `Point` + `Pin`), event-driven `Cluster.Events` streaming, both native extension mechanisms (`[[cluster.host_services]]` and `[[cluster.guest_services]]` with all three lifecycle hooks), Virtax Secret Stores (including host-held Ed25519 signing keys), Registry Credentials, and a direct Go gRPC Control API client.
 
 Built for the **Virtax Holiday Hackathon** (December 21, 2026 – January 2, 2027). Everything in this repository was written during the hackathon.
 
-> **Live-Motion Narrated Demo (`v0.4.5` release, `2:38`, 1080p H.264 `yuv420p` + AAC stereo):** [`demo/kiln-demo-v4.4.mp4`](demo/kiln-demo-v4.4.mp4) (also attached to the [`v0.4.5` GitHub Release](https://github.com/kabirrajsingh/kiln/releases/tag/v0.4.5)) · **Interactive Portal:** [`kabirrajsingh.github.io/kiln`](https://kabirrajsingh.github.io/kiln/) · **Live Web Console:** [`kabirrajsingh.github.io/kiln/ui/`](https://kabirrajsingh.github.io/kiln/ui/) · **Zero-CDN forensic HTML report:** [`docs/forensic-report-sample.html`](docs/forensic-report-sample.html) · **PR comment:** [`docs/forensic-pr-comment.md`](docs/forensic-pr-comment.md) · **Ed25519 DSSE attestation:** [`docs/supply-chain-attestation.json`](docs/supply-chain-attestation.json) ([pubkey](docs/attest-ed25519.pub)) · **Upstream notes:** [`docs/UPSTREAM_NOTES.md`](docs/UPSTREAM_NOTES.md)
+> **Cohesive Narrated Demo (`v0.4.6` release, `2:28`, 1080p H.264 `yuv420p` + AAC stereo, `8.0 MiB`):** [`demo/kiln-demo-v4.5.mp4`](demo/kiln-demo-v4.5.mp4) (also attached to the [`v0.4.6` GitHub Release](https://github.com/kabirrajsingh/kiln/releases/tag/v0.4.6)) · **Interactive Portal:** [`kabirrajsingh.github.io/kiln`](https://kabirrajsingh.github.io/kiln/) · **Live Web Console:** [`kabirrajsingh.github.io/kiln/ui/`](https://kabirrajsingh.github.io/kiln/ui/) · **Zero-CDN forensic HTML report:** [`docs/forensic-report-sample.html`](docs/forensic-report-sample.html) · **PR comment:** [`docs/forensic-pr-comment.md`](docs/forensic-pr-comment.md) · **Ed25519 DSSE attestation:** [`docs/supply-chain-attestation.json`](docs/supply-chain-attestation.json) ([pubkey](docs/attest-ed25519.pub)) · **Upstream notes:** [`docs/UPSTREAM_NOTES.md`](docs/UPSTREAM_NOTES.md)
 
 - **vs. host-TAP SNI firewalls (`virtax-sentry`):** Host-TAP filters only observe outbound packets; `kiln` layers Virtax host eBPF zero-egress (`VIRTAX_DROPS[EGRESS] +6`) + `kiln-host` identity-bound proxy + **in-guest zero-BTF eBPF syscall/file/signal forensics** + broker-signed Ed25519 DSSE, catching silent local compromises (path traversal, droppers, artifact drift, `SIGABRT`) alongside IPv4/IPv6 exfil.
 - **vs. single-VM speculative/fork prototypes (`mitosis`):** Built directly on Virtax's Go gRPC Control API + native host/guest services (`CGO_ENABLED=0`), `kiln` targets production multi-service CI/CD — forking live PostgreSQL 16 + Valkey (`32.7x` at `N=16` / `33.4x` peak at `N=8` vs cold matrix, `415.2 MiB` CoW saved across 16 VMs) at `530.5 ms` median via `Cluster.Events` with drop-in `kiln import-gha`, failure-point PTY attach, and offline verification.
 - **PG16 `VACUUM (FREEZE)` CoW hint-bit elimination & lifecycle hardening (Proof 11):** Live A/B across 4 forked shards (`250,000` rows) drops shared dirtied blocks **`10,668 → 0` (`-100.0%`)**, `ΔPrivate_Dirty` **`116.80 → 41.12 MiB` (`-64.79%`)**, and `ΔPSS` **`127.48 → 72.67 MiB` (`-42.99%`)**, speeding `scan1` **`6.16x`** (`1,888.93 → 306.67 ms`; repeat `scan2`: `49.70 vs 66.80 ms`), paired with skip-if-clean `quiesce.sh` (`139.5 → 39.2 ms`, `3.56x`), PG16+Valkey hibernate/wake (`523.0 / 268.5 ms`), and spoofed-header `WhoIs` defense (`200` vs `403`).
-- **Public live-KVM CI & upstream validation:** Every commit runs Proofs 1–11 live on stock Virtax `v0.1.21` inside public GitHub Actions `ubuntu-26.04` KVM runners (reproducible CI artifacts, not self-reported local logs), ships 10 verified [`v0.4.5`](https://github.com/kabirrajsingh/kiln/releases/tag/v0.4.5) release assets (`CGO_ENABLED=0` `linux/{amd64,arm64}` binaries + `SHA256SUMS.txt` + Ed25519 DSSE attestation), includes `v0.4.2`/`v0.4.3` LSN/dirty skip-if-clean PG16+Valkey quiesce & fail-closed scrub sync guards, and surfaced maintainer-confirmed upstream bug [`boxd-sh/virtax#2198`](https://github.com/boxd-sh/virtax/issues/2198) (`@laurci` reproduced on `main`, fix scheduled for the next Virtax release).
+- **Public live-KVM CI & upstream validation:** Every commit runs Proofs 1–11 live on stock Virtax `v0.1.21` inside public GitHub Actions `ubuntu-26.04` KVM runners (reproducible CI artifacts, not self-reported local logs), ships 10 verified [`v0.4.6`](https://github.com/kabirrajsingh/kiln/releases/tag/v0.4.6) release assets (`CGO_ENABLED=0` `linux/{amd64,arm64}` binaries + `SHA256SUMS.txt` + Ed25519 DSSE attestation), includes `v0.4.2`/`v0.4.3` LSN/dirty skip-if-clean PG16+Valkey quiesce & fail-closed scrub sync guards, and surfaced maintainer-confirmed upstream bug [`boxd-sh/virtax#2198`](https://github.com/boxd-sh/virtax/issues/2198) (`@laurci` reproduced on `main`, fix scheduled for the next Virtax release).
 
 ### Verify in 60 Seconds (No Cluster Required)
 
@@ -29,7 +29,7 @@ python3 scripts/generate-charts.py --check
 
 ## Architecture
 
-![kiln v0.4.5 End-to-End Architecture](docs/architecture.svg)
+![kiln v0.4.6 End-to-End Architecture](docs/architecture.svg)
 
 ---
 
@@ -78,7 +78,7 @@ Every figure below is generated strictly from raw machine JSON under [`results/`
 
 ---
 
-## Deep Engineering Highlights (v0.4.5)
+## Deep Engineering Highlights (v0.4.6)
 
 ### 1. Event-Driven `Cluster.Events`, DiskBank Prewarm & Drop-In `kiln import-gha` (Proof 9)
 Profiling per-shard startup with `telemetry.ForkBreakdown` (`net_ms`, `disk_copy_ms`, `create_machine_ms`, `wait_running_ms`, `egress_ms`, `guest_ready_ms`, `lease_ms`, `post_boot_ms`) drove a transparent 3-way + prewarm comparison on Virtax `v0.1.21` (`CI 51933245851`):

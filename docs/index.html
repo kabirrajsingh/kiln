@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="kiln v0.4.5 — Fork-tree CoW microVM CI/CD, zero-BTF in-guest eBPF forensics, PG16 VACUUM (FREEZE) CoW optimization, fail-closed runtime policy, and broker-signed Ed25519 DSSE attestation on stock Virtax v0.1.21.">
+  <meta name="description" content="kiln v0.4.6 — Fork-tree CoW microVM CI/CD, zero-BTF in-guest eBPF forensics, PG16 VACUUM (FREEZE) CoW optimization, fail-closed runtime policy, and broker-signed Ed25519 DSSE attestation on stock Virtax v0.1.21.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="kiln v0.4.5 — CoW MicroVM CI · Zero-BTF eBPF · Ed25519 DSSE">
+  <meta property="og:title" content="kiln v0.4.6 — CoW MicroVM CI · Zero-BTF eBPF · Ed25519 DSSE">
   <meta property="og:description" content="11/11 live x86_64 KVM proofs on stock Virtax v0.1.21: PG16 VACUUM (FREEZE) -64.8% Private_Dirty & 10,668→0 dirtied blocks, 33.4x peak speedup vs matrix, 3.80x CoW dedup, -33.6% fork latency, VIRTAX_DROPS[EGRESS] +6, and live kiln ui.">
   <meta property="og:url" content="https://kabirrajsingh.github.io/kiln/">
   <meta property="og:image" content="https://kabirrajsingh.github.io/kiln/demo-thumbnail.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="kiln v0.4.5 — CoW MicroVM CI · Zero-BTF eBPF · Ed25519 DSSE">
+  <meta name="twitter:title" content="kiln v0.4.6 — CoW MicroVM CI · Zero-BTF eBPF · Ed25519 DSSE">
   <meta name="twitter:description" content="11/11 live x86_64 KVM proofs on stock Virtax v0.1.21 with zero patches. Browse the live kiln ui console and 34-event eBPF forensic report.">
   <meta name="twitter:image" content="https://kabirrajsingh.github.io/kiln/demo-thumbnail.png">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://github.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com;">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2' width='20' height='20' rx='5' fill='%230f172a' stroke='%2338bdf8' stroke-width='1.6'/%3E%3Cpath d='M7 16L12 6.5L17 16H7Z' fill='%2338bdf8'/%3E%3Ccircle cx='12' cy='13.8' r='1.8' fill='%23060a14'/%3E%3C/svg%3E">
-  <title>kiln v0.4.5 — CoW MicroVM CI · Zero-BTF eBPF · Ed25519 DSSE</title>
+  <title>kiln v0.4.6 — CoW MicroVM CI · Zero-BTF eBPF · Ed25519 DSSE</title>
   <style>
     :root {
       --bg: #070b14;
@@ -132,7 +132,7 @@
           <circle cx="12" cy="13.8" r="1.8" fill="#060a14"/>
         </svg>
         <div>
-          <h1>kiln <span style="color:#38bdf8;">v0.4.5</span></h1>
+          <h1>kiln <span style="color:#38bdf8;">v0.4.6</span></h1>
           <p class="sub">Zero-CDN static showcase for fork-tree CoW microVM CI/CD, PostgreSQL 16 VACUUM (FREEZE) CoW optimization, zero-BTF in-guest eBPF forensics, fail-closed runtime policy, and broker-signed Ed25519 DSSE attestation on stock Virtax v0.1.21.</p>
         </div>
       </div>
@@ -180,7 +180,7 @@
     <section class="actions" aria-label="Interactive Artifacts">
       <a class="action-card" href="./ui/" style="border-color:rgba(56,189,248,0.55);">
         <div class="action-tag mono" style="color:var(--emerald);">Live Console · Zero Install</div>
-        <div class="action-title">Launch Interactive kiln ui v0.4.5 →</div>
+        <div class="action-title">Launch Interactive kiln ui v0.4.6 →</div>
         <div class="action-desc">Browse the real embedded console: 7 policy violations, Ed25519 DSSE card, Merkle DAG, fork phase bars, and PG16 1→16 scaling.</div>
       </a>
       <a class="action-card" href="./forensic-report-sample.html">
@@ -193,20 +193,20 @@
         <div class="action-title">Inspect Signed Attestation JSON →</div>
         <div class="action-desc">Bound to v0.1.21 (8c7846ee18fee6db), policy_sha256, BPF prog IDs [2, 3, 4], and provenance head. Verify with attest-ed25519.pub.</div>
       </a>
-      <a class="action-card" href="https://github.com/kabirrajsingh/kiln/releases/tag/v0.4.5">
-        <div class="action-tag mono">Release v0.4.5 · Binaries</div>
+      <a class="action-card" href="https://github.com/kabirrajsingh/kiln/releases/tag/v0.4.6">
+        <div class="action-tag mono">Release v0.4.6 · Binaries</div>
         <div class="action-title">Download Static Linux Binaries →</div>
         <div class="action-desc">CGO_ENABLED=0 kiln, kiln-host, kiln-guest for linux/amd64 and linux/arm64 + SHA256SUMS.txt + attest-ed25519.pub.</div>
       </a>
     </section>
 
     <section class="section">
-      <h2>Narrated Demo Video (2:38 · 1080p yuv420p · Live UI, PTY &amp; Proof 11)</h2>
-      <video controls preload="metadata" playsinline aria-label="kiln v0.4.5 narrated demo video" poster="./demo-thumbnail.png" style="width:100%;border-radius:10px;border:1px solid var(--border);background:#000;display:block;">
-        <source src="https://github.com/kabirrajsingh/kiln/releases/download/v0.4.5/kiln-demo-v4.4.mp4" type="video/mp4">
+      <h2>Narrated Demo Video (2:28 · 1080p yuv420p · 11/11 Proofs, Unified v0.4.6)</h2>
+      <video controls preload="metadata" playsinline aria-label="kiln v0.4.6 narrated demo video" poster="./demo-thumbnail.png" style="width:100%;border-radius:10px;border:1px solid var(--border);background:#000;display:block;">
+        <source src="https://github.com/kabirrajsingh/kiln/releases/download/v0.4.6/kiln-demo-v4.5.mp4" type="video/mp4">
       </video>
       <p class="mono links-inline" style="margin-top:10px;font-size:12.5px;color:var(--muted);">
-        Direct download: <a href="https://github.com/kabirrajsingh/kiln/releases/download/v0.4.5/kiln-demo-v4.4.mp4">kiln-demo-v4.4.mp4 (12.8 MiB)</a> · <a href="./demo-thumbnail.png">1280×720 thumbnail</a>
+        Direct download: <a href="https://github.com/kabirrajsingh/kiln/releases/download/v0.4.6/kiln-demo-v4.5.mp4">kiln-demo-v4.5.mp4 (8.0 MiB)</a> · <a href="./demo-thumbnail.png">1280×720 thumbnail</a>
       </p>
     </section>
 
@@ -246,7 +246,7 @@ python3 scripts/generate-charts.py --check</pre>
     </main>
 
     <footer class="mono links-inline">
-      <span>kiln v0.4.5 · Apache-2.0 · zero external CDNs</span>
+      <span>kiln v0.4.6 · Apache-2.0 · zero external CDNs</span>
       <span>
         <a href="https://github.com/kabirrajsingh/kiln">GitHub</a> ·
         <a href="./attest-ed25519.pub">attest-ed25519.pub</a> ·
