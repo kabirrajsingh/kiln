@@ -788,7 +788,7 @@ def build_vacuum_ab_svg_from_data(data: dict[str, Any]) -> str:
     # Post-scan dedup callout pill inside left panel
     left_els.append(
         f'<rect x="64" y="317" width="500" height="24" rx="6" fill="#0f1b2b" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="1"/>'
-        f'<text x="314" y="333" text-anchor="middle" font-family="{esc(MONO)}" font-size="10.5" fill="#bae6fd">Post-scan CoW dedup (RSS/PSS): {dedup_a:.2f}x unfrozen → {dedup_b:.2f}x frozen  (idle: {float(ua.get("dedup_ratio_idle") or 0):.2f}x vs {float(fb.get("dedup_ratio_idle") or 0):.2f}x)</text>'
+        f'<text x="314" y="333" text-anchor="middle" font-family="{esc(MONO)}" font-size="10.5" fill="#bae6fd">Post-scan CoW dedup: {dedup_a:.2f}x → {dedup_b:.2f}x  (idle: {float(ua.get("dedup_ratio_idle") or 0):.2f}x vs {float(fb.get("dedup_ratio_idle") or 0):.2f}x)</text>'
     )
 
     # Right panel: honest Scan 1 & Scan 2 latency comparison (shared Y scale per pair or clean horizontal bars)
@@ -816,7 +816,8 @@ def build_vacuum_ab_svg_from_data(data: dict[str, Any]) -> str:
             f'<text x="{rx0 + rw + 8:.1f}" y="{gy + 47:.1f}" font-family="{esc(MONO)}" font-size="10.5" font-weight="700" fill="#6ee7b7">{esc(lbl_b)}</text>'
         )
     right_els.append(
-        f'<text x="636" y="332" font-family="{esc(MONO)}" font-size="9.8" fill="#94a3b8">Both scans reported independently (per-row scale) · Scan 2 shows warm-cache parity after Scan 1 sets hint bits</text>'
+        f'<text x="636" y="324" font-family="{esc(MONO)}" font-size="9.8" fill="#94a3b8">Per-row horizontal scale · both scans reported honestly</text>'
+        f'<text x="636" y="339" font-family="{esc(MONO)}" font-size="9.8" fill="#64748b">Scan 2 reflects warm-cache parity after Scan 1 sets hint bits</text>'
     )
 
     # Bottom telemetry strip
