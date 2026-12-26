@@ -172,6 +172,7 @@ import base64
 import concurrent.futures
 import json
 import pathlib
+import shlex
 import subprocess
 import sys
 import time
@@ -380,9 +381,10 @@ def run_arm(label, build_pt, build_disk, build_ms, check_seeded=False):
                 integrities = list(ex.map(lambda vm: probe_json(vm, "/integrity"), arm_vms))
             all_health_ok = all(h.get("ok") is True for h in healths)
             all_integrity_ok = all(it.get("ok") is True and it.get("integrity") == "ok" for it in integrities)
+            ext_sql = "SELECT count(*) FROM pg_extension WHERE extname <> 'plpgsql';"
             ext_r = vm_exec(
                 arm_vms[0],
-                f'su -s /bin/sh postgres -c "PATH={PG_PATH} psql -U postgres -d kiln -tAc \\"SELECT count(*) FROM pg_extension WHERE extname <> \'plpgsql\';\\""',
+                f"echo {shlex.quote(ext_sql)} | su -s /bin/sh postgres -c 'PATH={PG_PATH} psql -U postgres -d kiln -tA -v ON_ERROR_STOP=1'",
                 check=True,
             )
             custom_pg_c_extensions = int((ext_r.stdout or "").strip() or "0")
