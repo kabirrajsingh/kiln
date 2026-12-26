@@ -218,6 +218,9 @@ func (s *Service) Hook(ctx context.Context, req *initpb.HookRequest) (*initpb.Ho
 			detail = fmt.Sprintf("quiesce/scrub error: %v (cmds=%d scrubbed=%d)%s", err, len(cmdResults), len(scrubbed), ckptWarn)
 		} else {
 			detail = fmt.Sprintf("cmds=%d scrubbed=%d%s", len(cmdResults), len(scrubbed), ckptWarn)
+			if summary := compactQuiesceSummaries(cmdResults, 180); summary != "" {
+				detail += fmt.Sprintf(" [%s]", summary)
+			}
 		}
 
 	case initpb.Hook_HOOK_AFTER_START_FROM_POINT:
@@ -394,6 +397,8 @@ func (s *Service) quiesceAndScrub(ctx context.Context, extraCmds, extraScrub []s
 
 	var cmdResults []string
 	var firstErr error
+	ranCmds := 0
+	cleanSkips := 0
 
 	for _, cmdStr := range cmds {
 		if strings.TrimSpace(cmdStr) == "" {
@@ -406,6 +411,7 @@ func (s *Service) quiesceAndScrub(ctx context.Context, extraCmds, extraScrub []s
 			cmdResults = append(cmdResults, fmt.Sprintf("skipped(%s): %v", cmdStr, ctx.Err()))
 			break
 		}
+		ranCmds++
 		cmd := exec.Command("sh", "-c", cmdStr)
 		if ws != "" {
 			if st, err := os.Stat(ws); err == nil && st.IsDir() {
@@ -438,7 +444,15 @@ func (s *Service) quiesceAndScrub(ctx context.Context, extraCmds, extraScrub []s
 					firstErr = err
 				}
 			} else {
-				cmdResults = append(cmdResults, fmt.Sprintf("ok(%s)", cmdStr))
+				summary := lastNonEmptyLine(out.String(), 160)
+				if summary != "" {
+					cmdResults = append(cmdResults, fmt.Sprintf("ok(%s): %s", cmdStr, summary))
+					if strings.Contains(summary, "skip-clean") && strings.Contains(summary, "sync=0") {
+						cleanSkips++
+					}
+				} else {
+					cmdResults = append(cmdResults, fmt.Sprintf("ok(%s)", cmdStr))
+				}
 			}
 		case <-ctx.Done():
 			killProcessGroup(cmd.Process)
@@ -450,24 +464,28 @@ func (s *Service) quiesceAndScrub(ctx context.Context, extraCmds, extraScrub []s
 		}
 	}
 
-	// Flush workspace filesystem buffers before snapshot capture without stalling indefinitely on unrelated mounts.
-	if ws != "" {
-		if df, derr := os.Open(ws); derr == nil {
-			_ = df.Sync()
-			_ = df.Close()
+	// Skip fsync/global sync only when every configured quiesce hook explicitly
+	// reported a clean skip-if-clean no-op (skip-clean + sync=0).
+	if !(ranCmds > 0 && cleanSkips == ranCmds) {
+		// Flush workspace filesystem buffers before snapshot capture without stalling indefinitely on unrelated mounts.
+		if ws != "" {
+			if df, derr := os.Open(ws); derr == nil {
+				_ = df.Sync()
+				_ = df.Close()
+			}
 		}
-	}
-	if ctx.Err() == nil && !s.skipGlobalSync {
-		syncDone := make(chan struct{})
-		go func() {
-			syscall.Sync()
-			close(syncDone)
-		}()
-		select {
-		case <-syncDone:
-		case <-ctx.Done():
-			if firstErr == nil {
-				firstErr = ctx.Err()
+		if ctx.Err() == nil && !s.skipGlobalSync {
+			syncDone := make(chan struct{})
+			go func() {
+				syscall.Sync()
+				close(syncDone)
+			}()
+			select {
+			case <-syncDone:
+			case <-ctx.Done():
+				if firstErr == nil {
+					firstErr = ctx.Err()
+				}
 			}
 		}
 	}
@@ -1509,6 +1527,41 @@ func readTrimmedFile(p string) string {
 		return ""
 	}
 	return strings.TrimSpace(string(data))
+}
+
+func lastNonEmptyLine(s string, maxLen int) string {
+	lines := strings.Split(s, "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+		if maxLen > 0 && len(line) > maxLen {
+			return line[:maxLen]
+		}
+		return line
+	}
+	return ""
+}
+
+func compactQuiesceSummaries(cmdResults []string, maxLen int) string {
+	var parts []string
+	for _, r := range cmdResults {
+		if idx := strings.Index(r, ": "); idx >= 0 {
+			s := strings.TrimSpace(r[idx+2:])
+			if s != "" {
+				parts = append(parts, s)
+			}
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	joined := strings.Join(parts, "; ")
+	if maxLen > 0 && len(joined) > maxLen {
+		return joined[:maxLen]
+	}
+	return joined
 }
 
 func readProcVmRSSKB() uint64 {

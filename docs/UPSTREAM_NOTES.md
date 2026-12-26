@@ -3,7 +3,7 @@
 Concrete, reproducible observations encountered while building `kiln` natively on stock `boxd-sh/virtax` with zero patches.
 
 ## 1. Guest Kernel `6.18.66` Enables eBPF Ringbuf Without BTF
-Virtax's guest kernel ships with `CONFIG_BPF_SYSCALL=y`, `CONFIG_BPF_JIT_DEFAULT_ON=y`, `CONFIG_TRACEPOINTS=y`, `CONFIG_BPF_EVENTS=y`, and `BPF_MAP_TYPE_RINGBUF`, but sets **`CONFIG_DEBUG_INFO_NONE=y`** (no `/sys/kernel/btf/vmlinux` and no `CONFIG_FTRACE_SYSCALLS`).
+Virtax's guest kernel ships with `CONFIG_BPF_SYSCALL=y`, `CONFIG_BPF_JIT_DEFAULT_ON=y`, `CONFIG_TRACEPOINTS=y`, `CONFIG_BPF_EVENTS=y`, and `BPF_MAP_TYPE_RINGBUF`, but sets **`CONFIG_DEBUG_INFO_NONE=y`** (no `/sys/kernel/btf/vmlinux` and no `CONFIG_FTRACE_SYSCALLS`), visible in `guest/linux/configs/6.18.66/{x86-64,arm64}.{delta,config}` (e.g., `x86-64.delta:84-88`, `arm64.delta:90-94,206`).
 - **Impact:** Standard libbpf CO-RE (`fentry`/`tp_btf`) binaries fail to load inside guest microVMs.
 - **How `kiln-guest` handles it:** Pure-Go, zero-CGO `cilium/ebpf/asm` `raw_tracepoint` programs (`sys_enter`, `sys_exit`, `signal_generate`) using verified `pt_regs` ABI offsets for `amd64` and `arm64`, including `openat2`, `open`/`creat` (musl/BusyBox), `AF_INET`/`AF_INET6`, and `sendto`.
 - **Upstream suggestion:** Optional minimal BTF (`CONFIG_DEBUG_INFO_BTF=y` with trimmed symbols) or documented guest ABI headers would unlock CO-RE tooling across guest services.
@@ -31,3 +31,10 @@ In `kiln v0.3.0`, Proof 9 showed `92.8%` (`-155 ms` of `-167 ms`) of measured `W
   - `#2057`: preserving flushed writes across storage server restarts.
   - `#2058`: strict device-list consistency on ready Points.
   - `#2059`: 1 MiB write chunking in client SDKs.
+
+## 6. `virtax-init` Silently Ignores `HookAnswer.done == false` and `ConfigureAnswer.configured == false`
+Verified against stock `boxd-sh/virtax` `v0.1.21` and `main` (`4aa473e`), with zero patches to `boxd-sh/virtax`:
+- `guest/init/proto/virtax/init/guest.proto:23-33` defines `ConfigureAnswer { bool configured = 1; }` and `HookAnswer { bool done = 1; }`.
+- `guest/init/src/services.rs:318-319` (`v0.1.21`) / `347-348` (`main`) matches `Ok(Ok(_)) => Some(name)`, discarding `HookAnswer.done` and reporting failed hooks inside `ToldAnswer.answered` with zero warning logged; `configure()` (`services.rs:568` on `main`) similarly matches `Ok(_)` and discards `ConfigureAnswer.configured`.
+- **Timeout mismatch:** `guest/init/src/services.rs:35` hardcodes `HOOK_WAIT = Duration::from_secs(5)` while `worker/bin/src/services/hooks.rs:15` sets `WAIT = Duration::from_secs(10)`.
+- **Upstream fix direction:** Check `response.into_inner().done` / `.configured` so guest services returning `false` are warned and excluded from `ToldAnswer.answered`, and optionally allow a bounded per-service `hook_timeout_ms` capped by the worker's `WAIT` budget.

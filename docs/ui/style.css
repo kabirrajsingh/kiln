@@ -8,7 +8,7 @@
 
   --text: #e6ebf4;
   --text-muted: #8b97ad;
-  --text-subtle: #5c6880;
+  --text-subtle: #8898b3;
 
   --emerald: #10b981;
   --emerald-dim: rgba(16, 185, 129, 0.14);
@@ -55,6 +55,32 @@ body {
   font-size: 13px;
   line-height: 1.48;
   -webkit-font-smoothing: antialiased;
+}
+
+body {
+  overflow-x: clip;
+}
+
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: -80px;
+  z-index: 100;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--sky);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus-visible {
+  top: 12px;
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
 }
 
 .bg-grid {
@@ -207,10 +233,19 @@ body {
 
 .select-input:focus-visible,
 .btn:focus-visible,
+.btn-link:focus-visible,
 .filter-btn:focus-visible,
-.copy-btn:focus-visible {
+.copy-btn:focus-visible,
+.results-summary:focus-visible,
+.dag-node:focus-visible {
   outline: 2px solid var(--sky);
   outline-offset: 2px;
+}
+
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 
 .btn {
@@ -1141,6 +1176,7 @@ body {
 
 .table-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .data-table {
@@ -1329,12 +1365,44 @@ body {
 
 @media (max-width: 640px) {
   .topbar {
+    position: static;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+    padding: 10px 14px;
+    gap: 10px;
+  }
+  .brand-copy {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .topbar-controls {
+    width: 100%;
+    gap: 8px;
+  }
+  .control-group {
+    flex: 1 1 100%;
   }
   .select-input {
-    min-width: 160px;
+    width: 100%;
+    min-width: 0;
     max-width: 100%;
+  }
+  .container {
+    padding: 12px 14px 24px;
+  }
+  .panel-header {
+    flex-wrap: wrap;
+    padding: 11px 13px;
+  }
+  .legend {
+    white-space: normal;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .footer {
+    flex-direction: column;
+    padding: 0 14px 22px;
+    gap: 4px;
   }
   .kpi-grid,
   .attest-grid,

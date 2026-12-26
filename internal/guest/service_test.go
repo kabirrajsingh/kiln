@@ -473,3 +473,101 @@ func TestApplyDeltaChainedSymlinkAndOverlayParentGuard(t *testing.T) {
 		t.Fatalf("escaped file must not exist outside targetDir")
 	}
 }
+
+func TestQuiesceSkipIfCleanTelemetry(t *testing.T) {
+	ws := t.TempDir()
+	stateDir := t.TempDir()
+	lsnFile := filepath.Join(stateDir, "cur_lsn")
+	prevLSNFile := filepath.Join(stateDir, "prev_lsn")
+	flushCountFile := filepath.Join(stateDir, "flushes")
+	hookScript := filepath.Join(ws, "fake_quiesce.sh")
+
+	if err := os.WriteFile(lsnFile, []byte("0/16B3748\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(flushCountFile, []byte("0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	script := `#!/bin/sh
+set -eu
+CUR="$(cat "` + lsnFile + `")"
+PREV=""
+if [ -r "` + prevLSNFile + `" ]; then
+  PREV="$(cat "` + prevLSNFile + `")"
+fi
+if [ "$CUR" = "$PREV" ]; then
+  printf 'quiesce pg=skip-clean(%s) valkey=skip-clean(dirty=0) sync=0\n' "$CUR"
+  exit 0
+fi
+COUNT="$(cat "` + flushCountFile + `")"
+COUNT=$((COUNT + 1))
+printf '%s\n' "$COUNT" > "` + flushCountFile + `"
+printf '%s\n' "$CUR" > "` + prevLSNFile + `"
+printf 'quiesce pg=checkpoint(%s) valkey=save(dirty=10000) sync=1\n' "$CUR"
+`
+	if err := os.WriteFile(hookScript, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := NewService(Options{
+		RunDir:         filepath.Join(t.TempDir(), "run-kiln"),
+		SkipGlobalSync: true,
+		DisableEBPF:    true,
+	})
+	cfgJSON, _ := json.Marshal(Config{
+		WorkspaceDir: ws,
+		QuiesceCmds:  []string{"sh " + hookScript},
+	})
+	if _, err := svc.Configure(context.Background(), &initpb.ConfigureRequest{
+		Config:  string(cfgJSON),
+		Machine: "vm-pg-skip",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// First capture is dirty: executes checkpoint and surfaces summary in HookEvent.Detail.
+	ans1, err := svc.Hook(context.Background(), &initpb.HookRequest{Moment: initpb.Hook_HOOK_BEFORE_CAPTURE})
+	if err != nil || !ans1.GetDone() {
+		t.Fatalf("first HOOK_BEFORE_CAPTURE failed: ans=%v err=%v", ans1, err)
+	}
+	// Second capture is clean: skips checkpoint without incrementing flush counter.
+	ans2, err := svc.Hook(context.Background(), &initpb.HookRequest{Moment: initpb.Hook_HOOK_BEFORE_CAPTURE})
+	if err != nil || !ans2.GetDone() {
+		t.Fatalf("second HOOK_BEFORE_CAPTURE failed: ans=%v err=%v", ans2, err)
+	}
+
+	st, err := svc.Status(context.Background(), &guestv1.StatusRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := st.GetHookEvents()
+	if len(events) < 2 {
+		t.Fatalf("expected >=2 hook events, got %d", len(events))
+	}
+	d1 := events[len(events)-2].GetDetail()
+	d2 := events[len(events)-1].GetDetail()
+	if !strings.HasPrefix(d1, "cmds=1 scrubbed=0") || !strings.Contains(d1, "pg=checkpoint(0/16B3748)") {
+		t.Fatalf("unexpected dirty hook detail: %q", d1)
+	}
+	if !strings.HasPrefix(d2, "cmds=1 scrubbed=0") || !strings.Contains(d2, "pg=skip-clean(0/16B3748)") {
+		t.Fatalf("unexpected clean-skip hook detail: %q", d2)
+	}
+	if cnt := strings.TrimSpace(readTrimmedFile(flushCountFile)); cnt != "1" {
+		t.Fatalf("expected flush count 1 after clean skip, got %q", cnt)
+	}
+
+	// Mutating WAL LSN causes the next Quiesce RPC to checkpoint again.
+	if err := os.WriteFile(lsnFile, []byte("0/16B9999\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	qReply, err := svc.Quiesce(context.Background(), &guestv1.QuiesceRequest{})
+	if err != nil || !qReply.GetOk() {
+		t.Fatalf("Quiesce after mutation failed: %+v err=%v", qReply, err)
+	}
+	if len(qReply.GetCommandResults()) != 1 || !strings.Contains(qReply.GetCommandResults()[0], "pg=checkpoint(0/16B9999)") {
+		t.Fatalf("expected checkpoint summary after LSN advance, got %+v", qReply.GetCommandResults())
+	}
+	if cnt := strings.TrimSpace(readTrimmedFile(flushCountFile)); cnt != "2" {
+		t.Fatalf("expected flush count 2 after LSN advance, got %q", cnt)
+	}
+}
