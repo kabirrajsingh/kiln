@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://github.com https://objects.githubusercontent.com;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https://github.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com;">
   <title>kiln v0.4.1 — CoW MicroVM CI · Zero-BTF eBPF · Ed25519 DSSE</title>
   <style>
     :root {
@@ -146,15 +146,15 @@
     </section>
 
     <section class="actions" aria-label="Interactive Artifacts">
+      <a class="action-card" href="./ui/" style="border-color:rgba(56,189,248,0.55);">
+        <div class="action-tag mono" style="color:var(--emerald);">Live Console · Zero Install</div>
+        <div class="action-title">Launch Interactive kiln ui v4.1 →</div>
+        <div class="action-desc">Browse the real embedded console: 7 policy violations, Ed25519 DSSE card, Merkle DAG, fork phase bars, and PG16 1→16 scaling.</div>
+      </a>
       <a class="action-card" href="./forensic-report-sample.html">
         <div class="action-tag mono">Interactive · Offline CSP</div>
         <div class="action-title">Open 25-Event eBPF Forensic HTML Report →</div>
         <div class="action-desc">Filter live EXECVE, FILE_WRITE, CONNECT (-512 ERESTARTSYS), and SIGNAL events captured inside Linux 6.18.66 without BTF.</div>
-      </a>
-      <a class="action-card" href="https://github.com/kabirrajsingh/kiln/releases/download/v0.4.1/kiln-demo-v4.1.mp4">
-        <div class="action-tag mono">1080p · yuv420p · Narrated</div>
-        <div class="action-title">Watch kiln-demo-v4.1.mp4 →</div>
-        <div class="action-desc">Narrated demo with live browser captures, 7 policy violations, VIRTAX_DROPS[EGRESS] +6, and interactive kiln attach --pty.</div>
       </a>
       <a class="action-card" href="./supply-chain-attestation.json">
         <div class="action-tag mono">Ed25519 DSSE · in-toto v1</div>
@@ -166,6 +166,16 @@
         <div class="action-title">Download Static Linux Binaries →</div>
         <div class="action-desc">CGO_ENABLED=0 kiln, kiln-host, kiln-guest for linux/amd64 and linux/arm64 + SHA256SUMS.txt + attest-ed25519.pub.</div>
       </a>
+    </section>
+
+    <section class="section">
+      <h2>Narrated Demo Video (2:12 · 1080p yuv420p · Live UI &amp; PTY)</h2>
+      <video controls preload="metadata" playsinline poster="./demo-thumbnail.png" style="width:100%;border-radius:10px;border:1px solid var(--border);background:#000;display:block;">
+        <source src="https://github.com/kabirrajsingh/kiln/releases/download/v0.4.1/kiln-demo-v4.1.mp4" type="video/mp4">
+      </video>
+      <p class="mono links-inline" style="margin-top:10px;font-size:12.5px;color:var(--muted);">
+        Direct download: <a href="https://github.com/kabirrajsingh/kiln/releases/download/v0.4.1/kiln-demo-v4.1.mp4">kiln-demo-v4.1.mp4 (21.9 MiB)</a> · <a href="./demo-thumbnail.png">1280×720 thumbnail</a>
+      </p>
     </section>
 
     <section class="section">

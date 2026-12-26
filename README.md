@@ -9,7 +9,7 @@
 
 Built for the **Virtax Holiday Hackathon** (December 21, 2026 – January 2, 2027). Everything in this repository was written during the hackathon.
 
-> **Live-Motion Narrated Demo (`v0.4.1`, 1080p H.264 `yuv420p` + AAC stereo):** [`demo/kiln-demo-v4.1.mp4`](demo/kiln-demo-v4.1.mp4) (also attached to the [`v0.4.1` GitHub Release](https://github.com/kabirrajsingh/kiln/releases/tag/v0.4.1)) · **Interactive Portal:** [`kabirrajsingh.github.io/kiln`](https://kabirrajsingh.github.io/kiln/) · **Zero-CDN forensic HTML report:** [`docs/forensic-report-sample.html`](docs/forensic-report-sample.html) · **PR comment:** [`docs/forensic-pr-comment.md`](docs/forensic-pr-comment.md) · **Ed25519 DSSE attestation:** [`docs/supply-chain-attestation.json`](docs/supply-chain-attestation.json) ([pubkey](docs/attest-ed25519.pub)) · **Upstream notes:** [`docs/UPSTREAM_NOTES.md`](docs/UPSTREAM_NOTES.md)
+> **Live-Motion Narrated Demo (`v0.4.1`, 1080p H.264 `yuv420p` + AAC stereo):** [`demo/kiln-demo-v4.1.mp4`](demo/kiln-demo-v4.1.mp4) (also attached to the [`v0.4.1` GitHub Release](https://github.com/kabirrajsingh/kiln/releases/tag/v0.4.1)) · **Interactive Portal:** [`kabirrajsingh.github.io/kiln`](https://kabirrajsingh.github.io/kiln/) · **Live Web Console:** [`kabirrajsingh.github.io/kiln/ui/`](https://kabirrajsingh.github.io/kiln/ui/) · **Zero-CDN forensic HTML report:** [`docs/forensic-report-sample.html`](docs/forensic-report-sample.html) · **PR comment:** [`docs/forensic-pr-comment.md`](docs/forensic-pr-comment.md) · **Ed25519 DSSE attestation:** [`docs/supply-chain-attestation.json`](docs/supply-chain-attestation.json) ([pubkey](docs/attest-ed25519.pub)) · **Upstream notes:** [`docs/UPSTREAM_NOTES.md`](docs/UPSTREAM_NOTES.md)
 
 ### Verify in 60 Seconds (No Cluster Required)
 
@@ -189,7 +189,7 @@ python3 scripts/generate-charts.py --check
 - `internal/pipeline/` — `kiln.toml` parser (`list`/`glob`/`env` sharding, `[policy]` config), enhanced GitHub Actions importer (`services:`, `env:`, `working-directory:`, `matrix.include`/`exclude`)
 - `internal/orchestrator/` — stage runner, `events`/`fast-poll`/`legacy` + `--prewarm-disks` fork fan-out, Failure Point freezing, PTY `attach`, `flake-check`, `bisect`, `diff`
 - `internal/telemetry/` — `/proc/<vmm>/smaps_rollup` RSS/PSS CoW collector, zero-CDN forensic HTML (with Top Kernel Anomalies above the fold) & PR Markdown generator
-- `internal/ui/` — zero-npm embedded web console v4.0 (`go:embed`, strict CSP, XSS-safe) with policy violations, Ed25519 DSSE attestation card, fork phase breakdown, and PG16 scaling panel
+- `internal/ui/` — zero-npm embedded web console v4.1 (`go:embed`, strict CSP, XSS-safe) with policy violations, Ed25519 DSSE attestation card, fork phase breakdown, and PG16 scaling panel
 - `examples/stateful-service-ci/` — HTTP + SQLite WAL microservice (50,000 seeded rows, 4 destructive shards, deterministic bug injection, sample GitHub Actions workflow)
 - `examples/pg-valkey-ci/` — PostgreSQL 16 + Valkey + `ordersvc` multi-service CI workload (100,000 rows, 10,000 warmed keys, flaky & bisect scripts)
 - `examples/supply-chain-policy/` — declarative eBPF `[policy]` enforcement & exit-0 red-team suite (traversal, `>80 B` path, exec, IPv4/IPv6, non-determinism, `SIGABRT`)

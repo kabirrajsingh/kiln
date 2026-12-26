@@ -1853,23 +1853,30 @@
     els.lastUpdated.textContent = "last sync: " + fmtTime(state.overview.generated_at);
   }
 
+  function staticOverviewUrl() {
+    return document.body && document.body.dataset ? document.body.dataset.staticOverview || "" : "";
+  }
+
   async function fetchOverview() {
     if (state.fetching) return;
     state.fetching = true;
     setLiveStatus("", "SYNCING");
 
     try {
-      const url = state.selectedRunId
-        ? "/api/overview?run_id=" + encodeURIComponent(state.selectedRunId)
-        : "/api/overview";
+      const staticUrl = staticOverviewUrl();
+      const url = staticUrl
+        ? staticUrl
+        : state.selectedRunId
+          ? "/api/overview?run_id=" + encodeURIComponent(state.selectedRunId)
+          : "/api/overview";
       const resp = await fetch(url, { headers: { Accept: "application/json" } });
       if (!resp.ok) {
-        throw new Error("HTTP " + resp.status + " loading /api/overview");
+        throw new Error("HTTP " + resp.status + " loading " + (staticUrl || "/api/overview"));
       }
       const data = await resp.json();
       state.overview = data;
       showError("");
-      setLiveStatus("ok", "LIVE");
+      setLiveStatus("ok", staticUrl ? "SNAPSHOT · CI 51861693032" : "LIVE");
       renderAll();
     } catch (err) {
       setLiveStatus("err", "OFFLINE");
@@ -1966,7 +1973,11 @@
 
     els.runSelect.addEventListener("change", () => {
       state.selectedRunId = els.runSelect.value;
-      fetchOverview();
+      if (staticOverviewUrl() && state.overview) {
+        renderAll();
+      } else {
+        fetchOverview();
+      }
     });
 
     els.refreshBtn.addEventListener("click", fetchOverview);
@@ -1983,6 +1994,10 @@
       });
     }
 
+    if (staticOverviewUrl()) {
+      state.autoRefresh = false;
+      els.autorefreshBtn.classList.add("hidden");
+    }
     syncAutoRefresh();
     fetchOverview();
   }
