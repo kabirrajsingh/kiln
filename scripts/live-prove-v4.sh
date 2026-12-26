@@ -338,10 +338,10 @@ def run_pg_scan(vm_id):
     plan = root["Plan"]
     return {
         "exec_ms": float(root.get("Execution Time", 0.0)),
-        "shared_dirtied": int(plan.get("Shared Dirtied", 0)),
-        "shared_hit": int(plan.get("Shared Hit", 0)),
-        "shared_read": int(plan.get("Shared Read", 0)),
-        "shared_written": int(plan.get("Shared Written", 0)),
+        "shared_dirtied": int(plan.get("Shared Dirtied Blocks", 0)),
+        "shared_hit": int(plan.get("Shared Hit Blocks", 0)),
+        "shared_read": int(plan.get("Shared Read Blocks", 0)),
+        "shared_written": int(plan.get("Shared Written Blocks", 0)),
         "actual_rows": int(plan.get("Actual Rows", 0)),
     }
 
@@ -491,14 +491,18 @@ try:
     )
     vm_exec(s1, mut_cmd, check=True)
     t0 = time.monotonic()
-    q_dirty_r = vm_exec(s1, "sh /workspace/scripts/quiesce.sh", check=True)
+    q_dirty_r = vm_exec(s1, "cd /workspace && sh /workspace/scripts/quiesce.sh", check=True)
     q_dirty_ms = round((time.monotonic() - t0) * 1000.0, 1)
     q_dirty_out = (q_dirty_r.stdout or "").strip()
 
     t1 = time.monotonic()
-    q_clean_r = vm_exec(s1, "sh /workspace/scripts/quiesce.sh", check=True)
+    q_clean_r = vm_exec(s1, "cd /workspace && sh /workspace/scripts/quiesce.sh", check=True)
     q_clean_ms = round((time.monotonic() - t1) * 1000.0, 1)
     q_clean_out = (q_clean_r.stdout or "").strip()
+
+    if "pg=stopped" in q_dirty_out:
+        diag = vm_exec(s1, f'pwd; ls -la /workspace/data/pgdata/PG_VERSION /workspace/data/pgdata/postmaster.pid 2>&1; su -s /bin/sh postgres -c "PATH={PG_PATH} pg_ctl -D /workspace/data/pgdata status" 2>&1 || true', check=False)
+        print("QUIESCE DIAG:", (diag.stdout + diag.stderr).strip())
 
     quiesce_res = {
         "passed": (
