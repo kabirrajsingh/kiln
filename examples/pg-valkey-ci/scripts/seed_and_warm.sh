@@ -169,3 +169,12 @@ if [ "${KILN_PG_PRE_CHECKPOINT:-0}" = "1" ]; then
   su -s /bin/sh postgres -c "PATH='${PG_PATH}' psql -U postgres -d kiln -v ON_ERROR_STOP=1 -c 'CHECKPOINT;'"
   echo "pg_pre_checkpoint=done"
 fi
+
+if [ "${KILN_PG_WARM_PRNG:-0}" = "1" ]; then
+  PRNG_WARM="$(wget -q -O - -T 15 --post-data="" "${BASE}/prng-warm")"
+  echo "prng_warm=${PRNG_WARM}"
+  echo "$PRNG_WARM" | grep -q '"ok":true' || {
+    echo "ERROR: ordersvc /prng-warm did not report ok:true" >&2
+    exit 1
+  }
+fi

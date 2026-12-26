@@ -62,6 +62,18 @@
       display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
       gap: 14px; margin-bottom: 28px;
     }
+    .pillars {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px; margin-bottom: 22px;
+    }
+    .pillar {
+      background: linear-gradient(180deg, rgba(17,27,48,0.85), var(--panel));
+      border: 1px solid var(--border); border-radius: 12px; padding: 15px 17px;
+      border-top: 2px solid var(--ac, var(--sky));
+    }
+    .pillar-tag { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ac, var(--sky)); }
+    .pillar-title { font-size: 14.5px; font-weight: 700; color: #f8fafc; margin: 5px 0 5px; }
+    .pillar-desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
     .kpi {
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
       padding: 16px 18px; position: relative; overflow: hidden;
@@ -115,6 +127,7 @@
       body { padding: 20px 14px 48px; }
       h1 { font-size: 25px; }
       .kpi-val { font-size: 23px; }
+      .pillars { grid-template-columns: 1fr; }
       .actions { grid-template-columns: 1fr; }
       .section { padding: 16px 14px; }
       pre { font-size: 12px; padding: 12px 14px; }
@@ -144,6 +157,24 @@
     </header>
 
     <main id="main">
+    <section class="pillars" aria-label="Why kiln: Full-Stack Differentiation">
+      <div class="pillar" style="--ac: var(--emerald);">
+        <div class="pillar-tag mono">Full-Stack Security</div>
+        <div class="pillar-title">Host + In-Guest eBPF + Ed25519 DSSE</div>
+        <div class="pillar-desc">Pairs host eBPF zero-egress (VIRTAX_DROPS[EGRESS] +6) and WhoIs 200/403 proxy isolation with zero-BTF raw_tracepoint forensics inside Linux 6.18.66, fail-closed [policy], and broker-signed in-toto v1 attestation.</div>
+      </div>
+      <div class="pillar" style="--ac: var(--sky);">
+        <div class="pillar-tag mono">Production PG16 + Valkey</div>
+        <div class="pillar-title">Zero Custom PG C Extensions</div>
+        <div class="pillar-desc">Static CGO_ENABLED=0 linux/{amd64,arm64} binaries (10/10 Release assets), VACUUM (FREEZE) -64.8% ΔPrivate_Dirty, skip-clean quiesce 3.56x, and userspace HOOK_AFTER_START_FROM_POINT post-fork PRNG/CRNG isolation.</div>
+      </div>
+      <div class="pillar" style="--ac: var(--violet);">
+        <div class="pillar-tag mono">Operator UX &amp; Upstream</div>
+        <div class="pillar-title">Live Console, PTY &amp; #2198 Rigor</div>
+        <div class="pillar-desc">Zero-install /ui/ console, interactive streaming PTY kiln attach, kiln import-gha, public GitHub Actions KVM CI on stock Virtax v0.1.21, and @laurci-confirmed upstream fix boxd-sh/virtax#2198.</div>
+      </div>
+    </section>
+
     <section class="kpis" aria-label="Verified CI Metrics">
       <div class="kpi" style="--ac: var(--emerald);">
         <div class="kpi-label">Live KVM Proofs</div>

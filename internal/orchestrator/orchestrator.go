@@ -97,6 +97,9 @@ func guestConfigJSON(cfg *pipeline.Config) string {
 		"quiesce_cmds":  cfg.Cluster.QuiesceCmds,
 		"scrub_paths":   cfg.Cluster.ScrubPaths,
 	}
+	if len(cfg.Cluster.PostForkCmds) > 0 {
+		payload["post_fork_cmds"] = cfg.Cluster.PostForkCmds
+	}
 	raw, _ := json.Marshal(payload)
 	return string(raw)
 }

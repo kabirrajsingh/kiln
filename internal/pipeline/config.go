@@ -74,6 +74,7 @@ type Cluster struct {
 	Memory          string   `toml:"memory"`
 	Workspace       string   `toml:"workspace,omitempty"`
 	QuiesceCmds     []string `toml:"quiesce_cmds,omitempty"`
+	PostForkCmds    []string `toml:"post_fork_cmds,omitempty"`
 	ScrubPaths      []string `toml:"scrub_paths,omitempty"`
 	GuestService    string   `toml:"guest_service,omitempty"`
 	HostServiceAddr string   `toml:"host_service_addr,omitempty"`

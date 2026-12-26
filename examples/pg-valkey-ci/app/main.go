@@ -4,14 +4,17 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -1518,6 +1521,180 @@ func (s *server) handleVersion(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (s *server) readKilnStateFile(name string) string {
+	candidates := []string{
+		"/run/kiln/" + name,
+		"/workspace/.kiln/" + name,
+	}
+	if name == "shard_nonce" && s.nonceFile != "" {
+		candidates = append([]string{s.nonceFile}, candidates...)
+	}
+	for _, p := range candidates {
+		if data, err := os.ReadFile(p); err == nil {
+			if v := strings.TrimSpace(string(data)); v != "" {
+				return v
+			}
+		}
+	}
+	return ""
+}
+
+func writeKilnStateFile(name, content string) string {
+	for _, dir := range []string{"/run/kiln", "/workspace/.kiln"} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			continue
+		}
+		dst := dir + "/" + name
+		tmp := dst + ".tmp"
+		if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
+			continue
+		}
+		if err := os.Rename(tmp, dst); err == nil {
+			return dst
+		}
+		_ = os.Remove(tmp)
+	}
+	return ""
+}
+
+func parseOptionalSeed(raw string) (float64, bool, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, false, nil
+	}
+	v, err := strconv.ParseFloat(raw, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < -1.0 || v > 1.0 {
+		return 0, false, fmt.Errorf("invalid seed %q: must be a finite float in [-1.0, 1.0]", raw)
+	}
+	return v, true, nil
+}
+
+func readUrandomHex(n int) string {
+	f, err := os.Open("/dev/urandom")
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	buf := make([]byte, n)
+	if _, err := io.ReadFull(f, buf); err != nil {
+		return ""
+	}
+	return hex.EncodeToString(buf)
+}
+
+func (s *server) handlePRNGWarm(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeMethodError(w, http.MethodPost)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	// Keep exactly one live idle PG16 backend in the pool so an un-reseeded fork
+	// demonstrably inherits the same pre-fork backend and pg_global_prng_state.
+	s.db.SetMaxIdleConns(0)
+	s.db.SetMaxIdleConns(1)
+
+	var pgPID int
+	var warmRand float64
+	if err := s.db.QueryRowContext(ctx, "SELECT pg_backend_pid(), random()").Scan(&pgPID, &warmRand); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	wrotePath := writeKilnStateFile("pre_fork_pg_pid", strconv.Itoa(pgPID)+"\n")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":             true,
+		"pg_backend_pid": pgPID,
+		"warm_random":    warmRand,
+		"pid_file":       wrotePath,
+	})
+}
+
+func (s *server) handlePRNGProbe(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeMethodError(w, http.MethodGet)
+		return
+	}
+	seedVal, hasSeed, err := parseOptionalSeed(r.URL.Query().Get("seed"))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	var (
+		pgPID    int
+		r1       float64
+		r2       float64
+		r3       float64
+		pgUUID   string
+		lastErr  error
+		attempts int
+	)
+	for attempt := 0; attempt < 3; attempt++ {
+		attempts = attempt + 1
+		conn, cerr := s.db.Conn(ctx)
+		if cerr != nil {
+			lastErr = cerr
+			s.db.SetMaxIdleConns(0)
+			s.db.SetMaxIdleConns(1)
+			time.Sleep(50 * time.Millisecond)
+			continue
+		}
+		if hasSeed {
+			_, cerr = conn.ExecContext(ctx, "SELECT setseed($1)", seedVal)
+		}
+		if cerr == nil {
+			cerr = conn.QueryRowContext(ctx, "SELECT pg_backend_pid(), random(), random(), random(), gen_random_uuid()::text").Scan(&pgPID, &r1, &r2, &r3, &pgUUID)
+		}
+		_ = conn.Close()
+		if cerr == nil {
+			lastErr = nil
+			break
+		}
+		lastErr = cerr
+		// Evict stale/terminated idle connection cleanly before retrying.
+		s.db.SetMaxIdleConns(0)
+		s.db.SetMaxIdleConns(1)
+		time.Sleep(50 * time.Millisecond)
+	}
+	if lastErr != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "attempts": attempts, "error": lastErr.Error()})
+		return
+	}
+
+	cryptoBuf := make([]byte, 16)
+	appCryptoHex := ""
+	if _, rerr := rand.Read(cryptoBuf); rerr == nil {
+		appCryptoHex = hex.EncodeToString(cryptoBuf)
+	}
+	preForkPID := 0
+	if rawPID := s.readKilnStateFile("pre_fork_pg_pid"); rawPID != "" {
+		if n, perr := strconv.Atoi(rawPID); perr == nil {
+			preForkPID = n
+		}
+	}
+
+	resp := map[string]any{
+		"ok":              true,
+		"pg_backend_pid":  pgPID,
+		"pre_fork_pg_pid": preForkPID,
+		"attempts":        attempts,
+		"seed_applied":    hasSeed,
+		"pg_random":       []float64{r1, r2, r3},
+		"pg_uuid":         pgUUID,
+		"urandom_hex":     readUrandomHex(16),
+		"app_crypto_hex":  appCryptoHex,
+		"shard_nonce":     s.readKilnStateFile("shard_nonce"),
+		"fork_generation": s.readKilnStateFile("fork_generation"),
+	}
+	if rawReseed := s.readKilnStateFile("post_fork_reseed.json"); rawReseed != "" && json.Valid([]byte(rawReseed)) {
+		resp["post_fork_reseed"] = json.RawMessage(rawReseed)
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", s.handleHealth)
@@ -1528,6 +1705,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("/flaky", s.handleFlaky)
 	mux.HandleFunc("/integrity", s.handleIntegrity)
 	mux.HandleFunc("/version", s.handleVersion)
+	mux.HandleFunc("/prng-warm", s.handlePRNGWarm)
+	mux.HandleFunc("/prng-probe", s.handlePRNGProbe)
 	return mux
 }
 

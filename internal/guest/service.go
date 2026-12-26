@@ -54,6 +54,7 @@ const (
 type Config struct {
 	WorkspaceDir string   `json:"workspace_dir"`
 	QuiesceCmds  []string `json:"quiesce_cmds"`
+	PostForkCmds []string `json:"post_fork_cmds,omitempty"`
 	ScrubPaths   []string `json:"scrub_paths"`
 }
 
@@ -227,12 +228,21 @@ func (s *Service) Hook(ctx context.Context, req *initpb.HookRequest) (*initpb.Ho
 		}
 
 	case initpb.Hook_HOOK_AFTER_START_FROM_POINT:
-		nonce, gen, stirred, wroteDir, err := s.afterStartFromPoint(hookCtx)
+		nonce, gen, stirred, crngReseeded, wroteDir, postCmdResults, err := s.afterStartFromPoint(hookCtx)
+		shortNonce := nonce
+		if len(shortNonce) > 12 {
+			shortNonce = shortNonce[:12]
+		}
+		detail = fmt.Sprintf("gen=%d nonce=%s.. entropy_stirred=%t crng_reseeded=%t dir=%s", gen, shortNonce, stirred, crngReseeded, wroteDir)
+		if len(postCmdResults) > 0 {
+			detail += fmt.Sprintf(" post_cmds=%d", len(postCmdResults))
+			if summary := compactQuiesceSummaries(postCmdResults, 180); summary != "" {
+				detail += fmt.Sprintf(" [%s]", summary)
+			}
+		}
 		if err != nil {
 			ok = false
-			detail = fmt.Sprintf("post-fork error: %v", err)
-		} else {
-			detail = fmt.Sprintf("gen=%d nonce=%s.. entropy_stirred=%t dir=%s", gen, nonce[:12], stirred, wroteDir)
+			detail = fmt.Sprintf("post-fork error: %v (%s)", err, detail)
 		}
 
 	case initpb.Hook_HOOK_AFTER_WAKE:
@@ -261,20 +271,22 @@ func (s *Service) Hook(ctx context.Context, req *initpb.HookRequest) (*initpb.Ho
 	return &initpb.HookAnswer{Done: ok}, nil
 }
 
-func (s *Service) afterStartFromPoint(_ context.Context) (nonceHex string, nextGen uint64, stirred bool, wroteDir string, err error) {
+func (s *Service) afterStartFromPoint(ctx context.Context) (nonceHex string, nextGen uint64, stirred bool, crngReseeded bool, wroteDir string, postCmdResults []string, err error) {
 	s.mu.RLock()
 	machineID := s.machineID
 	workspaceDir := s.cfg.WorkspaceDir
+	postForkCmds := append([]string(nil), s.cfg.PostForkCmds...)
 	curGen := s.forkGeneration
 	s.mu.RUnlock()
 
 	nextGen = curGen + 1
 	bootID := readTrimmedFile(s.bootIDPath)
 	hostname, _ := os.Hostname()
+	eth0MAC := readTrimmedFile("/sys/class/net/eth0/address")
 
 	randBytes := make([]byte, 32)
 	if _, err := rand.Read(randBytes); err != nil {
-		return "", nextGen, false, "", fmt.Errorf("crypto/rand: %w", err)
+		return "", nextGen, false, false, "", nil, fmt.Errorf("crypto/rand: %w", err)
 	}
 
 	h := sha256.New()
@@ -291,15 +303,26 @@ func (s *Service) afterStartFromPoint(_ context.Context) (nonceHex string, nextG
 	h.Write([]byte(bootID))
 	h.Write([]byte{0})
 	h.Write([]byte(hostname))
+	h.Write([]byte{0})
+	h.Write([]byte(eth0MAC))
 	nonceHex = hex.EncodeToString(h.Sum(nil))
 
-	// Attempt graceful entropy stir into /dev/urandom; do not fail if unprivileged.
-	stirBytes := make([]byte, 32)
-	if _, rerr := rand.Read(stirBytes); rerr == nil {
+	// Attempt graceful entropy stir into /dev/urandom + RNDRESEEDCRNG ioctl; do not fail if unprivileged.
+	stirRand := make([]byte, 32)
+	if _, rerr := rand.Read(stirRand); rerr == nil {
+		sh := sha256.New()
+		sh.Write([]byte(nonceHex))
+		sh.Write(stirRand)
+		var tbuf [8]byte
+		binary.BigEndian.PutUint64(tbuf[:], uint64(time.Now().UnixNano()))
+		sh.Write(tbuf[:])
+		sh.Write([]byte(eth0MAC))
+		stirBytes := sh.Sum(nil)
 		if f, ferr := os.OpenFile(s.urandomPath, os.O_WRONLY, 0); ferr == nil {
 			if n, werr := f.Write(stirBytes); werr == nil && n > 0 {
 				stirred = true
 			}
+			crngReseeded = tryReseedKernelCRNG(f.Fd())
 			_ = f.Close()
 		}
 	}
@@ -331,9 +354,77 @@ func (s *Service) afterStartFromPoint(_ context.Context) (nonceHex string, nextG
 	}
 
 	if lastWriteErr != nil {
-		return nonceHex, nextGen, stirred, "", lastWriteErr
+		return nonceHex, nextGen, stirred, crngReseeded, "", nil, lastWriteErr
 	}
-	return nonceHex, nextGen, stirred, wroteDir, nil
+
+	var firstCmdErr error
+	for _, cmdStr := range postForkCmds {
+		if strings.TrimSpace(cmdStr) == "" {
+			continue
+		}
+		if ctx.Err() != nil {
+			if firstCmdErr == nil {
+				firstCmdErr = ctx.Err()
+			}
+			postCmdResults = append(postCmdResults, fmt.Sprintf("skipped(%s): %v", cmdStr, ctx.Err()))
+			break
+		}
+		cmd := exec.Command("sh", "-c", cmdStr)
+		if workspaceDir != "" {
+			if st, serr := os.Stat(workspaceDir); serr == nil && st.IsDir() {
+				cmd.Dir = workspaceDir
+			}
+		}
+		cmd.Env = append(
+			os.Environ(),
+			"KILN_SHARD_NONCE="+nonceHex,
+			"KILN_FORK_GENERATION="+strconv.FormatUint(nextGen, 10),
+			"KILN_RUN_DIR="+wroteDir,
+		)
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		var out bytes.Buffer
+		cmd.Stdout = &out
+		cmd.Stderr = &out
+
+		if serr := cmd.Start(); serr != nil {
+			postCmdResults = append(postCmdResults, fmt.Sprintf("err(%s): %v", cmdStr, serr))
+			if firstCmdErr == nil {
+				firstCmdErr = serr
+			}
+			continue
+		}
+
+		done := make(chan error, 1)
+		go func() {
+			done <- cmd.Wait()
+		}()
+
+		select {
+		case werr := <-done:
+			if werr != nil {
+				postCmdResults = append(postCmdResults, fmt.Sprintf("fail(%s): %v", cmdStr, werr))
+				if firstCmdErr == nil {
+					firstCmdErr = werr
+				}
+			} else {
+				summary := lastNonEmptyLine(out.String(), 160)
+				if summary != "" {
+					postCmdResults = append(postCmdResults, fmt.Sprintf("ok(%s): %s", cmdStr, summary))
+				} else {
+					postCmdResults = append(postCmdResults, fmt.Sprintf("ok(%s)", cmdStr))
+				}
+			}
+		case <-ctx.Done():
+			killProcessGroup(cmd.Process)
+			<-done
+			postCmdResults = append(postCmdResults, fmt.Sprintf("timeout(%s): %v", cmdStr, ctx.Err()))
+			if firstCmdErr == nil {
+				firstCmdErr = ctx.Err()
+			}
+		}
+	}
+
+	return nonceHex, nextGen, stirred, crngReseeded, wroteDir, postCmdResults, firstCmdErr
 }
 
 func writeForkState(dir, nonceHex string, gen uint64) error {
