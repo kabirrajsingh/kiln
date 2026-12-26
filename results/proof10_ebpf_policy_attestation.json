@@ -3,10 +3,10 @@
   "env": {
     "virtax_version": "0.1.21",
     "arch": "amd64",
-    "kernel": "7.0.0-1021-aws"
+    "kernel": "7.0.0-1024-azure"
   },
   "signing_alg": "ed25519-dsse",
-  "key_id": "cc1a079aa9bdc39a",
+  "key_id": "a16c3d938181deff",
   "policy_sha256": "fc1cc645e7df7b65ec69850cbccf70a3fcf62fcca6aeb44b82bc1e7c1a732dd4",
   "virtax_version_attested": "v0.1.21 (8c7846ee18fee6db)",
   "clean_status": "passed",
@@ -24,7 +24,7 @@
   ],
   "guest_kernel_release": "6.18.66",
   "attestation_verified": true,
-  "statement_sha256": "5ca7d3bfa6be92cd19f0b6efb45acbc2b0e2e40466bd11c9684d2071a8d24d96",
+  "statement_sha256": "ed7ba0c8644202ac42e1b27b182d5522b6ad5a254f28ecb13fccfa90ea3f8bf0",
   "tamper_rejected": true,
   "attack_exit_code": 1,
   "attack_blocked": true,
@@ -42,7 +42,7 @@
   "attack_caught_connect": true,
   "attack_caught_ipv6_connect": true,
   "attack_frozen": true,
-  "attack_failure_point_id": "pnt_19eedb51e061aa69c2d2",
+  "attack_failure_point_id": "pnt_362c6a2919e967ca2ec6",
   "attack_attach_saw_dropper": true,
   "attack_point_immutable": true,
   "nondet_exit_code": 1,

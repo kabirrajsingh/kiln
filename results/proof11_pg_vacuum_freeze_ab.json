@@ -1,0 +1,176 @@
+{
+  "passed": true,
+  "env": {
+    "virtax_version": "0.1.21",
+    "arch": "amd64",
+    "kernel": "7.0.0-1024-azure"
+  },
+  "workload": "postgresql-16 + valkey (VACUUM FREEZE, ANALYZE CoW hint-bit A/B)",
+  "seed_rows": 250000,
+  "warm_keys": 10000,
+  "shard_count": 4,
+  "unfrozen": {
+    "label": "unfrozen",
+    "build_point_id": "pnt_41c7d43cae02ccfe6d14",
+    "build_disk_id": "dsk_5ff014edef6074c6c686",
+    "build_duration_ms": 15141.0,
+    "shard_count": 4,
+    "vmm_pids": [
+      24448,
+      25100,
+      25297,
+      25316
+    ],
+    "idle": {
+      "vmm_count": 4,
+      "rss_mb": 128.27,
+      "pss_mb": 47.88,
+      "private_dirty_mb": 24.78,
+      "private_clean_mb": 0.29,
+      "shared_clean_mb": 56.19,
+      "shared_dirty_mb": 47.01,
+      "total_minflt": 17166,
+      "dedup_ratio": 2.68
+    },
+    "post_scan": {
+      "vmm_count": 4,
+      "rss_mb": 287.05,
+      "pss_mb": 175.36,
+      "private_dirty_mb": 141.58,
+      "private_clean_mb": 0.48,
+      "shared_clean_mb": 97.11,
+      "shared_dirty_mb": 47.88,
+      "total_minflt": 82087,
+      "dedup_ratio": 1.64
+    },
+    "dedup_ratio_idle": 2.68,
+    "dedup_ratio_post_scan": 1.64,
+    "delta_private_dirty_mb": 116.8,
+    "delta_pss_mb": 127.48,
+    "delta_rss_mb": 158.78,
+    "delta_minflt": 64921,
+    "shared_dirtied_pages": 10668,
+    "scan2_shared_dirtied_pages": 0,
+    "shared_hit_pages_scan1": 10688,
+    "shared_read_pages_scan1": 0,
+    "scan1_ms": 1888.93,
+    "scan2_ms": 49.7,
+    "scan1_per_shard_ms": [
+      1927.52,
+      1916.64,
+      1861.23,
+      1834.44
+    ],
+    "scan2_per_shard_ms": [
+      49.47,
+      50.47,
+      48.97,
+      49.92
+    ]
+  },
+  "frozen": {
+    "label": "frozen",
+    "build_point_id": "pnt_778f0e3261e309f337f1",
+    "build_disk_id": "dsk_209e05db76949ae77ab4",
+    "build_duration_ms": 15731.0,
+    "shard_count": 4,
+    "vmm_pids": [
+      25321,
+      25365,
+      25684,
+      25725
+    ],
+    "idle": {
+      "vmm_count": 4,
+      "rss_mb": 132.62,
+      "pss_mb": 50.53,
+      "private_dirty_mb": 26.91,
+      "private_clean_mb": 0.27,
+      "shared_clean_mb": 58.48,
+      "shared_dirty_mb": 46.96,
+      "total_minflt": 18450,
+      "dedup_ratio": 2.62
+    },
+    "post_scan": {
+      "vmm_count": 4,
+      "rss_mb": 299.41,
+      "pss_mb": 123.2,
+      "private_dirty_mb": 68.03,
+      "private_clean_mb": 0.36,
+      "shared_clean_mb": 183.18,
+      "shared_dirty_mb": 47.84,
+      "total_minflt": 64417,
+      "dedup_ratio": 2.43
+    },
+    "dedup_ratio_idle": 2.62,
+    "dedup_ratio_post_scan": 2.43,
+    "delta_private_dirty_mb": 41.12,
+    "delta_pss_mb": 72.67,
+    "delta_rss_mb": 166.79,
+    "delta_minflt": 45967,
+    "shared_dirtied_pages": 0,
+    "scan2_shared_dirtied_pages": 0,
+    "shared_hit_pages_scan1": 10688,
+    "shared_read_pages_scan1": 0,
+    "scan1_ms": 306.67,
+    "scan2_ms": 66.8,
+    "scan1_per_shard_ms": [
+      307.71,
+      310.45,
+      303.38,
+      305.62
+    ],
+    "scan2_per_shard_ms": [
+      58.8,
+      64.11,
+      69.49,
+      70.78
+    ]
+  },
+  "comparison": {
+    "private_dirty_reduction_pct": 64.79,
+    "pss_delta_reduction_pct": 42.99,
+    "minflt_reduction_pct": 29.2,
+    "shared_dirtied_reduction_pct": 100.0,
+    "delta_private_dirty_saved_mb": 75.68,
+    "delta_pss_saved_mb": 54.81,
+    "delta_minflt_saved": 18954,
+    "shared_dirtied_saved_pages": 10668
+  },
+  "quiesce_skip_clean": {
+    "passed": true,
+    "dirty_ms": 139.5,
+    "dirty_output": "quiesce pg=checkpoint(0/5E3A508) valkey=save(dirty=1) sync=1",
+    "clean_ms": 39.2,
+    "clean_output": "quiesce pg=skip-clean(0/5E3A508) valkey=skip-clean(dirty=0) sync=0"
+  },
+  "hibernate_wake": {
+    "passed": true,
+    "hibernate_ms": 523.0,
+    "wake_ms": 268.5,
+    "health_ok": true,
+    "integrity": "ok",
+    "redis_keys_before": 10000,
+    "redis_keys_after": 10000,
+    "shard_nonce_intact": true,
+    "after_wake_hook_fired": true
+  },
+  "whois_spoof_check": {
+    "passed": true,
+    "leased_vm_id": "mch_62b20a0abe8b0335657e",
+    "unleased_vm_id": "mch_dc91e49fbbc77ffb6a29",
+    "build_vm_ip": "10.64.0.3",
+    "leased_status": 200,
+    "spoofed_header_status": 403
+  },
+  "v0122_readiness": {
+    "virtax_version": "0.1.21",
+    "guest_reported_machine_id": "mch_bac20f31d159d7b9b25f",
+    "expected_fork_machine_id": "mch_dc91e49fbbc77ffb6a29",
+    "guest_reported_machine_id_matches_fork": false,
+    "check_2198": {
+      "skipped": true,
+      "reason": "opt-in for v0.1.22+"
+    }
+  }
+}

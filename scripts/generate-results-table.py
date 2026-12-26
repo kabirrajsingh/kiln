@@ -55,8 +55,9 @@ def build_table() -> str:
     p8 = load_json("proof8_flake_and_bisect.json")
     p9 = load_json("proof9_gha_and_fork_opt.json")
     p10 = load_json("proof10_ebpf_policy_attestation.json")
+    p11 = load_json("proof11_pg_vacuum_freeze_ab.json")
 
-    if not any([p1, p2, p3, p4, p5, p6, p7, p8, p9, p10]):
+    if not any([p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11]):
         return "_Live benchmark results will be populated after running `scripts/live-prove.sh`._"
 
     lines: list[str] = []
@@ -188,6 +189,35 @@ def build_table() -> str:
             f"(`{p10.get('reproducible_artifact_count', 0)}` files) · verify=`{p10.get('attestation_verified')}` · "
             f"tamper rejected=`{p10.get('tamper_rejected')}` · attack blocked=`{p10.get('attack_blocked')}` "
             f"(write=`{p10.get('attack_caught_write')}`, exec=`{p10.get('attack_caught_exec')}`, connect=`{p10.get('attack_caught_connect')}`, frozen=`{p10.get('attack_frozen')}`{extra}) | {'PASS' if p10.get('passed') else 'FAIL'} |"
+        )
+    if p11:
+        ua = p11.get("unfrozen") or {}
+        fb = p11.get("frozen") or {}
+        cmp = p11.get("comparison") or {}
+        qs = p11.get("quiesce_skip_clean") or {}
+        hw = p11.get("hibernate_wake") or {}
+        ws = p11.get("whois_spoof_check") or {}
+        vr = p11.get("v0122_readiness") or {}
+        s1_a = float(ua.get("scan1_ms") or 0.0)
+        s1_b = float(fb.get("scan1_ms") or 0.0)
+        s1_x = (s1_a / s1_b) if s1_b > 0 else 0.0
+        s2_a = float(ua.get("scan2_ms") or 0.0)
+        s2_b = float(fb.get("scan2_ms") or 0.0)
+        q_dirty = float(qs.get("dirty_ms") or 0.0)
+        q_clean = float(qs.get("clean_ms") or 0.0)
+        q_x = (q_dirty / q_clean) if q_clean > 0 else 0.0
+        lines.append(
+            f"| 11. PG16 `VACUUM (FREEZE)` A/B | `{p11.get('seed_rows', 0)}` rows × `{p11.get('shard_count', 4)}` shards + skip-clean quiesce + hib/wake + `WhoIs` | "
+            f"dirtied `{ua.get('shared_dirtied_pages', 0)}→{fb.get('shared_dirtied_pages', 0)}` (`-{float(cmp.get('shared_dirtied_reduction_pct', 0)):.1f}%`) · "
+            f"ΔPrivate_Dirty `{float(ua.get('delta_private_dirty_mb', 0)):.2f}→{float(fb.get('delta_private_dirty_mb', 0)):.2f} MiB` (`-{float(cmp.get('private_dirty_reduction_pct', 0)):.2f}%`) · "
+            f"ΔPSS `{float(ua.get('delta_pss_mb', 0)):.2f}→{float(fb.get('delta_pss_mb', 0)):.2f} MiB` (`-{float(cmp.get('pss_delta_reduction_pct', 0)):.2f}%`) · "
+            f"Δminflt `{ua.get('delta_minflt', 0)}→{fb.get('delta_minflt', 0)}` (`-{float(cmp.get('minflt_reduction_pct', 0)):.2f}%`) · "
+            f"post-scan dedup `{float(ua.get('dedup_ratio_post_scan', 0)):.2f}x→{float(fb.get('dedup_ratio_post_scan', 0)):.2f}x` · "
+            f"scan1 `{s1_a:.2f}→{s1_b:.2f} ms` (`{s1_x:.2f}x`) & scan2 `{s2_a:.2f} vs {s2_b:.2f} ms` (`{s2_b - s2_a:+.2f} ms`) · "
+            f"quiesce `{q_dirty:.1f}→{q_clean:.1f} ms` (`{q_x:.2f}x`) · "
+            f"hib/wake `{float(hw.get('hibernate_ms', 0)):.1f}/{float(hw.get('wake_ms', 0)):.1f} ms` · "
+            f"`WhoIs` `{ws.get('leased_status')}/{ws.get('spoofed_header_status')}` · "
+            f"`v0.1.22` `cb55571` id-match=`{vr.get('guest_reported_machine_id_matches_fork')}` | {'PASS' if p11.get('passed') else 'FAIL'} |"
         )
     return "\n".join(lines)
 
