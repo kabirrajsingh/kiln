@@ -32,9 +32,9 @@ In `kiln v0.3.0`, Proof 9 showed `92.8%` (`-155 ms` of `-167 ms`) of measured `W
   - `#2058`: strict device-list consistency on ready Points.
   - `#2059`: 1 MiB write chunking in client SDKs.
 
-## 6. `virtax-init` Silently Ignores `HookAnswer.done == false` and `ConfigureAnswer.configured == false`
-Verified against stock `boxd-sh/virtax` `v0.1.21` and `main` (`4aa473e`), with zero patches to `boxd-sh/virtax`:
+## 6. `virtax-init` Silently Ignores `HookAnswer.done == false` and `ConfigureAnswer.configured == false` (`boxd-sh/virtax#2198`)
+Verified against stock `boxd-sh/virtax` `v0.1.21` and `main` (`4631225`), and filed upstream as [`boxd-sh/virtax#2198`](https://github.com/boxd-sh/virtax/issues/2198) (with zero patches to `boxd-sh/virtax`):
 - `guest/init/proto/virtax/init/guest.proto:23-33` defines `ConfigureAnswer { bool configured = 1; }` and `HookAnswer { bool done = 1; }`.
-- `guest/init/src/services.rs:318-319` (`v0.1.21`) / `347-348` (`main`) matches `Ok(Ok(_)) => Some(name)`, discarding `HookAnswer.done` and reporting failed hooks inside `ToldAnswer.answered` with zero warning logged; `configure()` (`services.rs:568` on `main`) similarly matches `Ok(_)` and discards `ConfigureAnswer.configured`.
-- **Timeout mismatch:** `guest/init/src/services.rs:35` hardcodes `HOOK_WAIT = Duration::from_secs(5)` while `worker/bin/src/services/hooks.rs:15` sets `WAIT = Duration::from_secs(10)`.
+- `guest/init/src/services.rs:318-319` (`v0.1.21`) / `347-348` (`main` `4631225`) matches `Ok(Ok(_)) => Some(name)`, discarding `HookAnswer.done` and reporting failed hooks inside `ToldAnswer.answered` with zero warning logged; `configure()` (`services.rs:538-542` on `v0.1.21`, `567-571` on `main` `4631225`) similarly matches `Ok(_)` and discards `ConfigureAnswer.configured`.
+- **Timeout mismatch:** `guest/init/src/services.rs:35` (`v0.1.21`) / `36` (`main` `4631225`) hardcodes `HOOK_WAIT = Duration::from_secs(5)` while `worker/bin/src/services/hooks.rs:15` sets `WAIT = Duration::from_secs(10)`.
 - **Upstream fix direction:** Check `response.into_inner().done` / `.configured` so guest services returning `false` are warned and excluded from `ToldAnswer.answered`, and optionally allow a bounded per-service `hook_timeout_ms` capped by the worker's `WAIT` budget.

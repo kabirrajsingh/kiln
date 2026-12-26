@@ -76,6 +76,7 @@ type Options struct {
 	BootIDPath     string
 	UrandomPath    string
 	SkipGlobalSync bool
+	SyncFunc       func()
 	DisableEBPF    bool
 }
 
@@ -103,6 +104,7 @@ type Service struct {
 	bootIDPath     string
 	urandomPath    string
 	skipGlobalSync bool
+	syncFn         func()
 
 	recorder *FlightRecorder
 
@@ -153,6 +155,7 @@ func NewService(opts ...Options) *Service {
 		bootIDPath:     o.BootIDPath,
 		urandomPath:    o.UrandomPath,
 		skipGlobalSync: o.SkipGlobalSync,
+		syncFn:         o.SyncFunc,
 		recorder:       rec,
 		transfers:      make(map[string]*deltaTransfer),
 	}
@@ -464,32 +467,6 @@ func (s *Service) quiesceAndScrub(ctx context.Context, extraCmds, extraScrub []s
 		}
 	}
 
-	// Skip fsync/global sync only when every configured quiesce hook explicitly
-	// reported a clean skip-if-clean no-op (skip-clean + sync=0).
-	if !(ranCmds > 0 && cleanSkips == ranCmds) {
-		// Flush workspace filesystem buffers before snapshot capture without stalling indefinitely on unrelated mounts.
-		if ws != "" {
-			if df, derr := os.Open(ws); derr == nil {
-				_ = df.Sync()
-				_ = df.Close()
-			}
-		}
-		if ctx.Err() == nil && !s.skipGlobalSync {
-			syncDone := make(chan struct{})
-			go func() {
-				syscall.Sync()
-				close(syncDone)
-			}()
-			select {
-			case <-syncDone:
-			case <-ctx.Done():
-				if firstErr == nil {
-					firstErr = ctx.Err()
-				}
-			}
-		}
-	}
-
 	var scrubbed []string
 	for _, p := range scrubs {
 		if ctx.Err() != nil {
@@ -515,6 +492,37 @@ func (s *Service) quiesceAndScrub(ctx context.Context, extraCmds, extraScrub []s
 			s.scrubbedPaths = s.scrubbedPaths[len(s.scrubbedPaths)-maxScrubbedHistory:]
 		}
 		s.mu.Unlock()
+	}
+
+	// Skip fsync/global sync only when every configured quiesce hook explicitly
+	// reported a clean skip-if-clean no-op (skip-clean + sync=0) AND no secrets
+	// were scrubbed in this pass (fail-closed: always flush after scrubbing).
+	if !(ranCmds > 0 && cleanSkips == ranCmds && len(scrubbed) == 0) {
+		// Flush workspace filesystem buffers before snapshot capture without stalling indefinitely on unrelated mounts.
+		if ws != "" {
+			if df, derr := os.Open(ws); derr == nil {
+				_ = df.Sync()
+				_ = df.Close()
+			}
+		}
+		if ctx.Err() == nil && (s.syncFn != nil || !s.skipGlobalSync) {
+			syncDone := make(chan struct{})
+			go func() {
+				if s.syncFn != nil {
+					s.syncFn()
+				} else {
+					syscall.Sync()
+				}
+				close(syncDone)
+			}()
+			select {
+			case <-syncDone:
+			case <-ctx.Done():
+				if firstErr == nil {
+					firstErr = ctx.Err()
+				}
+			}
+		}
 	}
 
 	return cmdResults, scrubbed, firstErr

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -480,6 +481,7 @@ func TestQuiesceSkipIfCleanTelemetry(t *testing.T) {
 	lsnFile := filepath.Join(stateDir, "cur_lsn")
 	prevLSNFile := filepath.Join(stateDir, "prev_lsn")
 	flushCountFile := filepath.Join(stateDir, "flushes")
+	scrubTarget := filepath.Join(ws, "ephemeral.secret")
 	hookScript := filepath.Join(ws, "fake_quiesce.sh")
 
 	if err := os.WriteFile(lsnFile, []byte("0/16B3748\n"), 0o644); err != nil {
@@ -509,14 +511,17 @@ printf 'quiesce pg=checkpoint(%s) valkey=save(dirty=10000) sync=1\n' "$CUR"
 		t.Fatal(err)
 	}
 
+	var syncCalls atomic.Int32
 	svc := NewService(Options{
 		RunDir:         filepath.Join(t.TempDir(), "run-kiln"),
 		SkipGlobalSync: true,
+		SyncFunc:       func() { syncCalls.Add(1) },
 		DisableEBPF:    true,
 	})
 	cfgJSON, _ := json.Marshal(Config{
 		WorkspaceDir: ws,
 		QuiesceCmds:  []string{"sh " + hookScript},
+		ScrubPaths:   []string{scrubTarget},
 	})
 	if _, err := svc.Configure(context.Background(), &initpb.ConfigureRequest{
 		Config:  string(cfgJSON),
@@ -525,15 +530,22 @@ printf 'quiesce pg=checkpoint(%s) valkey=save(dirty=10000) sync=1\n' "$CUR"
 		t.Fatal(err)
 	}
 
-	// First capture is dirty: executes checkpoint and surfaces summary in HookEvent.Detail.
+	// 1. Dirty capture (nothing scrubbed): runs checkpoint and syncs (syncCalls == 1).
 	ans1, err := svc.Hook(context.Background(), &initpb.HookRequest{Moment: initpb.Hook_HOOK_BEFORE_CAPTURE})
 	if err != nil || !ans1.GetDone() {
 		t.Fatalf("first HOOK_BEFORE_CAPTURE failed: ans=%v err=%v", ans1, err)
 	}
-	// Second capture is clean: skips checkpoint without incrementing flush counter.
+	if got := syncCalls.Load(); got != 1 {
+		t.Fatalf("expected syncCalls=1 after dirty capture, got %d", got)
+	}
+
+	// 2. Clean capture (skip-clean + sync=0, len(scrubbed)==0): skips checkpoint and sync (syncCalls == 1).
 	ans2, err := svc.Hook(context.Background(), &initpb.HookRequest{Moment: initpb.Hook_HOOK_BEFORE_CAPTURE})
 	if err != nil || !ans2.GetDone() {
 		t.Fatalf("second HOOK_BEFORE_CAPTURE failed: ans=%v err=%v", ans2, err)
+	}
+	if got := syncCalls.Load(); got != 1 {
+		t.Fatalf("expected syncCalls=1 after clean skip with no scrubs, got %d", got)
 	}
 
 	st, err := svc.Status(context.Background(), &guestv1.StatusRequest{})
@@ -556,7 +568,28 @@ printf 'quiesce pg=checkpoint(%s) valkey=save(dirty=10000) sync=1\n' "$CUR"
 		t.Fatalf("expected flush count 1 after clean skip, got %q", cnt)
 	}
 
-	// Mutating WAL LSN causes the next Quiesce RPC to checkpoint again.
+	// 3. Clean DB/cache (skip-clean + sync=0), BUT secret file exists -> scrub removes it and MUST sync (syncCalls == 2).
+	if err := os.WriteFile(scrubTarget, []byte("transient-secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	qScrub, err := svc.Quiesce(context.Background(), &guestv1.QuiesceRequest{})
+	if err != nil || !qScrub.GetOk() {
+		t.Fatalf("Quiesce with scrub target failed: %+v err=%v", qScrub, err)
+	}
+	if _, err := os.Stat(scrubTarget); !os.IsNotExist(err) {
+		t.Fatalf("expected scrubTarget removed, stat err=%v", err)
+	}
+	if len(qScrub.GetScrubbedPaths()) != 1 {
+		t.Fatalf("expected 1 scrubbed path, got %+v", qScrub.GetScrubbedPaths())
+	}
+	if got := syncCalls.Load(); got != 2 {
+		t.Fatalf("expected fail-closed syncCalls=2 after scrubbing during clean quiesce, got %d", got)
+	}
+	if cnt := strings.TrimSpace(readTrimmedFile(flushCountFile)); cnt != "1" {
+		t.Fatalf("expected flush count still 1 after scrub-only sync, got %q", cnt)
+	}
+
+	// 4. Mutating WAL LSN causes the next Quiesce RPC to checkpoint and sync again (syncCalls == 3).
 	if err := os.WriteFile(lsnFile, []byte("0/16B9999\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -569,5 +602,8 @@ printf 'quiesce pg=checkpoint(%s) valkey=save(dirty=10000) sync=1\n' "$CUR"
 	}
 	if cnt := strings.TrimSpace(readTrimmedFile(flushCountFile)); cnt != "2" {
 		t.Fatalf("expected flush count 2 after LSN advance, got %q", cnt)
+	}
+	if got := syncCalls.Load(); got != 3 {
+		t.Fatalf("expected syncCalls=3 after dirty LSN advance, got %d", got)
 	}
 }
