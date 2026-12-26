@@ -140,10 +140,32 @@ fi
 # 5. Bulk seed PostgreSQL and warm Valkey cache.
 SEED_RESP="$(wget -q -O - -T 120 --post-data="" "${BASE}/seed?rows=${SEED_ROWS}&warm=${WARM_KEYS}")"
 echo "seed_result=${SEED_RESP}"
-
-HEALTH="$(wget -q -O - -T 5 "${BASE}/health")"
-echo "ordersvc_health=${HEALTH}"
-echo "$HEALTH" | grep -q '"ok":true' || {
-  echo "ERROR: ordersvc /health did not report ok:true after seed" >&2
+echo "$SEED_RESP" | grep -q '"ok":true' || {
+  echo "ERROR: ordersvc /seed did not report ok:true" >&2
   exit 1
 }
+
+if [ "${KILN_PG_PRE_CHECKPOINT:-0}" = "1" ] && [ "${KILN_PG_VACUUM_FREEZE:-0}" != "1" ]; then
+  # Prevent autovacuum from setting hint bits / freezing ledger_entries before unfrozen Arm A capture.
+  # Metadata-only catalog update: does not scan ledger_entries.
+  su -s /bin/sh postgres -c "PATH='${PG_PATH}' psql -U postgres -d kiln -v ON_ERROR_STOP=1 -c 'ALTER TABLE ledger_entries SET (autovacuum_enabled = false);'" >/dev/null || true
+fi
+
+if [ "${KILN_PG_SKIP_POST_SEED_HEALTH:-0}" != "1" ] && [ "${KILN_PG_PRE_CHECKPOINT:-0}" != "1" ]; then
+  HEALTH="$(wget -q -O - -T 5 "${BASE}/health")"
+  echo "ordersvc_health=${HEALTH}"
+  echo "$HEALTH" | grep -q '"ok":true' || {
+    echo "ERROR: ordersvc /health did not report ok:true after seed" >&2
+    exit 1
+  }
+fi
+
+if [ "${KILN_PG_VACUUM_FREEZE:-0}" = "1" ]; then
+  su -s /bin/sh postgres -c "PATH='${PG_PATH}' psql -U postgres -d kiln -v ON_ERROR_STOP=1 -c 'VACUUM (FREEZE, ANALYZE);'"
+  echo "pg_vacuum_freeze=done"
+fi
+
+if [ "${KILN_PG_PRE_CHECKPOINT:-0}" = "1" ]; then
+  su -s /bin/sh postgres -c "PATH='${PG_PATH}' psql -U postgres -d kiln -v ON_ERROR_STOP=1 -c 'CHECKPOINT;'"
+  echo "pg_pre_checkpoint=done"
+fi

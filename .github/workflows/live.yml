@@ -73,8 +73,17 @@ jobs:
           source "$HOME/virtax-one/virtax.env"
           export KILN_RESULTS_DIR="$GITHUB_WORKSPACE/results-ci-x86_64"
           export KILN_V2_SESSION="/tmp/kiln-v2-session.env"
+          export KILN_KEEP_V2_SESSION="1"
           mkdir -p "$KILN_RESULTS_DIR"
           bash scripts/live-prove-v3.sh
+
+      - name: Run v4 live Kiln proof suite (Proof 11 VACUUM FREEZE A/B)
+        run: |
+          source "$HOME/virtax-one/virtax.env"
+          export KILN_RESULTS_DIR="$GITHUB_WORKSPACE/results-ci-x86_64"
+          export KILN_V2_SESSION="/tmp/kiln-v2-session.env"
+          mkdir -p "$KILN_RESULTS_DIR"
+          bash scripts/live-prove-v4.sh
 
       - name: Diagnostics on failure
         if: failure()

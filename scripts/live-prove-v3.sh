@@ -25,7 +25,14 @@ if [ -f "$V2_SESSION" ]; then
   # shellcheck disable=SC1090
   source "$V2_SESSION"
 fi
-trap 'rm -rf "$REPO_ROOT/examples/supply-chain-policy/bin"; rm -f "$V2_SESSION" /tmp/kiln-p9-imported.toml /tmp/kiln-p10-tampered.json 2>/dev/null || sudo -n rm -f "$V2_SESSION" /tmp/kiln-p9-imported.toml /tmp/kiln-p10-tampered.json 2>/dev/null || true' EXIT
+cleanup_v3() {
+  rm -rf "$REPO_ROOT/examples/supply-chain-policy/bin"
+  rm -f /tmp/kiln-p9-imported.toml /tmp/kiln-p10-tampered.json 2>/dev/null || sudo -n rm -f /tmp/kiln-p9-imported.toml /tmp/kiln-p10-tampered.json 2>/dev/null || true
+  if [ "${KILN_KEEP_V2_SESSION:-0}" != "1" ]; then
+    rm -f "$V2_SESSION" 2>/dev/null || sudo -n rm -f "$V2_SESSION" 2>/dev/null || true
+  fi
+}
+trap cleanup_v3 EXIT
 
 export PATH="$HOME/.local/bin:/usr/local/go/bin:$HOME/go/bin:$PATH"
 mkdir -p "$RESULTS_DIR"
@@ -39,7 +46,7 @@ case "$ARCH_RAW" in
 esac
 
 KERNEL_VER="$(uname -r)"
-VIRTAX_VER="0.1.21"
+VIRTAX_VER="${VIRTAX_VERSION:-0.1.21}"
 KILN_BIN="$REPO_ROOT/dist/${GOARCH}/kiln"
 INV_BIN="$REPO_ROOT/dist/${GOARCH}/inventorysvc"
 

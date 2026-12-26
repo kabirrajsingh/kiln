@@ -45,7 +45,7 @@ esac
 PRIMARY_IP="${VIRTAX_PRIMARY_IP:-$(ip route get 1.1.1.1 | sed -nE 's/.* src ([^ ]+).*/\1/p')}"
 REGISTRY="${VIRTAX_REGISTRY:-${PRIMARY_IP}:5000}"
 KERNEL_VER="$(uname -r)"
-VIRTAX_VER="0.1.21"
+VIRTAX_VER="${VIRTAX_VERSION:-0.1.21}"
 
 KILN_BIN="$REPO_ROOT/dist/${GOARCH}/kiln"
 ORDERSVC_BIN="$REPO_ROOT/dist/${GOARCH}/ordersvc"
