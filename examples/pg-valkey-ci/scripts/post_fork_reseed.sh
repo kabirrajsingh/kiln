@@ -12,6 +12,12 @@ if [ ! -f /workspace/data/pgdata/PG_VERSION ]; then
   exit 0
 fi
 
+if ! su -s /bin/sh postgres -c "PATH='${PG_PATH}' pg_isready -U postgres" >/dev/null 2>&1 && \
+   ! su -s /bin/sh postgres -c "PATH='${PG_PATH}' pg_isready -h 127.0.0.1 -p 5432 -U postgres" >/dev/null 2>&1; then
+  printf 'post_fork pg=stopped\n'
+  exit 0
+fi
+
 STATE_DIR="${KILN_RUN_DIR:-/run/kiln}"
 if ! mkdir -p "$STATE_DIR" 2>/dev/null; then
   STATE_DIR="/workspace/.kiln"
@@ -51,16 +57,13 @@ if [ -z "$SEED_VAL" ]; then
   exit 1
 fi
 
-if ! su -s /bin/sh postgres -c "PATH='${PG_PATH}' pg_isready -U postgres" >/dev/null 2>&1 && \
-   ! su -s /bin/sh postgres -c "PATH='${PG_PATH}' pg_isready -h 127.0.0.1 -p 5432 -U postgres" >/dev/null 2>&1; then
-  echo "ERROR: PostgreSQL 16 not ready in post_fork_reseed.sh" >&2
-  exit 1
-fi
-
-Q1="SELECT format('TERM=%s', count(*)) FROM pg_stat_activity WHERE datname = 'kiln' AND pid <> pg_backend_pid() AND backend_type = 'client backend' AND pg_terminate_backend(pid);"
+Q1="SELECT format('TERM=%s', coalesce(sum(CASE WHEN pg_terminate_backend(pid) THEN 1 ELSE 0 END), 0)) FROM pg_stat_activity WHERE datname = 'kiln' AND pid <> pg_backend_pid() AND backend_type = 'client backend';"
 Q2="SELECT setseed(${SEED_VAL});"
 Q3="SELECT format('PROBE=%s|%s', pg_backend_pid(), random());"
-SQL_OUT="$(su -s /bin/sh postgres -c "PATH=\"${PG_PATH}\" psql -U postgres -d kiln -tA -v ON_ERROR_STOP=1 -c \"${Q1}\" -c \"${Q2}\" -c \"${Q3}\"" 2>&1)"
+if ! SQL_OUT="$(su -s /bin/sh postgres -c "PATH=\"${PG_PATH}\" psql -U postgres -d kiln -tA -v ON_ERROR_STOP=1 -c \"${Q1}\" -c \"${Q2}\" -c \"${Q3}\"" 2>&1)"; then
+  echo "ERROR: psql failed in post_fork_reseed.sh: ${SQL_OUT}" >&2
+  exit 1
+fi
 
 TERM_COUNT="$(printf '%s\n' "$SQL_OUT" | awk -F= '/^TERM=/{print $2; exit}')"
 HOOK_PID="$(printf '%s\n' "$SQL_OUT" | awk -F'[=|]' '/^PROBE=/{print $2; exit}')"
