@@ -1,7 +1,18 @@
-name: Live E2E Proofs on Real Virtax v0.1.21 (x86_64 KVM)
+name: Live E2E Proofs on Real Virtax v0.1.29 (x86_64 KVM)
 
 on:
   workflow_dispatch:
+    inputs:
+      virtax_version:
+        description: "Virtax release version to test (e.g. 0.1.29)"
+        required: false
+        default: "0.1.29"
+        type: string
+      check_2198:
+        description: "Set to 1 to run #2198 & cb55571 live checks on Virtax v0.1.22+"
+        required: false
+        default: "1"
+        type: string
   push:
     branches: [main]
 
@@ -13,7 +24,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VIRTAX_VERSION: "0.1.21"
+  VIRTAX_VERSION: ${{ inputs.virtax_version || '0.1.29' }}
+  VIRTAX_CHECK_2198: ${{ inputs.check_2198 || '1' }}
 
 jobs:
   live-proofs:
@@ -48,7 +60,7 @@ jobs:
           sudo systemctl enable --now ssh || true
           sudo systemctl enable --now docker || true
 
-      - name: Bootstrap Virtax v0.1.21 single-node cluster
+      - name: Bootstrap Virtax v0.1.29 single-node cluster
         run: bash scripts/bootstrap-virtax-one.sh
 
       - name: Run v1 live Kiln proof suites (Proofs 1-5)
@@ -82,8 +94,17 @@ jobs:
           source "$HOME/virtax-one/virtax.env"
           export KILN_RESULTS_DIR="$GITHUB_WORKSPACE/results-ci-x86_64"
           export KILN_V2_SESSION="/tmp/kiln-v2-session.env"
+          export KILN_KEEP_V2_SESSION="1"
           mkdir -p "$KILN_RESULTS_DIR"
           bash scripts/live-prove-v4.sh
+
+      - name: Run v5 live Kiln proof suite (Proof 12 Post-Fork PRNG & Entropy Isolation)
+        run: |
+          source "$HOME/virtax-one/virtax.env"
+          export KILN_RESULTS_DIR="$GITHUB_WORKSPACE/results-ci-x86_64"
+          export KILN_V2_SESSION="/tmp/kiln-v2-session.env"
+          mkdir -p "$KILN_RESULTS_DIR"
+          bash scripts/live-prove-v5.sh
 
       - name: Diagnostics on failure
         if: failure()
@@ -95,7 +116,7 @@ jobs:
           echo "=== vx guest-service list ==="; vx guest-service list 2>&1 || true
           echo "=== virtax-worker logs ==="; sudo journalctl -u virtax-worker -n 80 --no-pager 2>&1 || true
           echo "=== virtax-vmm latest logs ==="; for f in $(sudo ls -t /run/virtax/vmm/*.log 2>/dev/null | head -n 4); do echo "--- $f ---"; sudo cat "$f"; done || true
-          echo "=== kiln-host logs ==="; sudo ls -la /var/lib/virtax/services/host/kiln-host/log 2>&1 || true; sudo tail -n 40 /var/lib/virtax/services/host/kiln-host/log/* 2>&1 || true
+          echo "=== kiln-host logs ==="; sudo ls -la /var/lib/virtax/services/host/kiln-host/log 2>&1 || true; if sudo test -f /var/lib/virtax/services/host/kiln-host/log; then sudo tail -n 60 /var/lib/virtax/services/host/kiln-host/log 2>&1 || true; else sudo tail -n 40 /var/lib/virtax/services/host/kiln-host/log/* 2>&1 || true; fi
           echo "=== /var/lib/virtax/services ==="; sudo find /var/lib/virtax/services -maxdepth 3 2>&1 || true
 
       - name: Upload live proof results

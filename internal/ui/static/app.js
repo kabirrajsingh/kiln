@@ -1876,7 +1876,7 @@
       const data = await resp.json();
       state.overview = data;
       showError("");
-      setLiveStatus("ok", staticUrl ? "SNAPSHOT · CI 51933245851" : "LIVE");
+      setLiveStatus("ok", staticUrl ? "SNAPSHOT · CI 52931894298" : "LIVE");
       renderAll();
     } catch (err) {
       setLiveStatus("err", "OFFLINE");

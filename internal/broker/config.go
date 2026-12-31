@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -39,12 +40,19 @@ type Config struct {
 	ProxyTimeoutSec   int                       `json:"proxy_timeout_sec"`
 }
 
+func defaultCASDir() string {
+	if d := strings.TrimSpace(os.Getenv("VIRTAX_DATA")); d != "" {
+		return filepath.Join(d, "cas")
+	}
+	return DefaultCASDir
+}
+
 // DefaultConfig returns a Config populated with safe defaults.
 func DefaultConfig() *Config {
 	return &Config{
 		ListenPort:        DefaultListenPort,
 		Upstreams:         make(map[string]UpstreamConfig),
-		CASDir:            DefaultCASDir,
+		CASDir:            defaultCASDir(),
 		ProvenanceLimit:   DefaultProvenanceLimit,
 		MaxCASObjectBytes: DefaultMaxCASObjectBytes,
 		MaxProxyBodyBytes: DefaultMaxProxyBodyBytes,
@@ -84,7 +92,7 @@ func (c *Config) applyDefaults() {
 		c.Upstreams = make(map[string]UpstreamConfig)
 	}
 	if strings.TrimSpace(c.CASDir) == "" {
-		c.CASDir = DefaultCASDir
+		c.CASDir = defaultCASDir()
 	}
 	if c.ProvenanceLimit <= 0 {
 		c.ProvenanceLimit = DefaultProvenanceLimit

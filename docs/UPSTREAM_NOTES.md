@@ -1,4 +1,4 @@
-# Upstream Virtax Engineering Notes (`v0.1.20` → `v0.1.21`)
+# Upstream Virtax Engineering Notes (`v0.1.20` → `v0.1.29`)
 
 Concrete, reproducible observations encountered while building `kiln` natively on stock `boxd-sh/virtax` with zero patches.
 
@@ -32,9 +32,14 @@ In `kiln v0.3.0`, Proof 9 showed `92.8%` (`-155 ms` of `-167 ms`) of measured `W
   - `#2058`: strict device-list consistency on ready Points.
   - `#2059`: 1 MiB write chunking in client SDKs.
 
-## 6. `virtax-init` Silently Ignores `HookAnswer.done == false` and `ConfigureAnswer.configured == false` (`boxd-sh/virtax#2198` — Confirmed Upstream)
-Verified against stock `boxd-sh/virtax` `v0.1.21` and `main` (`4631225`), filed upstream as [`boxd-sh/virtax#2198`](https://github.com/boxd-sh/virtax/issues/2198), and **confirmed by `@laurci`** on `2026-12-26T01:07:31Z` ([comment `8080902727`](https://github.com/boxd-sh/virtax/issues/2198#issuecomment-8080902727)) with a failing upstream test on `main` (zero patches to `boxd-sh/virtax`):
+## 6. `virtax-init` Silently Ignores `HookAnswer.done == false` and `ConfigureAnswer.configured == false` (`boxd-sh/virtax#2198` — Fixed in `v0.1.22`, Verified Live on `v0.1.29`)
+Verified against stock `boxd-sh/virtax` `v0.1.21` and `main` (`4631225`), filed upstream as [`boxd-sh/virtax#2198`](https://github.com/boxd-sh/virtax/issues/2198), **confirmed by `@laurci`** on `2026-12-26T01:07:31Z` ([comment `8080902727`](https://github.com/boxd-sh/virtax/issues/2198#issuecomment-8080902727)), and **fixed & closed in `v0.1.22`** on `2026-12-26T18:14:43Z` (zero patches to `boxd-sh/virtax`):
 - `guest/init/proto/virtax/init/guest.proto:23-33` defines `ConfigureAnswer { bool configured = 1; }` and `HookAnswer { bool done = 1; }`.
-- `guest/init/src/services.rs:318-319` (`v0.1.21`) / `347-348` (`main` `4631225`) matches `Ok(Ok(_)) => Some(name)`, discarding `HookAnswer.done` and reporting failed hooks inside `ToldAnswer.answered` with zero warning logged; `configure()` (`services.rs:538-542` on `v0.1.21`, `567-571` on `main` `4631225`) similarly matches `Ok(_)` and discards `ConfigureAnswer.configured`.
-- **Upcoming fix (next Virtax release):** `done: false` will be logged by `virtax-init` and excluded from `ToldAnswer.answered`; `configured: false` will be logged and retried like a failed `Configure` call.
-- **Confirmed `5 s`-in-`10 s` hook budget contract:** `HOOK_WAIT = 5 s` (`guest/init/src/services.rs:35` on `v0.1.21` / `36` on `main`) stays intentionally inside the worker's `WAIT = 10 s` outer timeout (`worker/bin/src/services/hooks.rs:15`), which also covers reaching `virtax-init` and notifying every service; the Virtax reference will document this contract explicitly. `kiln-guest` already enforces a `4 s` internal deadline (`HookTimeout`) to stay strictly under `5 s`, paired with LSN/dirty-aware skip-if-clean PostgreSQL 16 + Valkey quiescing.
+- Prior to `v0.1.22`, `guest/init/src/services.rs:318-319` (`v0.1.21`) matched `Ok(Ok(_)) => Some(name)`, discarding `HookAnswer.done` and reporting failed hooks inside `ToldAnswer.answered`; `configure()` (`services.rs:538-542`) similarly discarded `ConfigureAnswer.configured`.
+- **Verified live on stock Virtax `v0.1.29` (Proof 11e, CI `52931894298`):**
+  - `#2198`: forcing `quiesce.sh` to `exit 1` and invoking `vx machine capture` returns `HookAnswer{done: false}`, and `virtax-worker` excludes `kiln-guest` from `ToldAnswer.answered` (`check_2198.passed=true`, `hook_returned_done_false=true`, `worker_excluded_failed_service=true`).
+  - `cb55571`: forked microVMs are re-configured with their own machine ID (`guest_reported_machine_id_matches_fork=true`).
+- **Confirmed `5 s`-in-`10 s` hook budget contract:** `HOOK_WAIT = 5 s` (`guest/init/src/services.rs`) stays intentionally inside the worker's `WAIT = 10 s` outer timeout (`worker/bin/src/services/hooks.rs:15`), which also covers reaching `virtax-init` and notifying every service. `kiln-guest` enforces a `4 s` internal deadline (`HookTimeout`) to stay strictly under `5 s`, paired with LSN/dirty-aware skip-if-clean PostgreSQL 16 + Valkey quiescing.
+
+## 7. Non-Root Host Services (`virtax-<service>`) & `$VIRTAX_DATA` (`v0.1.28+` / `v0.1.29`)
+Starting in `v0.1.28` (`v0.1.29` verified live), `virtax-worker` runs each `[[cluster.host_services]]` binary under an isolated per-service system user (`virtax-kiln-host`, `UID 999`) with `VIRTAX_DATA` pointing to the service-owned persistent directory (`/var/lib/virtax/services/host/kiln-host/data`) and root-only `0600` logs (`/var/lib/virtax/services/host/kiln-host/log`). `kiln-host` defaults `CASDir` to `$VIRTAX_DATA/cas` (falling back to `DefaultCASDir` on older Virtax) so zero hardcoded root-owned paths are required.

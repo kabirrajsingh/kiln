@@ -1539,7 +1539,7 @@ func TestContextCancellation(t *testing.T) {
 	// Cancel WaitMachinePhase.
 	ctx1, cancel1 := context.WithTimeout(baseCtx, 120*time.Millisecond)
 	defer cancel1()
-	if _, err := c.WaitMachinePhase(ctx1, vm.GetId(), machinemodelpb.Phase_PHASE_RUNNING, 5*time.Second); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := c.WaitMachinePhase(ctx1, vm.GetId(), machinemodelpb.Phase_PHASE_RUNNING, 5*time.Second); !errors.Is(err, context.DeadlineExceeded) && status.Code(err) != codes.DeadlineExceeded {
 		t.Fatalf("WaitMachinePhase expected DeadlineExceeded, got %v", err)
 	}
 

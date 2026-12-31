@@ -60,7 +60,7 @@ esac
 PRIMARY_IP="${VIRTAX_PRIMARY_IP:-$(ip route get 1.1.1.1 | sed -nE 's/.* src ([^ ]+).*/\1/p')}"
 REGISTRY="${VIRTAX_REGISTRY:-${PRIMARY_IP}:5000}"
 KERNEL_VER="$(uname -r)"
-VIRTAX_VER="${VIRTAX_VERSION:-0.1.21}"
+VIRTAX_VER="${VIRTAX_VERSION:-0.1.29}"
 
 KILN_BIN="$REPO_ROOT/dist/${GOARCH}/kiln"
 ORDERSVC_BIN="$REPO_ROOT/dist/${GOARCH}/ordersvc"
@@ -596,18 +596,62 @@ try:
     }
     print("PROOF 11d WHOIS:", json.dumps(whois_res))
 
-    # (e) v0.1.22 readiness probes (informational, non-failing on 0.1.21)
+    # (e) v0.1.22+ readiness & upstream regression verification (cb55571 + #2198)
     guest_mid = decode_proto_string_field1(raw_status_bytes)
+    if CHECK_2198:
+        print("=== Proof 11e: Live #2198 verification (HookAnswer.done=false excluded from ToldAnswer.answered) ===")
+        vm_exec(s1, "(echo '#!/bin/sh'; echo 'exit 1') > /workspace/scripts/quiesce.sh && chmod +x /workspace/scripts/quiesce.sh", check=True)
+        pt2198 = ""
+        capture_err = ""
+        try:
+            pt2198 = vx_json("machine", "capture", s1, "--name", "kiln-p11-check2198")["id"]
+            dag_points.append(pt2198)
+            run(["vx", "point", "wait", pt2198], check=False)
+        except Exception as exc:
+            capture_err = str(exc)
+        time.sleep(0.5)
+        _, s1_st_resp = admin_req("POST", "/admin/v1/guest-call", {
+            "machine_id": s1, "service": "kiln-guest",
+            "method": "/kiln.guest.v1.Runner/Status", "request_b64": "",
+        })
+        s1_raw_str = base64.b64decode(s1_st_resp.get("response_b64", "")).decode("utf-8", errors="ignore")
+        hook_returned_done_false = "quiesce/scrub error" in s1_raw_str
+        j_r = run(["sudo", "journalctl", "-u", "virtax-worker", "--since", "-90s", "--no-pager"], check=False)
+        j_lines = (j_r.stdout or "").splitlines()
+        matched_line = ""
+        for line in reversed(j_lines):
+            if s1 in line and "HOOK_BEFORE_CAPTURE" in line and "the guest services were told" in line:
+                matched_line = line
+                break
+        if matched_line:
+            answered_part = matched_line.split("answered=", 1)[-1].split(" ", 1)[0] if "answered=" in matched_line else ""
+            worker_excluded_failed_service = ("answered=[]" in matched_line) and ("kiln-guest" not in answered_part)
+        else:
+            worker_excluded_failed_service = False
+        check_2198_res = {
+            "skipped": False,
+            "passed": bool(hook_returned_done_false and worker_excluded_failed_service),
+            "machine_id": s1,
+            "point_id": pt2198,
+            "hook_returned_done_false": hook_returned_done_false,
+            "worker_excluded_failed_service": worker_excluded_failed_service,
+            "worker_log_line": matched_line[:240],
+        }
+        if capture_err:
+            check_2198_res["capture_err"] = capture_err[:240]
+        if not check_2198_res["passed"]:
+            print("CHECK_2198_DIAG s1_status_has_quiesce_err:", hook_returned_done_false, "matched_line:", matched_line)
+            for l in j_lines[-20:]:
+                if s1 in l or "guest service" in l:
+                    print("CHECK_2198_J:", l)
+    else:
+        check_2198_res = {"skipped": True, "reason": "opt-in for v0.1.22+"}
     readiness = {
         "virtax_version": "${VIRTAX_VER}",
         "guest_reported_machine_id": guest_mid,
         "expected_fork_machine_id": s0,
         "guest_reported_machine_id_matches_fork": (guest_mid == s0),
-        "check_2198": (
-            {"skipped": False, "note": "VIRTAX_CHECK_2198=1 requested (no assertion wired on 0.1.21)"}
-            if CHECK_2198
-            else {"skipped": True, "reason": "opt-in for v0.1.22+"}
-        ),
+        "check_2198": check_2198_res,
     }
     print("PROOF 11e READINESS:", json.dumps(readiness))
 
@@ -623,6 +667,13 @@ try:
             and arm_a["shared_dirtied_pages"] > 0
             and arm_b["shared_dirtied_pages"] == 0
             and arm_b["delta_private_dirty_mb"] < arm_a["delta_private_dirty_mb"]
+            and (
+                not CHECK_2198
+                or (
+                    readiness["guest_reported_machine_id_matches_fork"] is True
+                    and readiness["check_2198"]["passed"] is True
+                )
+            )
         ),
         "env": {"virtax_version": "${VIRTAX_VER}", "arch": "${GOARCH}", "kernel": "${KERNEL_VER}"},
         "workload": "postgresql-16 + valkey (VACUUM FREEZE, ANALYZE CoW hint-bit A/B)",

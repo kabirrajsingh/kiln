@@ -380,3 +380,66 @@ func TestComputeSeedCounts(t *testing.T) {
 		t.Fatalf("computeSeedCounts(0) total mismatch: %+v", c)
 	}
 }
+
+func TestPRNGSeedAndMethodValidation(t *testing.T) {
+	cases := []struct {
+		raw     string
+		want    float64
+		wantHas bool
+		wantErr bool
+	}{
+		{raw: "", wantHas: false},
+		{raw: "   ", wantHas: false},
+		{raw: "0.25", want: 0.25, wantHas: true},
+		{raw: "-1", want: -1.0, wantHas: true},
+		{raw: "1", want: 1.0, wantHas: true},
+		{raw: "1.0001", wantErr: true},
+		{raw: "-1.0001", wantErr: true},
+		{raw: "NaN", wantErr: true},
+		{raw: "Inf", wantErr: true},
+		{raw: "not-a-float", wantErr: true},
+	}
+	for _, tc := range cases {
+		got, has, err := parseOptionalSeed(tc.raw)
+		if tc.wantErr {
+			if err == nil {
+				t.Fatalf("parseOptionalSeed(%q): expected error, got (%v, %v)", tc.raw, got, has)
+			}
+			continue
+		}
+		if err != nil || has != tc.wantHas || got != tc.want {
+			t.Fatalf("parseOptionalSeed(%q) = (%v, %v, %v), want (%v, %v, nil)", tc.raw, got, has, err, tc.want, tc.wantHas)
+		}
+	}
+
+	srv := &server{policyFile: filepath.Join(t.TempDir(), "policy.txt")}
+	ts := httptest.NewServer(srv.routes())
+	defer ts.Close()
+
+	resp, err := http.Get(ts.URL + "/prng-warm")
+	if err != nil {
+		t.Fatalf("GET /prng-warm: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("GET /prng-warm status=%d, want 405", resp.StatusCode)
+	}
+
+	resp, err = http.Post(ts.URL+"/prng-probe", "application/json", nil)
+	if err != nil {
+		t.Fatalf("POST /prng-probe: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("POST /prng-probe status=%d, want 405", resp.StatusCode)
+	}
+
+	resp, err = http.Get(ts.URL + "/prng-probe?seed=2.5")
+	if err != nil {
+		t.Fatalf("GET /prng-probe?seed=2.5: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("GET /prng-probe?seed=2.5 status=%d, want 400", resp.StatusCode)
+	}
+}

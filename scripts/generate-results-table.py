@@ -56,8 +56,9 @@ def build_table() -> str:
     p9 = load_json("proof9_gha_and_fork_opt.json")
     p10 = load_json("proof10_ebpf_policy_attestation.json")
     p11 = load_json("proof11_pg_vacuum_freeze_ab.json")
+    p12 = load_json("proof12_post_fork_prng_isolation.json")
 
-    if not any([p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11]):
+    if not any([p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12]):
         return "_Live benchmark results will be populated after running `scripts/live-prove.sh`._"
 
     lines: list[str] = []
@@ -217,7 +218,21 @@ def build_table() -> str:
             f"quiesce `{q_dirty:.1f}→{q_clean:.1f} ms` (`{q_x:.2f}x`) · "
             f"hib/wake `{float(hw.get('hibernate_ms', 0)):.1f}/{float(hw.get('wake_ms', 0)):.1f} ms` · "
             f"`WhoIs` `{ws.get('leased_status')}/{ws.get('spoofed_header_status')}` · "
-            f"`v0.1.22` `cb55571` id-match=`{vr.get('guest_reported_machine_id_matches_fork')}` | {'PASS' if p11.get('passed') else 'FAIL'} |"
+            f"{'`cb55571` id-match=`' + str(vr.get('guest_reported_machine_id_matches_fork')) + '` · `#2198` fixed=`' + str((vr.get('check_2198') or {}).get('passed')) + '`' if (vr.get('check_2198') or {}).get('skipped') is False else '`v0.1.22` `cb55571` id-match=`' + str(vr.get('guest_reported_machine_id_matches_fork')) + '`'} | {'PASS' if p11.get('passed') else 'FAIL'} |"
+        )
+    if p12:
+        ca = p12.get("control") or {}
+        rb = p12.get("reseeded") or {}
+        n_sh = int(p12.get("shard_count", 4))
+        lines.append(
+            f"| 12. Post-Fork PRNG Isolation | Userspace `HOOK_AFTER_START_FROM_POINT` (`0` custom PG C exts) × `{n_sh}` shards | "
+            f"control reused `{ca.get('pre_fork_backend_reused', 0)}/{n_sh}` (`{ca.get('unique_pg_random_sequences', 0)}/{n_sh}` unique `random()`) → "
+            f"reseeded reused `{rb.get('pre_fork_backend_reused', 0)}/{n_sh}` (`{rb.get('unique_pg_random_sequences', 0)}/{n_sh}` `random()`, "
+            f"`{rb.get('unique_setseed_sequences', 0)}/{n_sh}` `setseed()`, `{rb.get('unique_pg_uuids', 0)}/{n_sh}` UUID, "
+            f"`{rb.get('unique_urandom_hex', 0)}/{n_sh}` `/dev/urandom`, `{rb.get('unique_app_tokens', 0)}/{n_sh}` `crypto/rand`, "
+            f"`{rb.get('unique_shard_nonces', 0)}/{n_sh}` nonces · terminated `{rb.get('pg_terminated_total', 0)}` · "
+            f"CRNG reseeded `{rb.get('crng_reseeded_count', 0)}/{n_sh}` · custom PG exts `{rb.get('custom_pg_c_extensions', -1)}`) | "
+            f"{'PASS' if p12.get('passed') else 'FAIL'} |"
         )
     return "\n".join(lines)
 

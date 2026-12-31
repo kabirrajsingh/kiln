@@ -607,3 +607,110 @@ printf 'quiesce pg=checkpoint(%s) valkey=save(dirty=10000) sync=1\n' "$CUR"
 		t.Fatalf("expected syncCalls=3 after dirty LSN advance, got %d", got)
 	}
 }
+
+func TestAfterStartFromPointPostForkCmds(t *testing.T) {
+	ws := t.TempDir()
+	runDir := filepath.Join(t.TempDir(), "run-kiln")
+	marker := filepath.Join(ws, "post-fork-env.txt")
+
+	svc := NewService(Options{
+		RunDir:         runDir,
+		BootIDPath:     filepath.Join(t.TempDir(), "boot_id"),
+		UrandomPath:    "/nonexistent/dev/urandom-test",
+		SkipGlobalSync: true,
+		DisableEBPF:    true,
+	})
+	cfgJSON, _ := json.Marshal(Config{
+		WorkspaceDir: ws,
+		PostForkCmds: []string{
+			`printf '%s|%s|%s\n' "$KILN_SHARD_NONCE" "$KILN_FORK_GENERATION" "$KILN_RUN_DIR" > ` + marker + ` && echo "post_fork pg_terminated=1 setseed=0.123456"`,
+		},
+	})
+	if _, err := svc.Configure(context.Background(), &initpb.ConfigureRequest{Config: string(cfgJSON), Machine: "vm-p12"}); err != nil {
+		t.Fatal(err)
+	}
+
+	ans, err := svc.Hook(context.Background(), &initpb.HookRequest{Moment: initpb.Hook_HOOK_AFTER_START_FROM_POINT})
+	if err != nil || !ans.GetDone() {
+		t.Fatalf("HOOK_AFTER_START_FROM_POINT failed: ans=%v err=%v", ans, err)
+	}
+	st, err := svc.Status(context.Background(), &guestv1.StatusRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatalf("expected post-fork marker file: %v", err)
+	}
+	wantLine := st.GetShardNonceHex() + "|1|" + runDir
+	if strings.TrimSpace(string(data)) != wantLine {
+		t.Fatalf("marker mismatch: got %q want %q", strings.TrimSpace(string(data)), wantLine)
+	}
+	events := st.GetHookEvents()
+	if len(events) == 0 {
+		t.Fatalf("expected hook events recorded")
+	}
+	detail := events[len(events)-1].GetDetail()
+	if !strings.Contains(detail, "post_cmds=1") || !strings.Contains(detail, "post_fork pg_terminated=1 setseed=0.123456") || !strings.Contains(detail, "crng_reseeded=false") {
+		t.Fatalf("unexpected post-fork hook detail: %q", detail)
+	}
+
+	// Failing post_fork_cmds must fail closed (Done=false).
+	svcFail := NewService(Options{
+		RunDir:         filepath.Join(t.TempDir(), "run-fail"),
+		BootIDPath:     filepath.Join(t.TempDir(), "boot_id"),
+		UrandomPath:    "/nonexistent/dev/urandom-test",
+		SkipGlobalSync: true,
+		DisableEBPF:    true,
+	})
+	failCfg, _ := json.Marshal(Config{
+		WorkspaceDir: ws,
+		PostForkCmds: []string{"echo post-fork-boom >&2; exit 7"},
+	})
+	if _, err := svcFail.Configure(context.Background(), &initpb.ConfigureRequest{Config: string(failCfg)}); err != nil {
+		t.Fatal(err)
+	}
+	failAns, err := svcFail.Hook(context.Background(), &initpb.HookRequest{Moment: initpb.Hook_HOOK_AFTER_START_FROM_POINT})
+	if err != nil {
+		t.Fatalf("expected clean Hook reply on post_fork_cmds failure, got err=%v", err)
+	}
+	if failAns.GetDone() {
+		t.Fatalf("expected Done=false when post_fork_cmds fails")
+	}
+	failSt, err := svcFail.Status(context.Background(), &guestv1.StatusRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(failSt.GetHookEvents()) == 0 || !strings.Contains(failSt.GetHookEvents()[len(failSt.GetHookEvents())-1].GetDetail(), "post-fork-boom") {
+		t.Fatalf("expected stderr tail 'post-fork-boom' in fail hook detail, got %+v", failSt.GetHookEvents())
+	}
+
+	// Timed-out post_fork_cmds must be killed promptly under HookTimeout.
+	svcTimeout := NewService(Options{
+		RunDir:         filepath.Join(t.TempDir(), "run-timeout"),
+		HookTimeout:    250 * time.Millisecond,
+		BootIDPath:     filepath.Join(t.TempDir(), "boot_id"),
+		UrandomPath:    "/nonexistent/dev/urandom-test",
+		SkipGlobalSync: true,
+		DisableEBPF:    true,
+	})
+	timeoutCfg, _ := json.Marshal(Config{
+		WorkspaceDir: ws,
+		PostForkCmds: []string{"sleep 30"},
+	})
+	if _, err := svcTimeout.Configure(context.Background(), &initpb.ConfigureRequest{Config: string(timeoutCfg)}); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	timeoutAns, err := svcTimeout.Hook(context.Background(), &initpb.HookRequest{Moment: initpb.Hook_HOOK_AFTER_START_FROM_POINT})
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("expected clean Hook reply on timeout, got err=%v", err)
+	}
+	if timeoutAns.GetDone() {
+		t.Fatalf("expected Done=false on timed-out post_fork_cmds")
+	}
+	if elapsed > 2*time.Second {
+		t.Fatalf("post_fork_cmds timeout not enforced promptly, elapsed=%v", elapsed)
+	}
+}
