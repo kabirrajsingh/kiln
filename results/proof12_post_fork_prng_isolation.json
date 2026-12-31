@@ -1,0 +1,149 @@
+{
+  "passed": true,
+  "env": {
+    "virtax_version": "0.1.29",
+    "arch": "amd64",
+    "kernel": "7.0.0-1024-azure"
+  },
+  "mechanism": "HOOK_AFTER_START_FROM_POINT post_fork_cmds + RNDRESEEDCRNG + pg_terminate_backend + userspace setseed() (zero custom PG C extensions)",
+  "seed_rows": 1000,
+  "warm_keys": 100,
+  "shard_count": 4,
+  "control": {
+    "label": "control",
+    "build_point_id": "pnt_a4614c4148514e8e1ffe",
+    "build_disk_id": "dsk_e5905a665bda9583d5ff",
+    "build_duration_ms": 6783.0,
+    "shard_count": 4,
+    "pre_fork_pg_pid": 160,
+    "observed_pg_pids": [
+      160,
+      160,
+      160,
+      160
+    ],
+    "pre_fork_backend_reused": 4,
+    "probe_attempts": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "unique_pg_random_sequences": 1,
+    "unique_setseed_sequences": 0,
+    "unique_pg_uuids": 1,
+    "unique_urandom_hex": 4,
+    "unique_app_tokens": 4,
+    "unique_shard_nonces": 4,
+    "crng_reseeded_count": 4,
+    "post_fork_hook_ok_count": 0,
+    "pg_terminated_total": 0,
+    "hook_detail_samples": [
+      "gen=1 nonce=df111e1f94e1.. entropy_stirred=true crng_reseeded=true dir=/run/kiln(",
+      "gen=2 nonce=6c9c365b0f11.. entropy_stirred=true crng_reseeded=true dir=/run/kiln("
+    ],
+    "sample_pg_random": [
+      [
+        0.389525062021591,
+        0.399611410871609,
+        0.361307305527234
+      ],
+      [
+        0.389525062021591,
+        0.399611410871609,
+        0.361307305527234
+      ],
+      [
+        0.389525062021591,
+        0.399611410871609,
+        0.361307305527234
+      ],
+      [
+        0.389525062021591,
+        0.399611410871609,
+        0.361307305527234
+      ]
+    ]
+  },
+  "reseeded": {
+    "label": "reseed",
+    "build_point_id": "pnt_676f606fcc7a99f74dc7",
+    "build_disk_id": "dsk_80694ca7ac8154a0d72f",
+    "build_duration_ms": 6883.0,
+    "shard_count": 4,
+    "pre_fork_pg_pid": 164,
+    "observed_pg_pids": [
+      212,
+      214,
+      213,
+      213
+    ],
+    "pre_fork_backend_reused": 0,
+    "probe_attempts": [
+      2,
+      2,
+      2,
+      2
+    ],
+    "unique_pg_random_sequences": 4,
+    "unique_setseed_sequences": 4,
+    "unique_pg_uuids": 4,
+    "unique_urandom_hex": 4,
+    "unique_app_tokens": 4,
+    "unique_shard_nonces": 4,
+    "crng_reseeded_count": 4,
+    "post_fork_hook_ok_count": 4,
+    "pg_terminated_total": 4,
+    "hook_detail_samples": [
+      "gen=1 nonce=25be4012f56a.. entropy_stirred=true crng_reseeded=true dir=/run/kiln post_cmds=1 [post_fork pg=stopped](",
+      "gen=2 nonce=d662692178be.. entropy_stirred=true crng_reseeded=true dir=/run/kiln post_cmds=1 [post_fork pg_terminated=1 setseed=0.674878 hook_pid=197]("
+    ],
+    "sample_pg_random": [
+      [
+        0.525632091275398,
+        0.286993420193443,
+        0.264112366593161
+      ],
+      [
+        0.246860359168358,
+        0.450257082825666,
+        0.631645839938596
+      ],
+      [
+        0.930672217583752,
+        0.563692150215745,
+        0.462519999953131
+      ],
+      [
+        0.680632090022945,
+        0.31536174571639,
+        0.938238961868412
+      ]
+    ],
+    "all_health_ok": true,
+    "all_integrity_ok": true,
+    "custom_pg_c_extensions": 0,
+    "sample_setseed_random": [
+      [
+        0.512067235315462,
+        0.803201474745188,
+        0.163876181486314
+      ],
+      [
+        0.876644714403688,
+        0.468987265811834,
+        0.8099130918018
+      ],
+      [
+        0.350058769056907,
+        0.051460438392924,
+        0.66804796868949
+      ],
+      [
+        0.922903769180298,
+        0.389363143089257,
+        0.02901771233397
+      ]
+    ]
+  }
+}

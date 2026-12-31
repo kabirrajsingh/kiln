@@ -218,7 +218,7 @@ def build_table() -> str:
             f"quiesce `{q_dirty:.1f}→{q_clean:.1f} ms` (`{q_x:.2f}x`) · "
             f"hib/wake `{float(hw.get('hibernate_ms', 0)):.1f}/{float(hw.get('wake_ms', 0)):.1f} ms` · "
             f"`WhoIs` `{ws.get('leased_status')}/{ws.get('spoofed_header_status')}` · "
-            f"`v0.1.22` `cb55571` id-match=`{vr.get('guest_reported_machine_id_matches_fork')}` | {'PASS' if p11.get('passed') else 'FAIL'} |"
+            f"{'`cb55571` id-match=`' + str(vr.get('guest_reported_machine_id_matches_fork')) + '` · `#2198` fixed=`' + str((vr.get('check_2198') or {}).get('passed')) + '`' if (vr.get('check_2198') or {}).get('skipped') is False else '`v0.1.22` `cb55571` id-match=`' + str(vr.get('guest_reported_machine_id_matches_fork')) + '`'} | {'PASS' if p11.get('passed') else 'FAIL'} |"
         )
     if p12:
         ca = p12.get("control") or {}

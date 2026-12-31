@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Executes v4.0 live proof suites (Proofs 9 & 10) against the already-bootstrapped
-# Virtax v0.1.21 single-node cluster running kiln-host + kiln-guest.
+# Virtax v0.1.29 single-node cluster running kiln-host + kiln-guest.
 #
 # Writes honest JSON artifacts to ${KILN_RESULTS_DIR:-results/}:
 #   - proof9_gha_and_fork_opt.json  (3-way: legacy vs fast-poll vs Cluster.Events + prewarm + import-gha)
@@ -46,7 +46,7 @@ case "$ARCH_RAW" in
 esac
 
 KERNEL_VER="$(uname -r)"
-VIRTAX_VER="${VIRTAX_VERSION:-0.1.21}"
+VIRTAX_VER="${VIRTAX_VERSION:-0.1.29}"
 KILN_BIN="$REPO_ROOT/dist/${GOARCH}/kiln"
 INV_BIN="$REPO_ROOT/dist/${GOARCH}/inventorysvc"
 

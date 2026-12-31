@@ -1,17 +1,17 @@
-name: Live E2E Proofs on Real Virtax v0.1.21 (x86_64 KVM)
+name: Live E2E Proofs on Real Virtax v0.1.29 (x86_64 KVM)
 
 on:
   workflow_dispatch:
     inputs:
       virtax_version:
-        description: "Virtax release version to test (e.g. 0.1.21 or 0.1.22)"
+        description: "Virtax release version to test (e.g. 0.1.29)"
         required: false
-        default: "0.1.21"
+        default: "0.1.29"
         type: string
       check_2198:
-        description: "Set to 1 to run #2198 check on Virtax v0.1.22+"
+        description: "Set to 1 to run #2198 & cb55571 live checks on Virtax v0.1.22+"
         required: false
-        default: "0"
+        default: "1"
         type: string
   push:
     branches: [main]
@@ -24,8 +24,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VIRTAX_VERSION: ${{ inputs.virtax_version || '0.1.21' }}
-  VIRTAX_CHECK_2198: ${{ inputs.check_2198 || '0' }}
+  VIRTAX_VERSION: ${{ inputs.virtax_version || '0.1.29' }}
+  VIRTAX_CHECK_2198: ${{ inputs.check_2198 || '1' }}
 
 jobs:
   live-proofs:
@@ -60,7 +60,7 @@ jobs:
           sudo systemctl enable --now ssh || true
           sudo systemctl enable --now docker || true
 
-      - name: Bootstrap Virtax v0.1.21 single-node cluster
+      - name: Bootstrap Virtax v0.1.29 single-node cluster
         run: bash scripts/bootstrap-virtax-one.sh
 
       - name: Run v1 live Kiln proof suites (Proofs 1-5)
