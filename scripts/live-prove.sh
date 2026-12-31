@@ -165,7 +165,7 @@ block = '''
 name = "kiln-host"
 at = "169.254.169.254"
 image = "${HOST_IMG}"
-config = { listen_port = 80, cas_dir = "/var/lib/virtax/services/host/kiln-host/cas", provenance_limit = 5000, upstreams = { upstream = { base_url = "http://${PRIMARY_IP}:${UPSTREAM_PORT}", secret_env = "KILN_UPSTREAM_TOKEN", auth_header = "Authorization", auth_prefix = "Bearer ", allowed_methods = ["GET"], allowed_prefixes = ["/"], cacheable = true } } }
+config = { listen_port = 80, provenance_limit = 5000, upstreams = { upstream = { base_url = "http://${PRIMARY_IP}:${UPSTREAM_PORT}", secret_env = "KILN_UPSTREAM_TOKEN", auth_header = "Authorization", auth_prefix = "Bearer ", allowed_methods = ["GET"], allowed_prefixes = ["/"], cacheable = true } } }
 variables = { KILN_ADMIN_TOKEN = { store = "${STORE_ID}", name = "KILN_ADMIN_TOKEN" }, KILN_UPSTREAM_TOKEN = { store = "${STORE_ID}", name = "KILN_UPSTREAM_TOKEN" }, KILN_SIGNING_KEY = { store = "${STORE_ID}", name = "KILN_SIGNING_KEY" }, KILN_ATTEST_ED25519_KEY = { store = "${STORE_ID}", name = "KILN_ATTEST_ED25519_KEY" } }
 
 [[cluster.guest_services]]
